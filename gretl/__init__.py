@@ -155,15 +155,18 @@ from . import _gretl4py_classes
 # #####################################################
 from ._gretl import (about, version, gretldir, set_mpi_launcher)            # module-related
 from ._gretl import (Bundle, Matrix)                                        # constructors
+# Expose the native types for type annotations and isinstance() checks.
+from ._gretl import (Dataset, Model, Package)
 from ._gretl import (delete, genr, include, pkg, print, set, summary)       # libgretl's commands interfaces
 from ._gretl import (varlist, run_script, run_hansl, run_gnuplot, get_uservar)
 from ._gretl import (pvalue, critical, pdf, cdf, invcdf, corr, cov)         # libgretl's functions interfaces
-from ._gretl import (get_accessor, tdisagg, kpsscrit)
+from ._gretl import (get_accessor, tdisagg, kpsscrit, kmeans)
 from ._gretl import (set_plot_auto_show, get_plot_auto_show)
 
 from ._gretl4py_addons import print_module_source, modeltab
+from ._gretl4py_addons import df2dict, nparray2dict, series2dict
 
-from ._gretl4py_classes import _attrs, mle, nls, gmm, NLSpec
+from ._gretl4py_classes import _attrs, mle, nls, gmm, NLSpec, MESpec
 from ._gretl4py_classes import get_data, show_data_status
 from ._gretl4py_classes import _dataset_to_pandas
 from ._gretl4py_classes import _matrix_functions_wrapper, _package_get_help
@@ -220,12 +223,28 @@ _stable_estimators = ["arima", "ols", "wls", "logit",
     "panel", "tsls", "tobit", "quantreg", "var", "vecm",
     "hsk", "dpanel", "intreg", "midasreg", "system"]
 
+# Public core API. Functions registered by include() remain available
+# as module attributes but are not part of the stable wildcard exports.
+__all__ = [
+    "about", "version", "gretldir", "set_mpi_launcher",
+    "Bundle", "Matrix", "Dataset", "Model", "Package",
+    "delete", "genr", "include", "pkg", "print", "set", "summary",
+    "varlist", "run_script", "run_hansl", "run_gnuplot", "get_uservar",
+    "pvalue", "critical", "pdf", "cdf", "invcdf", "corr", "cov",
+    "get_accessor", "tdisagg", "kpsscrit", "kmeans",
+    "set_plot_auto_show", "get_plot_auto_show",
+    "print_module_source", "modeltab",
+    "df2dict", "nparray2dict", "series2dict",
+    "mle", "nls", "gmm", "NLSpec", "MESpec",
+    "get_data", "show_data_status",
+] + _stable_estimators
+
 # #####################################################
 # Direct use of gretl.Model for the model instantiation
 # #####################################################
 def __model_initializer(model_name: str, *args, **kwargs):
     """
-    Return gretl.Model class when an unknown function is called to gretl module.
+    Instantiate a model using a registered native estimator factory.
     """
     model_class = getattr(_gretl, model_name, None)
     if model_class:
@@ -234,12 +253,7 @@ def __model_initializer(model_name: str, *args, **kwargs):
         raise AttributeError(f"Model {model_name} not found in _gretl module.")
 
 def __getattr__(fun):
-    if fun in dir(_gretl4py_addons):
-        return getattr(_gretl4py_addons, fun)
-
-    if fun in dir(_gretl4py_classes):
-        return getattr(_gretl4py_classes, fun)
-
+    # Only the registered estimators require dynamic attribute resolution.
     if fun not in _stable_estimators:
         raise AttributeError(f"module 'gretl' has no attribute '{fun}'")
 
@@ -262,7 +276,8 @@ def __dir__():
     Extend the module's __dir__() so that dynamic model
     functions appear in auto-completion.
     """
-    return sorted(list(globals().keys()) + _stable_estimators)
+    # Include functions registered dynamically by gretl.include().
+    return sorted({*globals(), *_stable_estimators})
 
 if __name__ == "__main__":
     pass
