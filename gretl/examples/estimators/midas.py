@@ -10,11 +10,12 @@ def run_example():
     d.new_list("dXL = hflags(3, 11, dX)")
 
     # Define MIDAS weighting parameters.
-    gretl.genr("theta = {1,5}")
+    gretl.genr("theta = {1,5}", data=d)
 
     # Estimate MIDAS regression model.
     m = gretl.midasreg(
-        formula="ld_qgdp 0 ld_qgdp(-1) ; mdsl(dXL, 2, theta)"
+        formula="ld_qgdp 0 ld_qgdp(-1) ; mdsl(dXL, 2, theta)",
+        data=d,
     ).fit()
 
     print(m)

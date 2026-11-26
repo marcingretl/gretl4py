@@ -5,37 +5,38 @@ def run_example():
     # Load dataset.
     d1 = gretl.get_data("greene22_2.gdt")
 
-    # Create binary response variable.
+    # Create an ordered response variable with values from 0 to 4.
     d1.new_series("rat = Z8 - 1")
     d1.discrete("rat")
 
     # Different ways to specify probit model.
-    m1 = gretl.probit("rat ~ const + Z1 + Z2").fit()
-    m2 = gretl.probit("rat const Z1 Z2").fit()
-    m3 = gretl.probit("1 0 2 3").fit()
+    m1 = gretl.probit("rat ~ const + Z1 + Z2", data=d1).fit()
+    m2 = gretl.probit("rat const Z1 Z2", data=d1).fit()
+    # rat is the tenth series (after the nine original series).
+    m3 = gretl.probit("10 0 2 3", data=d1).fit()
 
     print(m1)
     print(m2)
     print(m3)
 
     # Compute robust covariance matrix.
-    m = gretl.probit("rat ~ const + Z1 + Z2", robust=True).fit()
+    m = gretl.probit("rat ~ const + Z1 + Z2", robust=True, data=d1).fit()
     print(m)
 
     # Print covariance matrix.
-    m = gretl.probit("rat ~ const + Z1 + Z2", vcv=True).fit()
+    m = gretl.probit("rat ~ const + Z1 + Z2", vcv=True, data=d1).fit()
     print(m)
 
     # Display verbose estimation output.
-    m = gretl.probit("rat ~ const + Z1 + Z2", verbose=True).fit()
+    m = gretl.probit("rat ~ const + Z1 + Z2", verbose=True, data=d1).fit()
     print(m)
 
     # Show p-values instead of coefficient estimates.
-    m = gretl.probit("rat ~ const + Z1 + Z2", p_values=True).fit()
+    m = gretl.probit("rat ~ const + Z1 + Z2", p_values=True, data=d1).fit()
     print(m)
 
     # Use alternative pseudo-R² measure (Estrella).
-    m = gretl.probit("rat ~ const + Z1 + Z2", estrella=True).fit()
+    m = gretl.probit("rat ~ const + Z1 + Z2", estrella=True, data=d1).fit()
     print(m)
 
     # Random effects probit model.
@@ -46,7 +47,7 @@ def run_example():
         random_effects=True
     ).fit()
     print(m)
-    fig = m.plot_new("fitted")
+    fig = m.plot.fitted_actual()
 
     # uncomment to plot figure
     #import matplotlib.pyplot as plt

@@ -15,6 +15,7 @@ def run_example():
         xlist="IBO IDE",
         rc=True,
         seasonals=True,
+        data=d1,
     ).fit()
 
     print(m1)

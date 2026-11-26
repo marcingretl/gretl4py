@@ -25,7 +25,7 @@ def run_example():
     d.sample(full=True)
 
     # Estimate interval regression model.
-    m = gretl.intreg("lo hi const age female income").fit()
+    m = gretl.intreg("lo hi const age female income", data=d).fit()
     print(m)
 
 

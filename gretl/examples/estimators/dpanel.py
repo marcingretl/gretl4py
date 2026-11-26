@@ -8,7 +8,8 @@ def run_example():
     # Estimate one-step dynamic panel model.
     m1 = gretl.dpanel(
         p=2,
-        formula="n w k ; GMM(k,2,3) k GMM(w,2,3)"
+        formula="n w k ; GMM(k,2,3) k GMM(w,2,3)",
+        data=d1,
     ).fit()
     print(m1)
 
@@ -17,6 +18,7 @@ def run_example():
         p=[2, 3],
         formula="n w k ; GMM(k,2,3) k GMM(w,2,3)",
         two_step=True,
+        data=d1,
     ).fit()
     print(m2)
 

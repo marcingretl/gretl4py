@@ -6,19 +6,19 @@ def run_example():
     d1 = gretl.get_data("longley.csv")
 
     # Estimate weighted least squares model.
-    m = gretl.wls("year employ const prdefl gnp").fit()
+    m = gretl.wls("year employ const prdefl gnp", data=d1).fit()
     print(m)
 
     # Print covariance matrix.
-    m = gretl.wls("year employ const prdefl gnp", vcv=True).fit()
+    m = gretl.wls("year employ const prdefl gnp", vcv=True, data=d1).fit()
     print(m)
 
     # Compute robust covariance matrix.
-    m = gretl.wls("year employ const prdefl gnp", robust=True).fit()
+    m = gretl.wls("year employ const prdefl gnp", robust=True, data=d1).fit()
     print(m)
 
     # Allow zero weights in estimation.
-    m = gretl.wls("year employ const prdefl gnp", allow_zeros=True).fit()
+    m = gretl.wls("year employ const prdefl gnp", allow_zeros=True, data=d1).fit()
     print(m)
 
 
