@@ -1670,7 +1670,12 @@ std::pair<GretlBundlePtr, py::object> GretlDataset::test (const std::string &typ
         if (ex_var.get()[0] != 1) throw std::invalid_argument("corrgm takes just one series");
         err = corrgram(ex_var.get()[1], order, 0, dset, opt_, printer_.prn_ptr());
     } else if (type == "difftest") {
-        if (gretl_list_n_distinct_members(ex_var.get()) != 2) handle_gretl_error(E_MISSDATA);
+        // Split-by takes one series; ordinary tests require two distinct series.
+        const int nvars = (opt_ & OPT_D) ? 1 : 2;
+        if (gretl_is_null_list(ex_var.get()) || ex_var.get()[0] != nvars ||
+            (nvars == 2 && gretl_list_n_distinct_members(ex_var.get()) != 2)) {
+            handle_gretl_error(E_MISSDATA);
+        }
         err = diff_test(ex_var.get(), dset, opt_, printer_.prn_ptr());
     } else if (type == "fractint") {
         if (ex_var.get()[0] != 1) throw std::invalid_argument("fractint takes just one series");
@@ -1705,6 +1710,11 @@ std::pair<GretlBundlePtr, py::object> GretlDataset::test (const std::string &typ
             err = llc_test_driver(std::to_string(order).c_str(), ex_var.get(), dset, opt_, printer_.prn_ptr());
         }
     } else if (type == "meantest") {
+        // Split-by supplies the second sample through a dummy option.
+        const int nvars = (opt_ & OPT_D) ? 1 : 2;
+        if (gretl_is_null_list(ex_var.get()) || ex_var.get()[0] != nvars) {
+            throw std::invalid_argument(nvars == 1 ? "meantest with split_by takes exactly one series" : "meantest takes exactly two series");
+        }
         err = means_test(ex_var.get(), dset, opt_, printer_.prn_ptr());
     } else if (type == "normtest") {
         if (ex_var.get()[0] != 1) throw std::invalid_argument("normtest takes just one series");
@@ -1713,7 +1723,11 @@ std::pair<GretlBundlePtr, py::object> GretlDataset::test (const std::string &typ
         if (ex_var.get()[0] != 1) throw std::invalid_argument("runs takes just one series");
         err = runs_test(ex_var.get()[1], dset, opt_, printer_.prn_ptr());
     } else if (type == "vartest") {
-        if (ex_var.get()[0] != 2) throw std::invalid_argument("vartest takes exactly two series");
+        // Split-by supplies the second sample through a dummy option.
+        const int nvars = (opt_ & OPT_D) ? 1 : 2;
+        if (gretl_is_null_list(ex_var.get()) || ex_var.get()[0] != nvars) {
+            throw std::invalid_argument(nvars == 1 ? "vartest with split_by takes exactly one series" : "vartest takes exactly two series");
+        }
         err = vars_test(ex_var.get(), dset, opt_, printer_.prn_ptr());
     } else {
         throw std::invalid_argument(type + " is a model-based test");

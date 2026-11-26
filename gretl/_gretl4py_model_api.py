@@ -45,6 +45,7 @@ from ._gretl4py_classes import (
     _chow,
     _coeffsum,
     _comfac,
+    _model_corrgm as _corrgm,
     _cusum,
     _groupwise_heteroskedasticity,
     _leverage,
@@ -97,7 +98,7 @@ class _NSEPlots:
         """
         return self._model._plot("correlogram", order=order)
 
-    def periodogram(self, bartlett: bool = False, width: int | None = None, log: bool = False):
+    def periodogram(self, bartlett: bool = False, width: int | None = None, log: bool = False) -> Figure | None:
         """Plot the residual periodogram.
 
         Parameters
@@ -114,7 +115,7 @@ class _NSEPlots:
             "periodogram", bartlett=bartlett, width=width, log=log
         )
 
-    def qqplot(self):
+    def qqplot(self) -> Figure | None:
         """Plot the normal Q-Q graph of model residuals."""
         return self._model._plot("qqplot")
 
@@ -463,6 +464,25 @@ def setup_model_api(_gretl):
             if cls is not _gretl.Model_midasreg
         ),
         "coeffsum",
+    )
+
+    # Residual correlogram.
+    #
+    # Available for single-equation models estimated on time-series
+    # data. Following the GUI policy, MLE, GMM and BIPROBIT are
+    # excluded. Panel estimators are also excluded.
+    # Dataset and residual availability are checked at run time.
+    attach(
+        tuple(
+            cls for cls in list_models
+            if cls not in (
+                _gretl.Model_panel,
+                _gretl.Model_dpanel,
+            )
+        ) + (
+            _gretl.Model_nls,
+        ),
+        "corrgm",
     )
 
     # Residual normality.

@@ -174,18 +174,6 @@ from ._gretl4py_classes import _runs, _vartest
 
 from ._gretl4py_model_api import setup_model_api
 
-# to be deprecated
-from ._gretl4py_classes import _dataset_old_test, _model_old_test, _oddsratio, _to_dataframe
-
-# #####################################################
-# deprecations
-# #####################################################
-# _oddsratio:       to be removed on 0.7
-# _to_dataframe:    to be removed on 0.7
-# Dataset::test():  to be removed on 0.7
-# Model::test():    to be removed on 0.7
-# deprecations: END
-
 # #####################################################
 # Explicit symbols attach to certain classes
 # #####################################################
@@ -194,16 +182,11 @@ for fun in ['cdf', 'pdf', 'invcdf', 'pvalue', 'critical']:  # wrapper for matrix
 
 # gretl.Model class
 setattr(_gretl.Model, "attrs", _attrs)                  # for listing all object's attributes
-setup_model_api(_gretl)                                 # for now only model-based tests
+setup_model_api(_gretl)                                 # model-based tests and plotting interfaces
 del setup_model_api
-# going to be deprecated
-setattr(_gretl.Model_NSE, "test", _model_old_test)
-setattr(_gretl.Model_var, "test", _model_old_test)
-setattr(_gretl.Model_logit, "oddsratio", _oddsratio)    # for pretty-printing oddsratios
 
 # gretl.Dataset class
 setattr(_gretl.Dataset, "to_pandas", _dataset_to_pandas)    # gretl data to Pandas DataFrame converter
-setattr(_gretl.Dataset, "to_dataframe", _to_dataframe)
 setattr(_gretl.Dataset, "adf", _adf)
 setattr(_gretl.Dataset, "bds", _bds)
 setattr(_gretl.Dataset, "coint", _coint)
@@ -217,8 +200,6 @@ setattr(_gretl.Dataset, "meantest", _meantest)
 setattr(_gretl.Dataset, "normtest", _normtest)
 setattr(_gretl.Dataset, "runs", _runs)
 setattr(_gretl.Dataset, "vartest", _vartest)
-# going to be deprecated
-setattr(_gretl.Dataset, "test", _dataset_old_test)
 
 # gretl.Package class
 setattr(_gretl.Package, "get_help", _package_get_help)      # display help (either PDF or txt)

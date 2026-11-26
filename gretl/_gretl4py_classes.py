@@ -48,18 +48,9 @@ def _attrs(self: "GretlModel"):
             else:
                 print(f'{attname}: {type(attr)}')
 
-def _oddsratio(self: "Model_logit"):
-    print("WARNING: oddsratios() is deprecated; use model.oddsratios instead\n")
-
-    return self.oddsratios
-
 ####################################
 #   tests
 ####################################
-def _model_old_test(self: "Model", type: str, **kwargs) -> "Bundle":
-    print(f'WARNING: Model::test(type="{type}") method is deprecated; use Model::{type}() instead\n')
-    return self._test(type=type, **kwargs)
-
 def _add(self: "Model", varlist: str | list, **kwargs) -> "Bundle | tuple[Bundle, Model]":
     """
     Test or select variables for addition to the model.
@@ -308,7 +299,60 @@ _comfac.__name__ = "comfac"
 _comfac.__qualname__ = "Model.comfac"
 
 
-def _cusum(self: "Model", **kwargs) -> "tuple[Bundle, Figure | None]":
+def _model_corrgm(self: "Model", order: int = 0,
+                  **kwargs) -> "Bundle | tuple[Bundle, Figure]":
+    """
+    Compute the correlogram of model residuals.
+
+    Computes the autocorrelation function (ACF), partial autocorrelation
+    function (PACF), and Ljung-Box Q statistic for model residuals.
+
+    Parameters
+    ----------
+    order : int, optional
+        Maximum number of lags. If zero (default), the lag order is
+        determined automatically by libgretl.
+
+    Other Parameters
+    ----------------
+    plot : str, optional
+        Plot mode or output filename. Supported values are ``"none"``
+        (suppress the plot), ``"display"`` (request graphical output),
+        or a filename to save the plot.
+    quiet : bool, optional
+        Suppress printed output.
+    acf_only : bool, optional
+        Compute only the ACF, omitting partial autocorrelations.
+    bartlett : bool, optional
+        Use Bartlett standard errors for the ACF.
+
+    Returns
+    -------
+    Bundle or tuple[Bundle, matplotlib.figure.Figure]
+        A Bundle containing the test results and summary. If a Matplotlib
+        figure is generated and returned, the result is a tuple containing
+        the Bundle and Figure instead.
+
+    Notes
+    -----
+    The model must have been estimated on time-series data.
+    For ARMA models, the degrees of freedom of the Ljung-Box statistic
+    are adjusted for the number of estimated ARMA coefficients.
+
+    Automatic display of generated figures is controlled separately
+    by ``gretl.set_plot_auto_show()``.
+
+    Examples
+    --------
+    ``result = model.corrgm(12, plot="none")``
+    ``result, fig = model.corrgm(12, plot="display")``
+    """
+    return self._test(type="corrgm", order=order, **kwargs)
+_model_corrgm.__name__ = "corrgm"
+_model_corrgm.__qualname__ = "Model.corrgm"
+
+
+def _cusum(self: "Model", **kwargs) -> "Bundle | tuple[Bundle, Figure]":
     """
     Perform the CUSUM or CUSUMSQ test for parameter stability.
 
@@ -328,14 +372,15 @@ def _cusum(self: "Model", **kwargs) -> "tuple[Bundle, Figure | None]":
     plot : str, optional
         Plot mode or output filename. Supported values are ``"none"``
         (suppress the plot), ``"display"`` (request graphical output),
-        or a filename to save the plot.
+        or a filename to save the gnuplot script and its Python translation
+        without returning a Figure.
 
     Returns
     -------
-    tuple[Bundle, matplotlib.figure.Figure | None]
-        A tuple containing a Bundle with the test results and an
-        optional Matplotlib Figure. The second element is ``None``
-        if no figure is returned.
+    Bundle or tuple[Bundle, matplotlib.figure.Figure]
+        A Bundle containing the test results. If a Matplotlib figure is
+        generated and returned, a tuple containing the Bundle and Figure
+        is returned instead.
 
     Notes
     -----
@@ -360,7 +405,7 @@ def _cusum(self: "Model", **kwargs) -> "tuple[Bundle, Figure | None]":
     --------
     ``result, fig = model.cusum(plot="display")``
     ``result, fig = model.cusum(squares=True, plot="display")``
-    ``result, fig = model.cusum(quiet=True, plot="none")``
+    ``result = model.cusum(quiet=True, plot="none")``
     """
     return self._test(type="cusum", **kwargs)
 _cusum.__name__ = "cusum"
@@ -390,7 +435,7 @@ _groupwise_heteroskedasticity.__name__ = "groupwise_heteroskedasticity"
 _groupwise_heteroskedasticity.__qualname__ = "Model.groupwise_heteroskedasticity"
 
 
-def _leverage(self: "Model", **kwargs) -> "tuple[Bundle, Figure | None]":
+def _leverage(self: "Model", **kwargs) -> "Bundle | tuple[Bundle, Figure]":
     """
     Compute leverage and influence diagnostics for an OLS model.
 
@@ -412,14 +457,15 @@ def _leverage(self: "Model", **kwargs) -> "tuple[Bundle, Figure | None]":
     plot : str, optional
         Plot mode or output filename. Supported values are ``"none"``
         (suppress the plot), ``"display"`` (request graphical output),
-        or a filename to save the plot.
+        or a filename to save the gnuplot script and its Python translation
+        without returning a Figure.
 
     Returns
     -------
-    tuple[Bundle, matplotlib.figure.Figure | None]
-        A tuple containing a Bundle with the diagnostic results and
-        an optional Matplotlib Figure. The second element is ``None``
-        if no figure is returned.
+    Bundle or tuple[Bundle, matplotlib.figure.Figure]
+        A Bundle containing the diagnostic results. If a Matplotlib figure is
+        generated and returned, a tuple containing the Bundle and Figure
+        is returned instead.
 
     Notes
     -----
@@ -459,8 +505,8 @@ def _leverage(self: "Model", **kwargs) -> "tuple[Bundle, Figure | None]":
     Examples
     --------
     ``result, fig = model.leverage(plot="display")``
-    ``result, fig = model.leverage(save=True, quiet=True)``
-    ``result, fig = model.leverage(plot="none")``
+    ``result, fig = model.leverage(save=True, quiet=True, plot="display")``
+    ``result = model.leverage(plot="none")``
     """
     return self._test(type="leverage", **kwargs)
 _leverage.__name__ = "leverage"
@@ -518,7 +564,7 @@ def _normality(self: "Model", **kwargs) -> "Bundle":
 _normality.__name__ = "normality"
 _normality.__qualname__ = "Model.normality"
 
-def _omit(self: "Model", varlist: str | list = None, **kwargs) -> "Bundle | tuple[Bundle, Model]":
+def _omit(self: "Model", varlist: str | list | None = None, **kwargs) -> "Bundle | tuple[Bundle, Model]":
     """
     Test or select variables for omission from the model.
 
@@ -598,7 +644,7 @@ _panspec.__name__ = "panspec"
 _panspec.__qualname__ = "Model.panspec"
 
 
-def _qlrtest(self: "Model", **kwargs) -> "tuple[Bundle, Figure | None]":
+def _qlrtest(self: "Model", **kwargs) -> "Bundle | tuple[Bundle, Figure]":
     """
     Perform the Quandt likelihood ratio (QLR) test for a structural break.
 
@@ -616,16 +662,17 @@ def _qlrtest(self: "Model", **kwargs) -> "tuple[Bundle, Figure | None]":
     plot : str, optional
         Plot mode or output filename. Supported values are ``"none"``
         (suppress the plot), ``"display"`` (request graphical output),
-        or a filename to save the plot.
+        or a filename to save the gnuplot script and its Python translation
+        without returning a Figure.
     quiet : bool, optional
         Suppress printed output.
 
     Returns
     -------
-    tuple[Bundle, matplotlib.figure.Figure | None]
-        A tuple containing a Bundle with the test results and an
-        optional Matplotlib Figure. The second element is ``None``
-        if no figure is returned.
+    Bundle or tuple[Bundle, matplotlib.figure.Figure]
+        A Bundle containing the test results. If a Matplotlib figure is
+        generated and returned, a tuple containing the Bundle and Figure
+        is returned instead.
 
     Notes
     -----
@@ -660,7 +707,7 @@ def _qlrtest(self: "Model", **kwargs) -> "tuple[Bundle, Figure | None]":
     --------
     ``result, fig = model.qlrtest(plot="display")``
     ``result, fig = model.qlrtest(limit_to="L", plot="display")``
-    ``result, fig = model.qlrtest(quiet=True, plot="none")``
+    ``result = model.qlrtest(quiet=True, plot="none")``
     """
     return self._test(type="qlrtest", **kwargs)
 _qlrtest.__name__ = "qlrtest"
@@ -831,7 +878,7 @@ def nls(formula: str | NLSpec, **options: Any) -> "Model_nls":
     - a string formula
     - an NLSpec dictionary
 
-    Extra keyword arguments in **options are forwarded to _gretl._mle().
+    Extra keyword arguments in **options are forwarded to _gretl._nls().
     """
 
     # via NLSpec
@@ -862,7 +909,7 @@ def gmm(formula: str | NLSpec, **options: Any) -> "Model_gmm":
     - a string formula
     - an NLSpec dictionary
 
-    Extra keyword arguments in **options are forwarded to _gretl._mle().
+    Extra keyword arguments in **options are forwarded to _gretl._gmm().
     """
 
     # via NLSpec
@@ -887,7 +934,7 @@ def gmm(formula: str | NLSpec, **options: Any) -> "Model_gmm":
         return _gretl._gmm(resid=formula, **options)
 
     # if error
-    raise TypeError(f"Unsupported NLS specification of type {type(formula).__name__}; "
+    raise TypeError(f"Unsupported GMM specification of type {type(formula).__name__}; "
         "expected a string formula or an NLSpec dictionary.")
 
 # #######################################################
@@ -1049,11 +1096,6 @@ def _dataset_to_pandas(self: "Dataset") -> pd.DataFrame:
     # unknown datatype -> return raw df
     return df
 
-def _to_dataframe(self: "Dataset") -> pd.DataFrame:
-    print("*** This method is deprecated and will be removed in v0.7. "
-        "Please use `to_pandas()` instead. ***")
-    return _dataset_to_pandas(self)
-
 def _package_get_help(self: "Package"):
     """
     Display package help.
@@ -1080,10 +1122,6 @@ def _package_get_help(self: "Package"):
         print(payload)
     else:
         raise RuntimeError(f"Unknown help type: {kind}")
-
-def _dataset_old_test(self: "Dataset", type: str, **kwargs) -> "Bundle":
-    print(f'WARNING: Dataset::test(type="{type}") method is deprecated; use Dataset::{type}() instead\n')
-    return self._test(type=type, **kwargs)
 
 def _adf(self: "Dataset", order: int, varlist: str | list, **kwargs) -> "Bundle":
     """Perform Augmented Dickey-Fuller unit-root tests.
@@ -1143,9 +1181,10 @@ def _bds(self: "Dataset", order: int, x: str | list, **kwargs) -> "Bundle":
 
     Returns
     -------
-    Matrix
-        A 2 x (`order` - 1) matrix containing test statistics in the first row
-        and p-values in the second row.
+    Bundle
+        Test results. The ``result`` entry contains a 2 x (`order` - 1)
+        matrix with test statistics in the first row and p-values in the
+        second row.
     """
     return self._test(type="bds", order=order, varlist=x, **kwargs)
 _bds.__name__ = "bds"
@@ -1225,7 +1264,8 @@ def _corrgm(self: "Dataset", y: str, order: int = 0,
     plot : str, optional
         Plot mode or output filename. Supported values are ``"none"``
         (suppress the plot), ``"display"`` (request graphical output),
-        or a filename to save the plot.
+        or a filename to save the gnuplot script and its Python translation
+        without returning a Figure.
     quiet : bool, optional
         Suppress printed output.
     acf_only : bool, optional
@@ -1268,7 +1308,22 @@ def _corrgm(self: "Dataset", y: str, order: int = 0,
 _corrgm.__name__ = "corrgm"
 _corrgm.__qualname__ = "Dataset.corrgm"
 
-def _difftest(self: "Dataset", x: str, y: str, **kwargs) -> "Bundle":
+def _two_sample_varlist(x: str, y: str | None, kwargs: dict) -> str:
+    # A split-by test passes one series; libgretl resolves the dummy option.
+    if "split_by" in kwargs and kwargs["split_by"] is not False:
+        if y is not None:
+            raise ValueError("Specify either 'y' or 'split_by', not both")
+        if not isinstance(kwargs["split_by"], str) or not kwargs["split_by"].strip():
+            raise ValueError("'split_by' must be a non-empty series name")
+        return x
+
+    # An ordinary two-sample test requires both series.
+    if y is None:
+        raise ValueError("Specify either 'y' or 'split_by'")
+    return x + " " + y
+
+
+def _difftest(self: "Dataset", x: str, y: str | None = None, **kwargs) -> "Bundle":
     """
     Perform a nonparametric test for a difference between two samples.
 
@@ -1282,7 +1337,7 @@ def _difftest(self: "Dataset", x: str, y: str, **kwargs) -> "Bundle":
     x : str
         First sample.
     y : str, optional
-        Second sample. Required unless ``split_by`` is specified.
+        Second sample. Omit it when ``split_by`` is specified.
 
     Other Parameters
     ----------------
@@ -1306,7 +1361,7 @@ def _difftest(self: "Dataset", x: str, y: str, **kwargs) -> "Bundle":
     rank-sum test permits samples of different sizes and can be used with
     ``split_by``.
     """
-    return self._test(type="difftest", varlist=x + " " + y, **kwargs)
+    return self._test(type="difftest", varlist=_two_sample_varlist(x, y, kwargs), **kwargs)
 _difftest.__name__ = "difftest"
 _difftest.__qualname__ = "Dataset.difftest"
 
@@ -1355,7 +1410,7 @@ def _johansen(self: "Dataset", order: int, varlist: str | list, **kwargs) -> "Bu
     ----------
     order : int
         Lag order of the VAR system.
-    ylist : str | list
+    varlist : str | list
         Endogenous variables to include in the cointegration system.
 
     Other Parameters
@@ -1472,7 +1527,7 @@ def _levinlin(self: "Dataset", order: int | list, series: str, **kwargs) -> "Bun
 _levinlin.__name__ = "levinlin"
 _levinlin.__qualname__ = "Dataset.levinlin"
 
-def _meantest(self: "Dataset", x: str, y: str, **kwargs) -> "Bundle":
+def _meantest(self: "Dataset", x: str, y: str | None = None, **kwargs) -> "Bundle":
     """
     Test for equality of means between two samples.
 
@@ -1485,7 +1540,7 @@ def _meantest(self: "Dataset", x: str, y: str, **kwargs) -> "Bundle":
     x : str
         First sample.
     y : str, optional
-        Second sample. Required unless ``split_by`` is specified.
+        Second sample. Omit it when ``split_by`` is specified.
 
     Other Parameters
     ----------------
@@ -1506,7 +1561,7 @@ def _meantest(self: "Dataset", x: str, y: str, **kwargs) -> "Bundle":
     By default, the two samples are assumed to have equal variances.
     ``split_by`` cannot be combined with ``paired`` or ``robust``.
     """
-    return self._test(type="meantest", varlist=x + " " + y, **kwargs)
+    return self._test(type="meantest", varlist=_two_sample_varlist(x, y, kwargs), **kwargs)
 _meantest.__name__ = "meantest"
 _meantest.__qualname__ = "Dataset.meantest"
 
@@ -1578,7 +1633,7 @@ def _runs(self: "Dataset", series: str, **kwargs) -> "Bundle":
 _runs.__name__ = "runs"
 _runs.__qualname__ = "Dataset.runs"
 
-def _vartest(self: "Dataset", x: str, y: str, **kwargs) -> "Bundle":
+def _vartest(self: "Dataset", x: str, y: str | None = None, **kwargs) -> "Bundle":
     """
     Test for equality of variances between two samples.
 
@@ -1591,7 +1646,7 @@ def _vartest(self: "Dataset", x: str, y: str, **kwargs) -> "Bundle":
     x : str
         First sample.
     y : str, optional
-        Second sample. Required unless ``split_by`` is specified.
+        Second sample. Omit it when ``split_by`` is specified.
 
     Other Parameters
     ----------------
@@ -1611,7 +1666,7 @@ def _vartest(self: "Dataset", x: str, y: str, **kwargs) -> "Bundle":
     preferable for non-normal data, particularly the median-based test
     for skewed data and the trimmed-mean test for fat-tailed data.
     """
-    return self._test(type="vartest", varlist=x + " " + y, **kwargs)
+    return self._test(type="vartest", varlist=_two_sample_varlist(x, y, kwargs), **kwargs)
 _vartest.__name__ = "vartest"
 _vartest.__qualname__ = "Dataset.vartest"
 

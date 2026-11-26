@@ -1,5 +1,8 @@
+import math
 import gretl
+import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 
 def run_example():
   # datasets used
@@ -28,7 +31,7 @@ def run_example():
 
   print("\n****************************")
   print("corrgm")
-  res_corrgm = d1.corrgm(y="LRM", order=8)
+  res_corrgm = d1.corrgm(y="LRM", order=8, plot="none")
   print(res_corrgm['pvalue'])
 
   print("\n****************************")
@@ -75,7 +78,7 @@ def run_example():
   ###############################################################
 
   # OLS
-  m1 = gretl.ols(formula='1 0 2 3').fit()
+  m1 = gretl.ols(formula='1 0 2 3', data=d1).fit()
   print(m1)
 
   print("\n****************************")
@@ -151,7 +154,7 @@ def run_example():
 
   print("\n****************************")
   print("corrgm")
-  m2.test(type="corrgm")
+  m2.corrgm()
 
   ######################
   # PANEL specific
@@ -192,7 +195,7 @@ def run_example():
   ######################
   # AR1 specific
   ######################
-  m6 = gretl.ar1(formula="1 0 2 3 4").fit()
+  m6 = gretl.ar1(formula="1 0 2 3 4", data=d1).fit()
   print("\n****************************")
   print("comfac")
   res_comfac = m6.comfac()
@@ -210,6 +213,93 @@ def run_example():
   print(f'In m5 there is total of {len(m5.restrictions):d} restrictions')
   print("*************************************************")
 
+def test_model_corrgm():
+  """Regression checks for the residual correlogram."""
+  d = gretl.get_data("denmark.gdt")
+
+  # Compare model diagnostics with the correlogram of saved residuals.
+  m = gretl.ols("LRM 0 LRY IBO IDE", data=d).fit()
+  names = list(d.varnames)
+  sample = (d.get_accessor("$t1"), d.get_accessor("$t2"))
+  r0 = m.corrgm(12, plot="none")
+  assert list(d.varnames) == names
+  assert (d.get_accessor("$t1"), d.get_accessor("$t2")) == sample
+
+  m.save_uhat("resid_check")
+  ref = d.corrgm("resid_check", 12, plot="none")
+  np.testing.assert_allclose(r0["test"], ref["test"])
+  np.testing.assert_allclose(r0["pvalue"], ref["pvalue"], atol=0)
+
+  # Check the plotting API without automatically displaying new figures.
+  auto_show = gretl.get_plot_auto_show()
+  figures = set(plt.get_fignums())
+  try:
+    gretl.set_plot_auto_show(False)
+    names = list(d.varnames)
+
+    r, fig = m.corrgm(12, plot="display")
+    assert isinstance(fig, Figure)
+    np.testing.assert_allclose(r["test"], r0["test"])
+    np.testing.assert_allclose(r["pvalue"], r0["pvalue"], atol=0)
+
+    fig2 = m.plot.correlogram(12)
+    assert isinstance(fig2, Figure)
+
+    # The ACF-only and Bartlett options do not change the Q statistic.
+    for options in ({"acf_only": True}, {"bartlett": True}):
+      r = m.corrgm(12, plot="none", **options)
+      np.testing.assert_allclose(r["test"], r0["test"])
+      np.testing.assert_allclose(r["pvalue"], r0["pvalue"], atol=0)
+
+    # Explicit zero and omitted order both select the default lag order.
+    r = m.corrgm(plot="none")
+    r_auto = m.corrgm(0, plot="none")
+    np.testing.assert_allclose(r["test"], r_auto["test"])
+    np.testing.assert_allclose(r["pvalue"], r_auto["pvalue"], atol=0)
+    assert list(d.varnames) == names
+    assert (d.get_accessor("$t1"), d.get_accessor("$t2")) == sample
+  finally:
+    # Preserve existing figures and restore the caller's display setting.
+    try:
+      for number in set(plt.get_fignums()) - figures:
+        plt.close(number)
+    finally:
+      gretl.set_plot_auto_show(auto_show)
+
+  # For ARIMA(1,1,1), the Ljung-Box statistic has 12 - 1 - 1 degrees
+  # of freedom. Use the chi-square survival function for even df = 10.
+  ma = gretl.arima("LRM", (1, 1, 1), data=d).fit()
+  r = ma.corrgm(12, plot="none")
+  q = float(r["test"])
+  assert np.isfinite(q) and q > 0
+  x = q / 2
+  expected = math.exp(-x) * math.fsum(x**j / math.factorial(j) for j in range(5))
+  np.testing.assert_allclose(r["pvalue"], expected, rtol=1e-10, atol=0)
+
+  # The model must retain its estimation sample after restoring the
+  # full dataset sample. Explicit data= avoids the default-dataset trap.
+  try:
+    d.sample("1976:1", "1985:4")
+    ms = gretl.ols("LRM 0 LRY IBO IDE", data=d).fit()
+    assert ms.dataset.id == d.id
+    assert ms.get_accessor("$nobs") == 40
+    r1 = ms.corrgm(12, plot="none")
+    assert not np.isclose(r0["test"], r1["test"])
+  finally:
+    d.sample(full=True)
+
+  names = list(d.varnames)
+  sample = (d.get_accessor("$t1"), d.get_accessor("$t2"))
+  r2 = ms.corrgm(12, plot="none")
+  np.testing.assert_allclose(r1["test"], r2["test"])
+  np.testing.assert_allclose(r1["pvalue"], r2["pvalue"], atol=0)
+  assert list(d.varnames) == names
+  assert (d.get_accessor("$t1"), d.get_accessor("$t2")) == sample
+
+  print("MODEL CORRGM: ALL OK")
+
+
 if __name__ == "__main__":
     run_example()
+    test_model_corrgm()
     plt.show()
