@@ -299,7 +299,104 @@ def test_model_corrgm():
   print("MODEL CORRGM: ALL OK")
 
 
+def test_split_by():
+  """Regression checks for split-by two-sample tests."""
+  d = gretl.get_data("ooballot.gdt")
+
+  # Prepare a binary grouping variable and two independent reference samples.
+  d.new_series("group = (Vote > 1)")
+  d.new_series("x0 = (group == 0) ? CPI : NA")
+  d.new_series("x1 = (group == 1) ? CPI : NA")
+  d.new_series("badgroup = 2 * group")
+  names = list(d.varnames)
+  sample = (d.get_accessor("$t1"), d.get_accessor("$t2"))
+
+  def check_state():
+    # Neither successful nor rejected tests may change the dataset structure or sample.
+    assert list(d.varnames) == names
+    assert (d.get_accessor("$t1"), d.get_accessor("$t2")) == sample
+
+  def check_result(result, reference):
+    # Both interfaces must produce finite and numerically equivalent results.
+    for key in ("test", "pvalue"):
+      assert np.isfinite(reference[key])
+      assert np.isfinite(result[key])
+      np.testing.assert_allclose(result[key], reference[key], rtol=1e-10, atol=0)
+    check_state()
+
+  def expect_error(fun, args, options, label, errors):
+    # Catch only expected API exceptions; unexpected success must fail the test.
+    try:
+      fun(*args, quiet=True, **options)
+    except errors:
+      pass
+    else:
+      raise AssertionError(f"Unexpected success: {label}")
+    check_state()
+
+  # Compare all six supported variants with the traditional two-series API.
+  variants = (
+    ("meantest", {}),
+    ("meantest", {"unequal_vars": True}),
+    ("vartest", {}),
+    ("vartest", {"robust": "mean"}),
+    ("vartest", {"robust": "median"}),
+    ("difftest", {"rank_sum": True}),
+  )
+  for method, options in variants:
+    fun = getattr(d, method)
+    reference = fun("x0", "x1", quiet=True, **options)
+    check_state()
+    result = fun("CPI", split_by="group", quiet=True, **options)
+    check_result(result, reference)
+
+  # Exercise Python validation and native error paths, including the former
+  # libgretl vars_test() crash when the grouping variable does not exist.
+  invalid = (
+    ("missing y and split_by", ("CPI",), {}, (ValueError,)),
+    ("both y and split_by", ("x0", "x1"), {"split_by": "group"}, (ValueError,)),
+    ("unknown grouping variable", ("CPI",), {"split_by": "nonexistent"}, (ValueError,)),
+    ("non-binary grouping variable", ("CPI",), {"split_by": "badgroup"}, (ValueError, RuntimeError)),
+    ("empty grouping variable", ("CPI",), {"split_by": ""}, (ValueError,)),
+    ("invalid grouping variable type", ("CPI",), {"split_by": 123}, (ValueError,)),
+  )
+  for method, options in (variants[0], variants[2], variants[5]):
+    fun = getattr(d, method)
+    reference = fun("x0", "x1", quiet=True, **options)
+    check_state()
+    for label, args, extra, errors in invalid:
+      expect_error(fun, args, {**options, **extra}, f"{method}: {label}", errors)
+
+      # A failed call must not leak options into either subsequent interface.
+      check_result(fun("x0", "x1", quiet=True, **options), reference)
+      check_result(fun("CPI", split_by="group", quiet=True, **options), reference)
+
+  # Incompatible options must be rejected, and robust means tests require
+  # time-series data. The time-series split-by/robust combination is not
+  # asserted here while the upstream HAC ordering issue is unresolved.
+  incompatible = (
+    ("meantest", {"paired": True}),
+    ("meantest", {"robust": True}),
+    ("difftest", {}),
+    ("difftest", {"sign": True}),
+    ("difftest", {"signed_rank": True}),
+  )
+  for method, options in incompatible:
+    fun = getattr(d, method)
+    # Use the supported variant as a reference for recovery after the error.
+    valid = {"rank_sum": True} if method == "difftest" else {}
+    reference = fun("x0", "x1", quiet=True, **valid)
+    check_state()
+    expect_error(fun, ("CPI",), {"split_by": "group", **options},
+                 f"{method}: {options}", (ValueError, RuntimeError))
+    check_result(fun("x0", "x1", quiet=True, **valid), reference)
+    check_result(fun("CPI", split_by="group", quiet=True, **valid), reference)
+
+  print("SPLIT_BY: ALL OK")
+
+
 if __name__ == "__main__":
     run_example()
     test_model_corrgm()
+    test_split_by()
     plt.show()
