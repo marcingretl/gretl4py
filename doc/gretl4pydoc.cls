@@ -187,6 +187,7 @@
 		{complex128}{complex128}{10}
 		{numpy.array}{{\textcolor{pythtype}{numpy.array}}}{11}
 		{gretl.Model}{\textcolor{pythtype}{gretl.Model}}{11}
+		{os.PathLike}{\textcolor{pythtype}{os.PathLike}}{11}
 		{gretl.Matrix}{{\textcolor{pythtype}{gretl.Matrix}}}{12}
 		{gretl.Bundle}{{\textcolor{pythtype}{gretl.Bundle}}}{12}
 		{~gretl.Model}{gretl.Model}{12}

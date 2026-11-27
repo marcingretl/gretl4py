@@ -124,8 +124,8 @@ PYBIND11_MODULE(_gretl, m)
           }, py::arg("name").none(false));
     m.def("get_uservar", &get_uservar, py::arg("varname").none(false));
     m.def("print", &do_gretl_print<void>, py::arg("varlist").none(true) = "", py::kw_only(), doc::Functions::print);
-    m.def("run_script", &gretl_hansl_execute<true>, py::arg("filename").none(false));
-    m.def("run_hansl", &gretl_hansl_execute<false>, py::arg("code").none(false));
+    m.def("run_script", &gretl_hansl_execute<std::filesystem::path>, py::arg("filename").none(false));
+    m.def("run_hansl", &gretl_hansl_execute<std::string>, py::arg("code").none(false));
     m.def("run_gnuplot", &run_gnuplot, py::arg("filename"), "Render an existing gnuplot script using Matplotlib.");
     m.def("set",
           [](const std::string &variable, const std::string &value, const py::kwargs &kwargs)
