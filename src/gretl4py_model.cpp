@@ -148,6 +148,9 @@ public:
 
     int correlogram (std::optional<int> order);
 
+    // Compute residual diagnostics with caller-supplied options.
+    int residual_corrgm (std::optional<int> order, gretlopt opt);
+
     int periodogram (bool bartlett, std::optional<int> width, bool log);
 
     int qqplot (void);
@@ -245,6 +248,17 @@ int NSEPlotContext::correlogram (std::optional<int> order)
     // Plot the correlogram of model residuals.
     // Based on residual_correlogram_callback() from gui/library.c.
 
+    if (order.has_value() && *order < 1) throw std::invalid_argument("order must be positive");
+
+    // Register the correlogram plot output.
+    register_output_(CORRGM, "plot", OPT_U);
+
+    // Compute and plot the residual correlogram.
+    return residual_corrgm(order, OPT_U);
+}
+
+int NSEPlotContext::residual_corrgm (std::optional<int> order, gretlopt opt)
+{
     // Add model residuals temporarily.
     const int err = add_model_series_(M_UHAT);
 
@@ -256,14 +270,12 @@ int NSEPlotContext::correlogram (std::optional<int> order)
     // Use the GUI default lag order unless explicitly specified.
     const int lag_order = order.value_or(auto_acf_order(sample_size(dset_)));
 
-    if (lag_order < 1) throw std::invalid_argument("order must be positive");
+    // The diagnostic command accepts zero for libgretl's automatic order.
+    if (lag_order < 0 || (!order.has_value() && lag_order == 0))
+        throw std::invalid_argument("invalid correlogram order");
 
-    // Register the correlogram plot output.
-    register_output_(CORRGM, "plot", OPT_U);
-
-    // Compute and plot the residual correlogram.
-    const gretlopt opt = static_cast<gretlopt>(OPT_R | OPT_U);
-
+    // Mark the generated series as residuals and preserve the caller's options.
+    SET_OPT(opt, OPT_R);
     return corrgram(dset_->v - 1, lag_order, npq, dset_, opt, prn_);
 }
 
@@ -959,7 +971,7 @@ std::pair<GretlBundlePtr, py::object> GretlModel_NSE::test (const std::string &t
     bool has_pvalue = true;                                 // if pvalue is accessible via $pvalue
     bool has_test = true;                                   // if test statistics is accessible via $test
     bool has_result = false;                                // if given test produces additional results accessible via $result
-    int order = type == "corrgm" ? auto_acf_order(sample_size( dataset_->dset)) : dataset_->dset->pd;
+    int order = type == "corrgm" ? 0 : dataset_->dset->pd;  // Zero lets corrgram select the lag order from the residual series.
     int err = 0;
 
     // we set up options
@@ -986,8 +998,11 @@ std::pair<GretlBundlePtr, py::object> GretlModel_NSE::test (const std::string &t
         has_result = true;
         has_test = has_pvalue = false;
     } else if (type == "corrgm") {
-        err = corrgram(dataset_->dset->v-1, order,
-                        model_->ci == ARMA ? arma_model_get_n_arma_coeffs(model_) : 0, dataset_->dset, SET_OPT(opt_, OPT_R), printer_.prn_ptr());
+        // Use the estimation sample and generate the actual model residuals.
+        // The context manages temporary series and dataset cleanup.
+        NSEPlotContext ctx(model_, ci_, dataset_, get_model_dataset_(OPT_G), plotter, printer_.prn_ptr(), 0);
+
+        err = ctx.residual_corrgm(order, opt_);
     } else if (type == "arch" || type == "autocorr" || type == "breusch-pagan" || type == "comfac" ||
                type == "logs" || type == "normality" || type == "panel" || type == "squares" ||
                type == "white" || type == "white-nocross" || type == "xdepend" ) {
@@ -2507,7 +2522,7 @@ void GretlModel_NME::fit (void)
 
 std::string GretlModel_NME::get_formula (void) const
 {
-    py::print("GretlModel_NME::get_formula(): to be written");
+    py::print("GretlModel_NME::get_formula(): to be written"); //FIXME
 
     return "";
 }
@@ -2519,9 +2534,7 @@ py::object GretlModel_NME::get_accessor (const std::string &name) const
 
 std::pair<py::object, py::object> GretlModel_NME::forecast (const py::args &args, const py::kwargs &kwargs)
 {
-    py::print("GretlModel_NME::forecast(): to be written");
-
-    return {py::none(), py::none()};
+    return gretl_do_forecast_<void>(model_, args, kwargs);
 }
 
 GretlBundlePtr GretlModel_NME::restrict (const py::list &impose, const py::kwargs &kwargs)

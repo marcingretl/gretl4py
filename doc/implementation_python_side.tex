@@ -572,7 +572,7 @@ gretl.run_hansl(code: str) -> None
 \gretlfpycmd{run\_script()}\label{func:run_script}
 \estdesc{Executes a \hansl script from a file.}
 \begin{lstlisting}[style=pythonstylefoot]
-gretl.run_script(filename: str) -> None
+gretl.run_script(filename: os.PathLike .| str .| bytes) -> None
 \end{lstlisting}
 \mapto[none]{run filename}
 \generaldesc{Executes any valid \hansl script stored in the

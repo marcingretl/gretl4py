@@ -813,34 +813,28 @@ void do_gretl_pkg (const std::string &action, const std::string &pkgname, const 
     }
 }
 
-//RUN == true: if script is a path to file (i.e. we do want to 'run' it)
-template <bool RUN>
-void gretl_hansl_execute (const std::string &script)
+//T == { std::filesystem::path (if script is a path to file (i.e. we do want to 'run' it)) ; std::string }
+template <typename T>
+void gretl_hansl_execute (const T &script)
 {
     //
     // function which executes hansl code
     //
-    // we mimics 'run' command
-    int err = 0;
-
-    // Initialize the plot queue before executing hansl.
-    GretlPlot::init_queue();
-
-    if constexpr (RUN) {
-        std::filesystem::path path{script};
-
-        if (!std::filesystem::exists(path) || !std::filesystem::is_regular_file(path)) handle_gretl_error(E_FOPEN, script);
-        err = gretl_execute_script<std::filesystem::path>(path);
-    } else {
-        err = gretl_execute_script<std::string>(script);
+    if constexpr (std::is_same_v<T, std::filesystem::path>) {
+        if (!std::filesystem::exists(script) || !std::filesystem::is_regular_file(script)) handle_gretl_error(E_FOPEN, script.string());
+    } else if constexpr (!std::is_same_v<T, std::string>) {
+        static_assert(always_false<T>, "gretl_hansl_execute(): unknown type");
     }
+    GretlPlot::init_queue();                            // Initialize the plot queue before executing hansl.
+    const int err = gretl_execute_script<T>(script);
+
     if (err) handle_gretl_error(err);
 
     // Execute all generated Matplotlib scripts after hansl finishes.
     GretlPlot::drain_queue();
 }
-template void gretl_hansl_execute<true>(const std::string&);
-template void gretl_hansl_execute<false>(const std::string&);
+template void gretl_hansl_execute<std::filesystem::path>(const std::filesystem::path&);
+template void gretl_hansl_execute<std::string>(const std::string&);
 
 template <GretlFunIndex FI>
 double gretl_get_pvalue_critval_pdf_cdf (const std::string &dist, double value, const py::object &param)

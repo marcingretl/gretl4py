@@ -28,7 +28,7 @@ def run_example():
 
   print("\n****************************")
   print("corrgm")
-  res_corrgm = d1.corrgm(y="LRM", order=8)
+  res_corrgm = d1.corrgm(y="LRM", order=8, plot="none")
   print(res_corrgm['pvalue'])
 
   print("\n****************************")
@@ -36,6 +36,12 @@ def run_example():
   d5.new_series("capp = (Vote > 1) ? CPI : NA")
   d5.new_series("cdis = (Vote == 0) ? CPI : NA")
   res_difftest = d5.difftest(x="capp", y="cdis", rank_sum=True)
+
+  # Split one series into two independent samples using a binary variable.
+  d5.new_series("group = (Vote > 1)")
+  res_split_rank = d5.difftest("CPI", split_by="group", rank_sum=True)
+  res_split_mean = d5.meantest("CPI", split_by="group")
+  res_split_var = d5.vartest("CPI", split_by="group", robust="median")
 
   print("\n****************************")
   print("fractint")
@@ -75,7 +81,7 @@ def run_example():
   ###############################################################
 
   # OLS
-  m1 = gretl.ols(formula='1 0 2 3').fit()
+  m1 = gretl.ols(formula='1 0 2 3', data=d1).fit()
   print(m1)
 
   print("\n****************************")
@@ -151,7 +157,7 @@ def run_example():
 
   print("\n****************************")
   print("corrgm")
-  m2.test(type="corrgm")
+  m2.corrgm()
 
   ######################
   # PANEL specific
@@ -192,7 +198,7 @@ def run_example():
   ######################
   # AR1 specific
   ######################
-  m6 = gretl.ar1(formula="1 0 2 3 4").fit()
+  m6 = gretl.ar1(formula="1 0 2 3 4", data=d1).fit()
   print("\n****************************")
   print("comfac")
   res_comfac = m6.comfac()

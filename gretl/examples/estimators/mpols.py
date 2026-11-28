@@ -6,20 +6,22 @@ def run_example():
     d1 = gretl.get_data("longley.csv")
 
     # Estimate multiple precision OLS model.
-    m = gretl.mpols("employ ~ const + prdefl + gnp").fit()
+    m = gretl.mpols("employ ~ const + prdefl + gnp", data=d1).fit()
     print(m)
 
     # Print covariance matrix.
     m = gretl.mpols(
         "employ ~ const + prdefl + gnp",
-        vcv=True
+        vcv=True,
+        data=d1,
     ).fit()
     print(m)
 
     # Suppress auxiliary statistics in output.
     m = gretl.mpols(
         "employ ~ const + prdefl + gnp",
-        simple_print=True
+        simple_print=True,
+        data=d1,
     ).fit()
     print(m)
 

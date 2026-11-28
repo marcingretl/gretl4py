@@ -7,7 +7,8 @@ def run_example():
 
     # Estimate bivariate probit model.
     m = gretl.biprobit(
-        [['anydrg', 'cardhldr', 'const', 'age', 'avgexp'], ['const', 'age', 'income', 'ownrent', 'selfempl']]
+        [['anydrg', 'cardhldr', 'const', 'age', 'avgexp'], ['const', 'age', 'income', 'ownrent', 'selfempl']],
+        data=d1,
     ).fit()
     print(m)
 
@@ -16,6 +17,7 @@ def run_example():
         "anydrg cardhldr const age avgexp ; "
         "const age income ownrent selfempl",
         vcv=True,
+        data=d1,
     ).fit()
     print(m)
 
@@ -24,6 +26,7 @@ def run_example():
         "anydrg cardhldr const age avgexp ; "
         "const age income ownrent selfempl",
         robust=True,
+        data=d1,
     ).fit()
     print(m)
 
@@ -32,6 +35,7 @@ def run_example():
         "anydrg cardhldr const age avgexp ; "
         "const age income ownrent selfempl",
         opg=True,
+        data=d1,
     ).fit()
     print(m)
 
@@ -40,6 +44,7 @@ def run_example():
         "anydrg cardhldr const age avgexp ; "
         "const age income ownrent selfempl",
         save_xbeta=True,
+        data=d1,
     ).fit()
     print(m)
     print(m.bp_yhat)
@@ -49,6 +54,7 @@ def run_example():
         "anydrg cardhldr const age avgexp ; "
         "const age income ownrent selfempl",
         verbose=True,
+        data=d1,
     ).fit()
     print(m)
 

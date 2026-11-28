@@ -6,9 +6,9 @@ def run_example():
     d1 = gretl.get_data("rac3d.gdt")
 
     # Different ways to specify negative binomial model.
-    m1 = gretl.negbin("DVISITS ~ const + SEX + AGE").fit()
-    m2 = gretl.negbin("DVISITS const SEX AGE").fit()
-    m3 = gretl.negbin("13 0 1 2").fit()
+    m1 = gretl.negbin("DVISITS ~ const + SEX + AGE", data=d1).fit()
+    m2 = gretl.negbin("DVISITS const SEX AGE", data=d1).fit()
+    m3 = gretl.negbin("13 0 1 2", data=d1).fit()
 
     print(m1)
     print(m2)
@@ -17,35 +17,40 @@ def run_example():
     # Use NegBin type 1 specification.
     m = gretl.negbin(
         "DVISITS ~ const + SEX + AGE",
-        model1=True
+        model1=True,
+        data=d1,
     ).fit()
     print(m)
 
     # Compute robust covariance matrix.
     m = gretl.negbin(
         "DVISITS ~ const + SEX + AGE",
-        robust=True
+        robust=True,
+        data=d1,
     ).fit()
     print(m)
 
     # Use the outer product of gradients (OPG).
     m = gretl.negbin(
         "DVISITS ~ const + SEX + AGE",
-        opg=True
+        opg=True,
+        data=d1,
     ).fit()
     print(m)
 
     # Print covariance matrix.
     m = gretl.negbin(
         "DVISITS ~ const + SEX + AGE",
-        vcv=True
+        vcv=True,
+        data=d1,
     ).fit()
     print(m)
 
     # Display verbose estimation output.
     m = gretl.negbin(
         "DVISITS ~ const + SEX + AGE",
-        verbose=True
+        verbose=True,
+        data=d1,
     ).fit()
     print(m)
 

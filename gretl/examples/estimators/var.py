@@ -15,6 +15,7 @@ def run_example():
         trend=True,
         seasonals=True,
         impulse_responses=True,
+        data=d1,
     ).fit()
 
     print(m1)

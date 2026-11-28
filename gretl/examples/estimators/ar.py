@@ -6,18 +6,19 @@ def run_example():
     d1 = gretl.get_data("longley.csv")
 
     # Estimate AR(2) model.
-    m = gretl.ar("1 2 ; employ const prdefl gnp armfrc").fit()
+    m = gretl.ar("1 2 ; employ const prdefl gnp armfrc", data=d1).fit()
     print(m)
 
     # Estimate the same model printing the covariance matrix.
     m = gretl.ar(
         "1 2 ; employ const prdefl gnp armfrc",
+        data=d1,
         vcv=True
     ).fit()
     print(m)
 
     # Compute correlogram diagnostic.
-    m.test(type="corrgm")
+    m.corrgm(plot="none")
 
 
 if __name__ == "__main__":

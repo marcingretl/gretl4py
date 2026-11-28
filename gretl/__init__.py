@@ -155,15 +155,18 @@ from . import _gretl4py_classes
 # #####################################################
 from ._gretl import (about, version, gretldir, set_mpi_launcher)            # module-related
 from ._gretl import (Bundle, Matrix)                                        # constructors
+# Expose the native types for type annotations and isinstance() checks.
+from ._gretl import (Dataset, Model, Package)
 from ._gretl import (delete, genr, include, pkg, print, set, summary)       # libgretl's commands interfaces
 from ._gretl import (varlist, run_script, run_hansl, run_gnuplot, get_uservar)
 from ._gretl import (pvalue, critical, pdf, cdf, invcdf, corr, cov)         # libgretl's functions interfaces
-from ._gretl import (get_accessor, tdisagg, kpsscrit)
+from ._gretl import (get_accessor, tdisagg, kpsscrit, kmeans)
 from ._gretl import (set_plot_auto_show, get_plot_auto_show)
 
 from ._gretl4py_addons import print_module_source, modeltab
+from ._gretl4py_addons import df2dict, nparray2dict, series2dict
 
-from ._gretl4py_classes import _attrs, mle, nls, gmm, NLSpec
+from ._gretl4py_classes import _attrs, mle, nls, gmm, NLSpec, MESpec
 from ._gretl4py_classes import get_data, show_data_status
 from ._gretl4py_classes import _dataset_to_pandas
 from ._gretl4py_classes import _matrix_functions_wrapper, _package_get_help
@@ -174,18 +177,6 @@ from ._gretl4py_classes import _runs, _vartest
 
 from ._gretl4py_model_api import setup_model_api
 
-# to be deprecated
-from ._gretl4py_classes import _dataset_old_test, _model_old_test, _oddsratio, _to_dataframe
-
-# #####################################################
-# deprecations
-# #####################################################
-# _oddsratio:       to be removed on 0.7
-# _to_dataframe:    to be removed on 0.7
-# Dataset::test():  to be removed on 0.7
-# Model::test():    to be removed on 0.7
-# deprecations: END
-
 # #####################################################
 # Explicit symbols attach to certain classes
 # #####################################################
@@ -194,16 +185,11 @@ for fun in ['cdf', 'pdf', 'invcdf', 'pvalue', 'critical']:  # wrapper for matrix
 
 # gretl.Model class
 setattr(_gretl.Model, "attrs", _attrs)                  # for listing all object's attributes
-setup_model_api(_gretl)                                 # for now only model-based tests
+setup_model_api(_gretl)                                 # model-based tests and plotting interfaces
 del setup_model_api
-# going to be deprecated
-setattr(_gretl.Model_NSE, "test", _model_old_test)
-setattr(_gretl.Model_var, "test", _model_old_test)
-setattr(_gretl.Model_logit, "oddsratio", _oddsratio)    # for pretty-printing oddsratios
 
 # gretl.Dataset class
 setattr(_gretl.Dataset, "to_pandas", _dataset_to_pandas)    # gretl data to Pandas DataFrame converter
-setattr(_gretl.Dataset, "to_dataframe", _to_dataframe)
 setattr(_gretl.Dataset, "adf", _adf)
 setattr(_gretl.Dataset, "bds", _bds)
 setattr(_gretl.Dataset, "coint", _coint)
@@ -217,8 +203,6 @@ setattr(_gretl.Dataset, "meantest", _meantest)
 setattr(_gretl.Dataset, "normtest", _normtest)
 setattr(_gretl.Dataset, "runs", _runs)
 setattr(_gretl.Dataset, "vartest", _vartest)
-# going to be deprecated
-setattr(_gretl.Dataset, "test", _dataset_old_test)
 
 # gretl.Package class
 setattr(_gretl.Package, "get_help", _package_get_help)      # display help (either PDF or txt)
@@ -239,12 +223,28 @@ _stable_estimators = ["arima", "ols", "wls", "logit",
     "panel", "tsls", "tobit", "quantreg", "var", "vecm",
     "hsk", "dpanel", "intreg", "midasreg", "system"]
 
+# Public core API. Functions registered by include() remain available
+# as module attributes but are not part of the stable wildcard exports.
+__all__ = [
+    "about", "version", "gretldir", "set_mpi_launcher",
+    "Bundle", "Matrix", "Dataset", "Model", "Package",
+    "delete", "genr", "include", "pkg", "print", "set", "summary",
+    "varlist", "run_script", "run_hansl", "run_gnuplot", "get_uservar",
+    "pvalue", "critical", "pdf", "cdf", "invcdf", "corr", "cov",
+    "get_accessor", "tdisagg", "kpsscrit", "kmeans",
+    "set_plot_auto_show", "get_plot_auto_show",
+    "print_module_source", "modeltab",
+    "df2dict", "nparray2dict", "series2dict",
+    "mle", "nls", "gmm", "NLSpec", "MESpec",
+    "get_data", "show_data_status",
+] + _stable_estimators
+
 # #####################################################
 # Direct use of gretl.Model for the model instantiation
 # #####################################################
 def __model_initializer(model_name: str, *args, **kwargs):
     """
-    Return gretl.Model class when an unknown function is called to gretl module.
+    Instantiate a model using a registered native estimator factory.
     """
     model_class = getattr(_gretl, model_name, None)
     if model_class:
@@ -253,12 +253,7 @@ def __model_initializer(model_name: str, *args, **kwargs):
         raise AttributeError(f"Model {model_name} not found in _gretl module.")
 
 def __getattr__(fun):
-    if fun in dir(_gretl4py_addons):
-        return getattr(_gretl4py_addons, fun)
-
-    if fun in dir(_gretl4py_classes):
-        return getattr(_gretl4py_classes, fun)
-
+    # Only the registered estimators require dynamic attribute resolution.
     if fun not in _stable_estimators:
         raise AttributeError(f"module 'gretl' has no attribute '{fun}'")
 
@@ -281,7 +276,8 @@ def __dir__():
     Extend the module's __dir__() so that dynamic model
     functions appear in auto-completion.
     """
-    return sorted(list(globals().keys()) + _stable_estimators)
+    # Include functions registered dynamically by gretl.include().
+    return sorted({*globals(), *_stable_estimators})
 
 if __name__ == "__main__":
     pass

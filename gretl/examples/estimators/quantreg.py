@@ -23,16 +23,16 @@ def run_example():
     spec = "dlny const ly60 linv lngd lschool"
 
     # Quantile regression (top quartile).
-    m_top = gretl.quantreg(tau=0.75, formula=spec).fit()
+    m_top = gretl.quantreg(tau=0.75, formula=spec, data=d1).fit()
 
     # Quantile regression (bottom quartile, robust SE).
-    m_bot = gretl.quantreg(tau=0.25, formula=spec, robust=True).fit()
+    m_bot = gretl.quantreg(tau=0.25, formula=spec, robust=True, data=d1).fit()
 
     print(m_top)
     print(m_bot)
 
     # Quantile regression at multiple quantiles.
-    m_multi = gretl.quantreg(tau=[0.45, 0.75, 0.99], formula=spec).fit()
+    m_multi = gretl.quantreg(tau=[0.45, 0.75, 0.99], formula=spec, data=d1).fit()
     print(m_multi)
 
 

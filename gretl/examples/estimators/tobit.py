@@ -9,7 +9,8 @@ def run_example():
     m1 = gretl.tobit(
         "apt ~ const + read + math + proggeneral + progvocational",
         llimit=400,
-        rlimit=600.7
+        rlimit=600.7,
+        data=d1,
     ).fit()
 
     print(m1)
