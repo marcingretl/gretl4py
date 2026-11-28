@@ -2522,7 +2522,7 @@ void GretlModel_NME::fit (void)
 
 std::string GretlModel_NME::get_formula (void) const
 {
-    py::print("GretlModel_NME::get_formula(): to be written");
+    py::print("GretlModel_NME::get_formula(): to be written"); //FIXME
 
     return "";
 }
@@ -2534,9 +2534,7 @@ py::object GretlModel_NME::get_accessor (const std::string &name) const
 
 std::pair<py::object, py::object> GretlModel_NME::forecast (const py::args &args, const py::kwargs &kwargs)
 {
-    py::print("GretlModel_NME::forecast(): to be written");
-
-    return {py::none(), py::none()};
+    return gretl_do_forecast_<void>(model_, args, kwargs);
 }
 
 GretlBundlePtr GretlModel_NME::restrict (const py::list &impose, const py::kwargs &kwargs)
