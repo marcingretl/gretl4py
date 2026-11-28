@@ -611,6 +611,9 @@ std::pair<py::object, py::object> GretlModel::gretl_do_forecast_ (void *model, c
     auto clean_kwargs = copy_dict_or_kwargs<py::kwargs>(kwargs);
     int err = 0;
 
+    // Forecasts must use the dataset associated with the model.
+    if (clean_kwargs.contains("data")) throw std::invalid_argument("fcast() does not accept the 'data' argument");
+
     // store named forecast arguments separately from command options
     std::array<py::object, max_positional_args> values = {
         py::none(), py::none(), py::none(), py::none()
@@ -656,8 +659,9 @@ std::pair<py::object, py::object> GretlModel::gretl_do_forecast_ (void *model, c
             handle_gretl_error(E_INVARG, "Invalid argument in fcast(): " + std::string(key) + "=" + py::str(arg).cast<std::string>());
         }
 
-        // libgretl expects each argument to occupy one field
-        if (s.empty() || s.find_first_of(" \t\n\r") != std::string::npos) throw std::invalid_argument("Invalid argument in fcast(): " + std::string(key));
+        // libgretl expects each argument to occupy one field with a maximum length of 31 bytes and no embedded NUL.
+        if (s.empty() || s.size() > 31 || s.find('\0') != std::string::npos ||  s.find_first_of(" \t\n\r\v\f") != std::string::npos)
+            throw std::invalid_argument("Invalid argument in fcast(): " + std::string(key));
         if (!param.empty()) param.append(" ");
         param += s;
     };
