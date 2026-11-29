@@ -170,7 +170,7 @@ private:
     int p_, d_, q_;
     int P_, D_, Q_;
 public:
-    GretlModel_NSE_arima (const std::string &depvar, const py::tuple &tup, const py::kwargs &kwargs);
+    GretlModel_NSE_arima (const std::string &depvar, const py::tuple &order, const py::kwargs &kwargs);
     ~GretlModel_NSE_arima (void);
 
     void fit (void) override;

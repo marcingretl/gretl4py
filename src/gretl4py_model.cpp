@@ -1374,7 +1374,7 @@ py::object GretlModel_NSE::plot_confidence_ellipse (const std::variant<int, std:
 //
 // NSE via arima plugin
 //
-GretlModel_NSE_arima::GretlModel_NSE_arima (const std::string &depvar, const py::tuple &tup, const py::kwargs &kwargs)
+GretlModel_NSE_arima::GretlModel_NSE_arima (const std::string &depvar, const py::tuple &order, const py::kwargs &kwargs)
                                             : GretlModel_NSE(ARMA, kwargs), y_(depvar)
 {
     // lambda for ARIMA order
@@ -1400,7 +1400,7 @@ GretlModel_NSE_arima::GretlModel_NSE_arima (const std::string &depvar, const py:
 
     // we set up non-seasonal parameters
     p_ = d_ = q_ = 0;
-    get_arima_order(tup, p_, d_, q_);
+    get_arima_order(order, p_, d_, q_);
 
     // we set up seasonal parameters
     if (kwargs.contains("seasonal") && !kwargs["seasonal"].is_none()) {
