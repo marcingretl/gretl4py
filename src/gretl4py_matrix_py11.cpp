@@ -99,6 +99,27 @@ py::array as_numpy_array (py::object self_obj, py::object dtype, py::object copy
     return view;
 }
 
+py::object getitem_impl (const GretlMatrix &self, const py::object &idx)
+{
+    //
+    // we dispatch slicing type
+    //
+    auto res = std::make_unique<GretlTypes>();
+
+    if (is_pytuple(idx)) {
+        auto tuple = idx.cast<py::tuple>();
+
+        if (tuple.size() == 2 && (is_pyslice(tuple[0]) || is_pyslice(tuple[1]))) return variant_to_pyobject(self.get_slice(tuple));
+        if (tuple.size() == 2) return self.get_element(tuple[0].cast<int>(), tuple[1].cast<int>());
+        throw std::invalid_argument("Invalid matrix index");
+    }
+    if (is_pyint(idx)) return self.get_element(idx.cast<int>());
+    if (is_pyslice(idx)) return variant_to_pyobject(self.get_slice(idx.cast<py::slice>()));
+
+    //FIXME if (is_pystr(idx)) return variant_to_pyobject(self.get_slice(idx.cast<std::string>())); # slicing by string is not allowed for the time
+    throw std::invalid_argument("Unsupported index type");
+}
+
 } // namespace
 
 //
@@ -155,26 +176,7 @@ void init_gretl4py_gretl_matrix_py11 (py::module_ &m)
     .def("__copy__", [](const GretlMatrix &self) { return GretlMatrix(self); })
     .def("__deepcopy__", [](const GretlMatrix &self, py::dict) { return GretlMatrix(self); })
     .def("__repr__", &GretlMatrix::repr_impl)
-    .def("__getitem__",
-         [](const GretlMatrix &self, const py::object &idx) -> py::object
-         {
-             //
-             // we dispatch slicing type
-             //
-             auto res = std::make_unique<GretlTypes>();
-
-             if (is_pytuple(idx)) {
-                 auto tuple = idx.cast<py::tuple>();
-
-                 if (tuple.size() == 2 && (is_pyslice(tuple[0]) || is_pyslice(tuple[1]))) return variant_to_pyobject(self.get_slice(tuple));
-                 if (tuple.size() == 2) return self.get_element(tuple[0].cast<int>(), tuple[1].cast<int>());
-                 throw std::invalid_argument("Invalid matrix index");
-             }
-             if (is_pyint(idx)) return self.get_element(idx.cast<int>());
-             if (is_pyslice(idx)) return variant_to_pyobject(self.get_slice(idx.cast<py::slice>()));
-             //if (is_pystr(idx)) return variant_to_pyobject(self.get_slice(idx.cast<std::string>())); # slicing by string is not allowed for the time
-             throw std::invalid_argument("Unsupported index type");
-         })
+    .def("__getitem__", &getitem_impl)
     .def("__setitem__",
          [](GretlMatrix &self, std::pair<int, int> ij, double value) -> void
          {
