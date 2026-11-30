@@ -123,11 +123,9 @@ py::object getitem_impl (const GretlMatrix &self, const py::object &idx)
 template <typename T>
 GretlMatrix& iadd_impl (GretlMatrix &self, const T &rhs)
 {
-    if (self.is_complex()) {
-        return self.alg_inplace_operations_complex<GretlMatrix, GretlMatrixAlgOperations::IADD>(rhs);
-    } else {
-        return self.alg_inplace_operations<GretlMatrix, GretlMatrixAlgOperations::IADD>(rhs);
-    }
+    if (self.is_complex()) return self.alg_inplace_operations_complex<GretlMatrix, GretlMatrixAlgOperations::IADD>(rhs);
+
+    return self.alg_inplace_operations<GretlMatrix, GretlMatrixAlgOperations::IADD>(rhs);
 }
 
 } // namespace
