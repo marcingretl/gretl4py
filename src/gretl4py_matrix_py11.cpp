@@ -120,12 +120,16 @@ py::object getitem_impl (const GretlMatrix &self, const py::object &idx)
     throw std::invalid_argument("Unsupported index type");
 }
 
-template <typename T, GretlMatrixAlgOperations AlgOp>
-GretlMatrix& iadd_isub_impl (GretlMatrix &self, const T &rhs)
+template <typename T, GretlMatrixAlgOperations KIND>
+GretlMatrix& iadd_isub_ipow_impl (GretlMatrix &self, const T &rhs)
 {
-    if (self.is_complex()) return self.alg_inplace_operations_complex<GretlMatrix, AlgOp>(rhs);
+    //
+    // helper for several matrix-based inplce operations
+    //
+    py::print("jestem");
+    if (self.is_complex()) return self.alg_inplace_operations_complex<T, KIND>(rhs);
 
-    return self.alg_inplace_operations<GretlMatrix, AlgOp>(rhs);
+    return self.alg_inplace_operations<T, KIND>(rhs);
 }
 
 } // namespace
@@ -247,12 +251,12 @@ void init_gretl4py_gretl_matrix_py11 (py::module_ &m)
     .def("__pow__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::POW>)
     .def("__pow__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::POW>)
     .def("__pow__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::POW>)
-    .def("__iadd__", &iadd_isub_impl<GretlMatrix, GretlMatrixAlgOperations::IADD>, py::arg("mat").none(false))
-    .def("__iadd__", &iadd_isub_impl<py::array, GretlMatrixAlgOperations::IADD>, py::arg("mat").none(false))
+    .def("__iadd__", &iadd_isub_ipow_impl<GretlMatrix, GretlMatrixAlgOperations::IADD>, py::arg("mat").none(false))
+    .def("__iadd__", &iadd_isub_ipow_impl<py::array, GretlMatrixAlgOperations::IADD>, py::arg("mat").none(false))
     .def("__iadd__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::IADD>)
     .def("__iadd__", &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::IADD>)
-    .def("__isub__", &iadd_isub_impl<GretlMatrix, GretlMatrixAlgOperations::ISUB>, py::arg("mat").none(false))
-    .def("__isub__", &iadd_isub_impl<py::array, GretlMatrixAlgOperations::ISUB>, py::arg("mat").none(false))
+    .def("__isub__", &iadd_isub_ipow_impl<GretlMatrix, GretlMatrixAlgOperations::ISUB>, py::arg("mat").none(false))
+    .def("__isub__", &iadd_isub_ipow_impl<py::array, GretlMatrixAlgOperations::ISUB>, py::arg("mat").none(false))
     .def("__isub__", &GretlMatrix::alg_inplace_operations<py::array, GretlMatrixAlgOperations::ISUB>)
     .def("__isub__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::ISUB>)
     .def("__isub__", &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::ISUB>)
@@ -260,25 +264,8 @@ void init_gretl4py_gretl_matrix_py11 (py::module_ &m)
     .def("__imul__", &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::IMUL>)
     .def("__itruediv__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::ITRUEDIV>)
     .def("__itruediv__", &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::ITRUEDIV>)
-    .def("__ipow__",
-         [](GretlMatrix &self, const GretlMatrix &rhs) -> GretlMatrix&
-         {
-             if (self.is_complex()) {
-                 return self.alg_inplace_operations_complex<GretlMatrix, GretlMatrixAlgOperations::IPOW>(rhs);
-             } else {
-                 return self.alg_inplace_operations<GretlMatrix, GretlMatrixAlgOperations::IPOW>(rhs);
-
-             }
-         }, py::arg("mat").none(false))
-    .def("__ipow__",
-         [](GretlMatrix &self, const py::array &rhs) -> GretlMatrix&
-         {
-             if (self.is_complex()) {
-                 return self.alg_inplace_operations_complex<py::array, GretlMatrixAlgOperations::IPOW>(rhs);
-             } else {
-                 return self.alg_inplace_operations<py::array, GretlMatrixAlgOperations::IPOW>(rhs);
-             }
-         }, py::arg("mat").none(false))
+    .def("__ipow__", &iadd_isub_ipow_impl<GretlMatrix, GretlMatrixAlgOperations::IPOW>, py::arg("mat").none(false))
+    .def("__ipow__", &iadd_isub_ipow_impl<py::array, GretlMatrixAlgOperations::IPOW>, py::arg("mat").none(false))
     .def("__ipow__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::IPOW>)
     .def("__ipow__", &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::IPOW>)
     .def("__radd__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::ADD>)
