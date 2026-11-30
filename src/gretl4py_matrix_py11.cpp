@@ -70,6 +70,35 @@ py::array make_matrix_numpy_view (GretlMatrix &self)
 
     return make_numpy_view_impl<double>(self, owner, self.val());
 }
+
+py::array as_numpy_array (py::object self_obj, py::object dtype, py::object copy)
+{
+    //
+    // helper for __array__
+    // NumPy __array__ protocol (NumPy >= 2): honour both 'dtype' and 'copy'
+    //   copy=None  -> zero-copy view whenever possible (np.asarray)
+    //   copy=True  -> always an independent array (np.array)
+    //   copy=False -> never copy: refuse when a dtype conversion would be needed
+    //
+    auto &self = self_obj.cast<GretlMatrix&>();
+    py::array view = make_matrix_numpy_view(self);
+    const bool copy_given = !copy.is_none();
+    const bool copy_requested = copy_given && copy.cast<bool>();
+
+    if (!dtype.is_none()) {
+        const py::dtype wanted = py::dtype::from_args(dtype);
+
+        if (!view.dtype().equal(wanted)) {
+            if (copy_given && !copy_requested) throw py::value_error("unable to avoid a copy: a dtype conversion was requested");
+
+            return view.attr("astype")(wanted).cast<py::array>();
+        }
+    }
+    if (copy_requested) return view.attr("copy")().cast<py::array>();
+
+    return view;
+}
+
 } // namespace
 
 //
@@ -122,33 +151,7 @@ void init_gretl4py_gretl_matrix_py11 (py::module_ &m)
                                return make_matrix_numpy_view(self);
                            })
     .def("__len__", &GretlMatrix::rows)
-    .def("__array__",
-         [](py::object self_obj, py::object dtype, py::object copy) -> py::array
-         {
-             //
-             // NumPy __array__ protocol (NumPy >= 2): honour both 'dtype' and 'copy'
-             //   copy=None  -> zero-copy view whenever possible (np.asarray)
-             //   copy=True  -> always an independent array (np.array)
-             //   copy=False -> never copy: refuse when a dtype conversion would be needed
-             //
-             auto &self = self_obj.cast<GretlMatrix&>();
-             py::array view = make_matrix_numpy_view(self);
-             const bool copy_given = !copy.is_none();
-             const bool copy_requested = copy_given && copy.cast<bool>();
-
-             if (!dtype.is_none()) {
-                 const py::dtype wanted = py::dtype::from_args(dtype);
-
-                 if (!view.dtype().equal(wanted)) {
-                     if (copy_given && !copy_requested) throw py::value_error("unable to avoid a copy: a dtype conversion was requested");
-
-                     return view.attr("astype")(wanted).cast<py::array>();
-                 }
-             }
-             if (copy_requested) return view.attr("copy")().cast<py::array>();
-
-             return view;
-         }, py::arg("dtype") = py::none(), py::arg("copy") = py::none())
+    .def("__array__", &as_numpy_array, py::arg("dtype") = py::none(), py::arg("copy") = py::none())
     .def("__copy__", [](const GretlMatrix &self) { return GretlMatrix(self); })
     .def("__deepcopy__", [](const GretlMatrix &self, py::dict) { return GretlMatrix(self); })
     .def("__repr__", &GretlMatrix::repr_impl)
