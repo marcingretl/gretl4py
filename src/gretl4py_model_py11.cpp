@@ -306,7 +306,6 @@ void init_gretl4py_model_py11(py::module_ &m)
     gretl_model_nme
     .def("restrict", &GretlModel_NME::restrict,
          py::arg("impose").none(false), py::kw_only(), doc::Model::restrict)
-    .def("save_uhat", &GretlModel_NME::save_uhat,
-         py::arg("eqn").none(false), py::arg("name").none(true) = "", doc::Model::save_system_uhat);
+    .def("save_uhat", &GretlModel_NME::save_uhat, py::arg("eqn").none(false), py::arg("name").none(true) = "", doc::Model::save_system_uhat);
     gretl_model_nme.attr("__module__") = "gretl";
 }

@@ -121,7 +121,8 @@ PYBIND11_MODULE(_gretl, m)
           [](const std::string &name)
           {
               return do_get_accessor<GRETL_OBJ_ANY>(name, GretlDataset::default_dataset(), nullptr);
-          }, py::arg("name").none(false));
+          },
+          py::arg("name").none(false));
     m.def("get_uservar", &get_uservar, py::arg("varname").none(false));
     m.def("print", &do_gretl_print<void>, py::arg("varlist").none(true) = "", py::kw_only(), doc::Functions::print);
     m.def("run_script", &gretl_hansl_execute<std::filesystem::path>, py::arg("filename").none(false));
@@ -131,7 +132,8 @@ PYBIND11_MODULE(_gretl, m)
           [](const std::string &variable, const std::string &value, const py::kwargs &kwargs)
           {
               do_set(variable, value, kwargs);
-          }, py::arg("variable").none(true) = "", py::arg("value").none(true) = "", py::kw_only());
+          },
+          py::arg("variable").none(true) = "", py::arg("value").none(true) = "", py::kw_only());
     m.def("set",
           [](const std::string &variable, int value, const py::kwargs &kwargs)
           {
@@ -331,15 +333,13 @@ PYBIND11_MODULE(_gretl, m)
           {
               return std::make_unique<GretlModel_VAR_VECM>(ylist, order, rank, kwargs);
           },
-          py::arg("order").none(false), py::arg("rank").none(false),
-          py::arg("ylist").none(false), py::kw_only());
+          py::arg("order").none(false), py::arg("rank").none(false), py::arg("ylist").none(false), py::kw_only());
     m.def("vecm",
           [](int order, int rank, py::list &varlist, const py::kwargs &kwargs) -> GretlModelPtr
           {
               return std::make_unique<GretlModel_VAR_VECM>(varlist, order, rank, kwargs);
           },
-          py::arg("order").none(false), py::arg("rank").none(false),
-          py::arg("ylist").none(false), py::kw_only(), doc::Model::vecm);
+          py::arg("order").none(false), py::arg("rank").none(false), py::arg("ylist").none(false), py::kw_only(), doc::Model::vecm);
 
     //////////////////////////////////////////////////
     // SYSTEMs

@@ -56,11 +56,9 @@ void init_gretl4py_bundle_py11 (py::module_ &m)
     .def("__setitem__", &GretlBundle::set_element<GretlBundlePtr>)
     .def("__setitem__", &GretlBundle::set_element<GretlMatrixPtr>, doc::Bundle::setitem)
     .def("__delitem__", &GretlBundle::delete_element, doc::Bundle::delitem)
-    .def("pop", &GretlBundle::pop,
-         py::arg("key").none(false), doc::Bundle::pop)
+    .def("pop", &GretlBundle::pop, py::arg("key").none(false), doc::Bundle::pop)
     .def("keys", &GretlBundle::keys, doc::Bundle::keys)
-    .def("print", &GretlBundle::print<void>,
-         py::arg("tree").none(true) = false, doc::Bundle::print)
+    .def("print", &GretlBundle::print<void>, py::arg("tree").none(true) = false, doc::Bundle::print)
     .def("to_dict", &GretlBundle::to_dict, doc::Bundle::to_dict);
 
     cls.attr("__module__") = "gretl";
