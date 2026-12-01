@@ -611,6 +611,9 @@ std::pair<py::object, py::object> GretlModel::gretl_do_forecast_ (void *model, c
     auto clean_kwargs = copy_dict_or_kwargs<py::kwargs>(kwargs);
     int err = 0;
 
+    // Forecasts must use the dataset associated with the model.
+    if (clean_kwargs.contains("data")) throw std::invalid_argument("fcast() does not accept the 'data' argument");
+
     // store named forecast arguments separately from command options
     std::array<py::object, max_positional_args> values = {
         py::none(), py::none(), py::none(), py::none()
@@ -656,8 +659,9 @@ std::pair<py::object, py::object> GretlModel::gretl_do_forecast_ (void *model, c
             handle_gretl_error(E_INVARG, "Invalid argument in fcast(): " + std::string(key) + "=" + py::str(arg).cast<std::string>());
         }
 
-        // libgretl expects each argument to occupy one field
-        if (s.empty() || s.find_first_of(" \t\n\r") != std::string::npos) throw std::invalid_argument("Invalid argument in fcast(): " + std::string(key));
+        // libgretl expects each argument to occupy one field with a maximum length of 31 bytes and no embedded NUL.
+        if (s.empty() || s.size() > 31 || s.find('\0') != std::string::npos ||  s.find_first_of(" \t\n\r\v\f") != std::string::npos)
+            throw std::invalid_argument("Invalid argument in fcast(): " + std::string(key));
         if (!param.empty()) param.append(" ");
         param += s;
     };
@@ -1370,7 +1374,7 @@ py::object GretlModel_NSE::plot_confidence_ellipse (const std::variant<int, std:
 //
 // NSE via arima plugin
 //
-GretlModel_NSE_arima::GretlModel_NSE_arima (const std::string &depvar, const py::tuple &tup, const py::kwargs &kwargs)
+GretlModel_NSE_arima::GretlModel_NSE_arima (const std::string &depvar, const py::tuple &order, const py::kwargs &kwargs)
                                             : GretlModel_NSE(ARMA, kwargs), y_(depvar)
 {
     // lambda for ARIMA order
@@ -1396,7 +1400,7 @@ GretlModel_NSE_arima::GretlModel_NSE_arima (const std::string &depvar, const py:
 
     // we set up non-seasonal parameters
     p_ = d_ = q_ = 0;
-    get_arima_order(tup, p_, d_, q_);
+    get_arima_order(order, p_, d_, q_);
 
     // we set up seasonal parameters
     if (kwargs.contains("seasonal") && !kwargs["seasonal"].is_none()) {

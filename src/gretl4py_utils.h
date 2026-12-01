@@ -141,7 +141,7 @@ public:
 
     [[nodiscard]] static bool get_auto_show (void) noexcept;
 
-    std::string filename (void);
+    [[nodiscard]] std::string filename (void);
 
     bool translate (void);
 

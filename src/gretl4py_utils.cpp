@@ -306,6 +306,7 @@ void GretlPlot::init_queue (void)
     const bool had_previous = previous != nullptr;
     const std::string previous_value = had_previous ? previous : "";
     const std::string path = candidate.string();
+
 #ifdef _WIN32
     if (_putenv_s("GRETL4PY_PLOT_QUEUE", path.c_str()) != 0) {
 #else
@@ -382,7 +383,7 @@ void GretlPlot::drain_queue (GretlPackagePtr pkg)
     return executor_.string();
 }
 
-std::string GretlPlot::filename (void)
+[[nodiscard]] std::string GretlPlot::filename (void)
 {
     //
     // generate and store a unique temporary gnuplot filename

@@ -169,18 +169,12 @@ void init_gretl4py_model_py11(py::module_ &m)
 
     gretl_model_nse
     .def_property_readonly("adj_rsq", &GretlModel_NSE::adj_rsq, doc::Model::adj_rsq)
-    .def("restrict", &GretlModel_NSE::restrict,
-         py::arg("impose").none(false), py::kw_only(), doc::Model::restrict)
-    .def("save_yhat", &GretlModel_NSE::gretl_get_fit_or_resid<M_YHAT>,
-         py::arg("name").none(true) = "", doc::Model::save_yhat)
-    .def("save_uhat", &GretlModel_NSE::gretl_get_fit_or_resid<M_UHAT>,
-         py::arg("name").none(true) = "", doc::Model::save_uhat)
-    .def("save_uhat_sq", &GretlModel_NSE::gretl_get_fit_or_resid<M_UHAT2>,
-         py::arg("name").none(true) = "", doc::Model::save_uhat_sq)
-    .def("save_ahat", &GretlModel_NSE::gretl_get_fit_or_resid<M_AHAT>,
-         py::arg("name").none(true) = "", doc::Model::save_ahat)
-    .def("save_h", &GretlModel_NSE::gretl_get_fit_or_resid<M_H>,
-         py::arg("name").none(true) = "", doc::Model::save_h)
+    .def("restrict", &GretlModel_NSE::restrict, py::arg("impose").none(false), py::kw_only(), doc::Model::restrict)
+    .def("save_yhat", &GretlModel_NSE::gretl_get_fit_or_resid<M_YHAT>, py::arg("name").none(true) = "", doc::Model::save_yhat)
+    .def("save_uhat", &GretlModel_NSE::gretl_get_fit_or_resid<M_UHAT>, py::arg("name").none(true) = "", doc::Model::save_uhat)
+    .def("save_uhat_sq", &GretlModel_NSE::gretl_get_fit_or_resid<M_UHAT2>, py::arg("name").none(true) = "", doc::Model::save_uhat_sq)
+    .def("save_ahat", &GretlModel_NSE::gretl_get_fit_or_resid<M_AHAT>, py::arg("name").none(true) = "", doc::Model::save_ahat)
+    .def("save_h", &GretlModel_NSE::gretl_get_fit_or_resid<M_H>, py::arg("name").none(true) = "", doc::Model::save_h)
     .def("confidence_intervals", &GretlModel_NSE::confidence_intervals, doc::Model::confidence_intervals)
     .def("_plot", &GretlModel_NSE::plot,
          py::arg("type").none(false), py::arg("xvar").none(true) = "", py::arg("order") = std::nullopt,
@@ -237,8 +231,7 @@ void init_gretl4py_model_py11(py::module_ &m)
     .def("add_params", &nl_add_line_to_parse<NLS, PARAMS>, doc::Model::nls_add_params)
     .def("add_param_names", &nl_add_line_to_parse<NLS, PARAM_NAMES>, doc::Model::add_param_names)
     .def("add_deriv", &nl_add_line_to_parse<NLS, DERIV>, doc::Model::nls_add_deriv)
-    .def("add_initval", &nl_add_init_value<NLS>,
-         py::arg("varname").none(false), py::arg("value").none(false), doc::Model::nls_add_initval);
+    .def("add_initval", &nl_add_init_value<NLS>, py::arg("varname").none(false), py::arg("value").none(false), doc::Model::nls_add_initval);
     gretl_model_nse_nl_nls.attr("__module__") = "gretl";
 
     auto gretl_model_nse_nl_mle =
@@ -249,8 +242,7 @@ void init_gretl4py_model_py11(py::module_ &m)
     .def("add_param_names", &nl_add_line_to_parse<MLE, PARAM_NAMES>, doc::Model::add_param_names)
     .def("add_deriv", &nl_add_line_to_parse<MLE, DERIV>, doc::Model::mle_add_deriv)
     .def("add_statements", &nl_add_line_to_parse<MLE, STATEMENTS>, doc::Model::mle_add_statements)
-    .def("add_initval", &nl_add_init_value<MLE>,
-         py::arg("varname").none(false), py::arg("value").none(false), doc::Model::mle_add_initval);
+    .def("add_initval", &nl_add_init_value<MLE>, py::arg("varname").none(false), py::arg("value").none(false), doc::Model::mle_add_initval);
     gretl_model_nse_nl_mle.attr("__module__") = "gretl";
 
     auto gretl_model_nse_nl_gmm =
@@ -262,8 +254,7 @@ void init_gretl4py_model_py11(py::module_ &m)
     .def("add_weights", &nl_add_line_to_parse<GMM, WEIGHTS>, doc::Model::gmm_add_weights)
     .def("add_orthog", &nl_add_line_to_parse<GMM, ORTHOG>, doc::Model::gmm_add_orthog)
     .def("add_statements", &nl_add_line_to_parse<GMM, STATEMENTS>, doc::Model::gmm_add_statements)
-    .def("add_initval", &nl_add_init_value<GMM>,
-         py::arg("varname").none(false), py::arg("value").none(false), doc::Model::gmm_add_initval);
+    .def("add_initval", &nl_add_init_value<GMM>, py::arg("varname").none(false), py::arg("value").none(false), doc::Model::gmm_add_initval);
     gretl_model_nse_nl_gmm.attr("__module__") = "gretl";
 
     // VAR
@@ -274,8 +265,7 @@ void init_gretl4py_model_py11(py::module_ &m)
          py::arg("type").none(false), py::arg("equation") = std::nullopt, py::arg("mode") = std::nullopt,
          py::arg("periods") = std::nullopt, py::arg("alpha") = std::nullopt, py::arg("error_bars") = std::nullopt,
          py::arg("targ") = -1, py::arg("shock") = -1, py::arg("histogram") = true)
-    .def("_test", &GretlModel_VAR::test,
-         py::arg("type").none(false), py::kw_only())
+    .def("_test", &GretlModel_VAR::test, py::arg("type").none(false), py::kw_only())
     .def("irf", py::overload_cast<int, int, double>(&GretlModel_VAR::irf),
          py::arg("target").none(false), py::arg("shock").none(false),
          py::arg("alpha").none(true) = 0)
@@ -293,8 +283,7 @@ void init_gretl4py_model_py11(py::module_ &m)
     py::class_<GretlModel_VAR_VECM, GretlModel_VAR, std::unique_ptr<GretlModel_VAR_VECM>>(m, "Model_vecm", py::dynamic_attr());
 
     gretl_model_var_vecm
-    .def("restrict", &GretlModel_VAR_VECM::restrict,
-         py::arg("impose").none(false), py::kw_only(), doc::Model::restrict)
+    .def("restrict", &GretlModel_VAR_VECM::restrict, py::arg("impose").none(false), py::kw_only(), doc::Model::restrict)
     .def("save_ec_term", &GretlModel_VAR_VECM::save_ec_term,
          py::arg("nr").none(false), py::arg("name").none(true) = "", doc::Model_VAR::save_ec_term)
     .def("_plot_ec", &GretlModel_VAR_VECM::plot_ec);
@@ -304,9 +293,7 @@ void init_gretl4py_model_py11(py::module_ &m)
     auto gretl_model_nme = py::class_<GretlModel_NME, GretlModel, std::unique_ptr<GretlModel_NME>>(m, "System", py::dynamic_attr());
 
     gretl_model_nme
-    .def("restrict", &GretlModel_NME::restrict,
-         py::arg("impose").none(false), py::kw_only(), doc::Model::restrict)
-    .def("save_uhat", &GretlModel_NME::save_uhat,
-         py::arg("eqn").none(false), py::arg("name").none(true) = "", doc::Model::save_system_uhat);
+    .def("restrict", &GretlModel_NME::restrict, py::arg("impose").none(false), py::kw_only(), doc::Model::restrict)
+    .def("save_uhat", &GretlModel_NME::save_uhat, py::arg("eqn").none(false), py::arg("name").none(true) = "", doc::Model::save_system_uhat);
     gretl_model_nme.attr("__module__") = "gretl";
 }
