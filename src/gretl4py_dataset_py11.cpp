@@ -171,6 +171,28 @@ void sample_int_int_impl (GretlDataset &self, std::optional<int> startobs, std::
 
     self.smpl(startobs_str, endobs_str, kwargs);
 }
+
+void compact (GretlDataset &self, py::object freq, const std::string &method, const py::kwargs &kwargs)
+{
+    //
+    // helper for 'compact' dataset via do_modify_dataset()
+    //
+    std::string formula;
+
+    if (is_pyint(freq)) {
+        formula = std::to_string(freq.cast<int>());
+    } else if (is_pystr(freq)) {
+        formula = freq.cast<std::string>();
+    } else {
+        std::string msg = "must be int or string, is: ";
+        msg.append(get_pyobject_type(freq));
+        handle_gretl_error(E_INVARG, "start", msg);
+    }
+
+    if (!method.empty()) formula.append(" ").append(method);
+
+    self.do_modify_dataset<std::nullptr_t>(DS_COMPACT, nullptr, formula, kwargs);
+}
 } // namespace
 
 //
@@ -214,38 +236,23 @@ void init_gretl4py_dataset_py11 (py::module_ &m)
     .def("sample", [](GretlDataset &self, const std::string &startobs, const py::kwargs &kwargs) -> void { self.smpl(startobs, "", kwargs); },
          py::arg("startobs").none(false), py::kw_only())
     .def("sample", &sample_int_int_impl, py::arg("startobs").none(true) = std::nullopt, py::arg("endobs").none(true) = std::nullopt, py::kw_only())
-    .def("sample", [](GretlDataset &self, int startobs, const py::kwargs &kwargs) -> void { self.smpl(std::to_string(startobs), "", kwargs);}, py::arg("startobs").none(false), py::kw_only(), doc::Dataset::sample)
+    .def("sample", [](GretlDataset &self, int startobs, const py::kwargs &kwargs) -> void { self.smpl(std::to_string(startobs), "", kwargs); },
+         py::arg("startobs").none(false), py::kw_only(), doc::Dataset::sample)
     .def("setobs", [](GretlDataset &self, std::string &periodicity, const std::string &startobs, const py::kwargs &kwargs) -> void
          { self.setobs(periodicity, startobs, kwargs); },
          py::arg("periodicity").none(false), py::arg("startobs").none(false), py::kw_only())
-    .def("setobs", [](GretlDataset &self, int periodicity, const std::string &startobs, const py::kwargs &kwargs) -> void { self.setobs(std::to_string(periodicity), startobs, kwargs); },
+    .def("setobs", [](GretlDataset &self, int periodicity, const std::string &startobs, const py::kwargs &kwargs) -> void
+         { self.setobs(std::to_string(periodicity), startobs, kwargs); },
          py::arg("periodicity").none(false), py::arg("startobs").none(false), py::kw_only())
-    .def("setobs", [](GretlDataset &self, int periodicity, int startobs, const py::kwargs &kwargs) -> void { self.setobs(std::to_string(periodicity), std::to_string(startobs), kwargs); },
+    .def("setobs", [](GretlDataset &self, int periodicity, int startobs, const py::kwargs &kwargs) -> void
+         { self.setobs(std::to_string(periodicity), std::to_string(startobs), kwargs); },
          py::arg("periodicity").none(false), py::arg("startobs").none(false), py::kw_only(), doc::Dataset::setobs)
     .def("addobs", [](GretlDataset &self, int n, const py::kwargs &kwargs) -> void
          { self.do_modify_dataset<std::nullptr_t>(DS_ADDOBS, nullptr, std::to_string(n), kwargs); },
          py::arg("n").none(false), py::kw_only(), doc::Dataset::addobs)
     .def("insobs", [](GretlDataset &self, int n) -> void { self.do_modify_dataset<std::nullptr_t>(DS_INSOBS, nullptr, std::to_string(n), py::dict()); },
          py::arg("n").none(false), doc::Dataset::insobs)
-    .def("compact",
-         [](GretlDataset &self, py::object freq, const std::string &method, const py::kwargs &kwargs) -> void
-         {
-             std::string formula;
-
-             if (is_pyint(freq)) {
-                 formula = std::to_string(freq.cast<int>());
-             } else if (is_pystr(freq)) {
-                 formula = freq.cast<std::string>();
-             } else {
-                 std::string msg = "must be int or string, is: ";
-                 msg.append(get_pyobject_type(freq));
-                 handle_gretl_error(E_INVARG, "start", msg);
-             }
-
-             if (!method.empty()) formula.append(" ").append(method);
-
-             self.do_modify_dataset<std::nullptr_t>(DS_COMPACT, nullptr, formula, kwargs);
-         }, py::arg("freq").none(false), py::arg("method").none(true) = "", py::kw_only(), doc::Dataset::compact)
+    .def("compact", &compact, py::arg("freq").none(false), py::arg("method").none(true) = "", py::kw_only(), doc::Dataset::compact)
     .def("expand", [](GretlDataset &self, int freq) -> void { self.do_modify_dataset<std::nullptr_t>(DS_EXPAND, nullptr, std::to_string(freq), py::dict()); },
          py::arg("freq").none(true) = -999, doc::Dataset::expand)
     .def("transpose", [](GretlDataset &self) -> void { self.do_modify_dataset<std::nullptr_t>(DS_TRANSPOSE, nullptr, "", py::dict()); }, doc::Dataset::transpose)
@@ -353,7 +360,8 @@ void init_gretl4py_dataset_py11 (py::module_ &m)
     .def("xtab", &GretlDataset::xtab<std::string>, py::arg("varlist").none(true) = "", py::kw_only())
     .def("xtab", &GretlDataset::xtab<py::list>, py::arg("varlist").none(true) = py::list(), py::kw_only(), doc::Dataset::xtab)
     .def("ljungbox", py::overload_cast<int, int>(&GretlDataset::ljungbox), py::arg("y").none(false), py::arg("p").none(false))
-    .def("ljungbox", py::overload_cast<const std::string&, int>(&GretlDataset::ljungbox), py::arg("y").none(false), py::arg("p").none(false), doc::Dataset::ljungbox)
+    .def("ljungbox", py::overload_cast<const std::string&, int>(&GretlDataset::ljungbox),
+         py::arg("y").none(false), py::arg("p").none(false), doc::Dataset::ljungbox)
     .def("plot", &GretlDataset::plot<std::string>, py::arg("yvars").none(false), py::kw_only())
     .def("plot", &GretlDataset::plot<py::list>, py::arg("yvars").none(false), py::kw_only(), doc::Dataset::plot)
     .def("boxplot", &GretlDataset::boxplot<std::string>, py::arg("varlist").none(false), py::kw_only())
