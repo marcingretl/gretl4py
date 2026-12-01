@@ -132,6 +132,14 @@ GretlMatrix& iadd_isub_ipow_impl (GretlMatrix &self, const T &rhs)
     return self.alg_inplace_operations<T, KIND>(rhs);
 }
 
+GretlMatrixPtr rsub_double_impl (const GretlMatrix &self, double val)
+{
+    auto res = self.neg();
+
+    res->alg_inplace_operations<double, GretlMatrixAlgOperations::IADD>(val);
+
+    return res;
+}
 } // namespace
 
 //
@@ -250,15 +258,7 @@ void init_gretl4py_gretl_matrix_py11 (py::module_ &m)
     .def("__ipow__", &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::IPOW>)
     .def("__radd__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::ADD>)
     .def("__radd__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::ADD>)
-    .def("__rsub__",
-         [](const GretlMatrix &self, double val) -> GretlMatrixPtr
-         {
-             auto res = self.neg();
-
-             res->alg_inplace_operations<double, GretlMatrixAlgOperations::IADD>(val);
-
-             return res;
-         })
+    .def("__rsub__", &rsub_double_impl)
     .def("__rsub__",
          [](const GretlMatrix &self, std::complex<double> val) -> GretlMatrixPtr
          {
