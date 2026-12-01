@@ -66,16 +66,8 @@ void init_gretl4py_packages_py11 (py::module_ &m)
     auto cls = py::class_<GretlPackage, GretlPackagePtr>(m, "Package", py::dynamic_attr());
 
     cls
-    .def_property_readonly("version",
-                               [](const GretlPackage &self)
-                               {
-                                   return self.get_version();
-                               })
-    .def_property_readonly("version_long",
-                               [](const GretlPackage &self)
-                               {
-                                   return self.get_long_version();
-                               })
+    .def_property_readonly("version", [](const GretlPackage &self) { return self.get_version(); })
+    .def_property_readonly("version_long", [](const GretlPackage &self) { return self.get_long_version(); })
     .def("__repr__", &GretlPackage::repr_impl)
     .def("get_functions", &GretlPackage::get_functions)
     .def("get_name", &GretlPackage::get_name)

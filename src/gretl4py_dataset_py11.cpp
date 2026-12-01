@@ -179,7 +179,8 @@ void init_gretl4py_dataset_py11 (py::module_ &m)
     .def_property_readonly("k", [](const GretlDataset &self) -> int { return self.dset->v; }, doc::Dataset::k)
     .def_property_readonly("obs_labels", [](const GretlDataset &self) -> py::list { return self.get_obs_labels(); }, doc::Dataset::obs_labels)
     .def_property_readonly("id", [](const GretlDataset &self) -> int { return self.get_id(); }, doc::Dataset::id)
-    .def_property_readonly("linked_models_list", [](const GretlDataset &self) -> std::unordered_set<int> { return self.linked_models_list(); }, doc::Dataset::linked_models_list)
+    .def_property_readonly("linked_models_list", [](const GretlDataset &self) -> std::unordered_set<int> { return self.linked_models_list(); },
+                           doc::Dataset::linked_models_list)
     .def_property_readonly("varnames", [](const GretlDataset &self) -> py::list { return self.varnames(); }, doc::Dataset::varnames)
     .def("__copy__", [](const GretlDataset &self) -> GretlDatasetPtr { return GretlDataset::clone(self); }, doc::Dataset::clone)
     .def("__deepcopy__", [](const GretlDataset &self, py::dict) -> GretlDatasetPtr { return GretlDataset::clone(self); }, doc::Dataset::clone)
@@ -193,10 +194,11 @@ void init_gretl4py_dataset_py11 (py::module_ &m)
     .def("tail", &head_tail_print<TAIL>, py::arg("nobs") = 5, py::kw_only(), doc::Dataset::tail)
     .def("set_as_default", &GretlDataset::set_as_default, doc::Dataset::set_as_default)
     .def("info", [](const GretlDataset &self) -> void { self.info(false); }, doc::Dataset::info)
-    .def("summary", py::overload_cast<const std::string&, const py::kwargs&>(&GretlDataset::summary<std::string>), py::arg("varlist").none(true) = "", py::kw_only())
+    .def("summary", py::overload_cast<const std::string&, const py::kwargs&>(&GretlDataset::summary<std::string>),
+         py::arg("varlist").none(true) = "", py::kw_only())
     .def("summary", py::overload_cast<const py::list&, const py::kwargs&>(&GretlDataset::summary<py::list>), py::arg("varlist").none(true) = py::list(), py::kw_only(), doc::Dataset::summary)
-    .def("sample", [](GretlDataset &self, const std::string &startobs, const std::string &endobs, const py::kwargs &kwargs) -> void { self.smpl(startobs, endobs, kwargs); },
-         py::arg("startobs").none(true) = "", py::arg("endobs").none(true) = "", py::kw_only())
+    .def("sample", [](GretlDataset &self, const std::string &startobs, const std::string &endobs, const py::kwargs &kwargs) -> void
+         { self.smpl(startobs, endobs, kwargs); }, py::arg("startobs").none(true) = "", py::arg("endobs").none(true) = "", py::kw_only())
     .def("sample", [](GretlDataset &self, const std::string &startobs, const py::kwargs &kwargs) -> void { self.smpl(startobs, "", kwargs); }, py::arg("startobs").none(false), py::kw_only())
     .def("sample",
          [](GretlDataset &self, int startobs, int endobs, const py::kwargs &kwargs) -> void
@@ -247,12 +249,15 @@ void init_gretl4py_dataset_py11 (py::module_ &m)
          py::arg("varlist").none(false), doc::Dataset::dsortby)
     .def("resample", [](GretlDataset &self, int n) -> void { self.do_modify_dataset<std::nullptr_t>(DS_RESAMPLE, nullptr, std::to_string(n), py::dict()); },
          py::arg("n").none(false), doc::Dataset::resample)
-    .def("pad_daily", [](GretlDataset &self, int days) -> void { self.do_modify_dataset<std::nullptr_t>(DS_PAD_DAILY, nullptr, std::to_string(days), py::dict()); },
+    .def("pad_daily", [](GretlDataset &self, int days) -> void
+         { self.do_modify_dataset<std::nullptr_t>(DS_PAD_DAILY, nullptr, std::to_string(days), py::dict()); },
          py::arg("days").none(false), doc::Dataset::pad_daily)
-    .def("unpad_daily", [](GretlDataset &self) -> void { self.do_modify_dataset<std::nullptr_t>(DS_UNPAD_DAILY, nullptr, "", py::dict()); }, doc::Dataset::unpad_daily)
+    .def("unpad_daily", [](GretlDataset &self) -> void { self.do_modify_dataset<std::nullptr_t>(DS_UNPAD_DAILY, nullptr, "", py::dict()); },
+         doc::Dataset::unpad_daily)
     .def("tdisagg", &GretlDataset::tdisagg, py::arg("Y").none(false), py::arg("s").none(false), py::kw_only(), doc::Dataset::tdisagg)
     .def("hflags", &GretlDataset::hflags<std::string>, py::arg("minlag").none(false), py::arg("maxlag").none(false), py::arg("hfvars").none(false))
-    .def("hflags", &GretlDataset::hflags<py::list>, py::arg("minlag").none(false), py::arg("maxlag").none(false), py::arg("hfvars").none(false), doc::Dataset::hflags)
+    .def("hflags", &GretlDataset::hflags<py::list>, py::arg("minlag").none(false), py::arg("maxlag").none(false), py::arg("hfvars").none(false),
+         doc::Dataset::hflags)
     .def("to_dict", &GretlDataset::to_dict, doc::Dataset::to_dict)
     .def("to_file", py::overload_cast<const std::string&, const std::string&, const py::kwargs&>(&GretlDataset::to_file<std::string>),
          py::arg("filename").none(false), py::arg("varlist").none(true) = "", py::kw_only())
@@ -300,12 +305,14 @@ void init_gretl4py_dataset_py11 (py::module_ &m)
     .def("lags", &GretlDataset::lags<std::string>, py::arg("varlist").none(false), py::arg("order").none(true) = 0)
     .def("lags", &GretlDataset::lags<py::list>, py::arg("varlist").none(false), py::arg("order").none(true) = 0, doc::Dataset::lags)
     .def("print", py::overload_cast<const std::string&, const py::kwargs&>(&GretlDataset::print), py::arg("varlist").none(true) = "", py::kw_only())
-    .def("print", py::overload_cast<const py::list&, const py::kwargs&>(&GretlDataset::print), py::arg("varlist").none(true) = py::list(), py::kw_only(), doc::Dataset::print)
+    .def("print", py::overload_cast<const py::list&, const py::kwargs&>(&GretlDataset::print), py::arg("varlist").none(true) = py::list(), py::kw_only(),
+         doc::Dataset::print)
     .def("get_series", &GretlDataset::get_series, py::arg("series").none(false), doc::Dataset::get_series)
     .def("hpfilt", &GretlDataset::hpfilt, py::arg("y").none(false),
          py::arg("hp_lambda").none(true) = NADBL, py::arg("trend").none(true) = false, py::arg("one_sided").none(true) = false, doc::Dataset::hpfilt)
     .def("bwfilt", &GretlDataset::bwfilt, py::arg("y").none(false), py::arg("n").none(false), py::arg("omega").none(false), doc::Dataset::bwfilt)
-    .def("bkfilt", &GretlDataset::bkfilt, py::arg("y").none(false), py::arg("f1").none(true) = 0, py::arg("f2").none(true) = 0, py::arg("k").none(true) = 0, doc::Dataset::bkfilt)
+    .def("bkfilt", &GretlDataset::bkfilt, py::arg("y").none(false), py::arg("f1").none(true) = 0, py::arg("f2").none(true) = 0, py::arg("k").none(true) = 0,
+         doc::Dataset::bkfilt)
     .def("get_accessor", &GretlDataset::get_accessor, py::arg("name").none(false), doc::Dataset::get_accessor)
     .def("corr", &GretlDataset::corr<std::string>, py::arg("varlist").none(true) = "", py::kw_only())
     .def("corr", &GretlDataset::corr<py::list>, py::arg("varlist").none(true) = py::list(), py::kw_only(), doc::Dataset::corr)

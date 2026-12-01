@@ -36,16 +36,8 @@ void init_gretl4py_bundle_py11 (py::module_ &m)
     cls
     .def(py::init<>())                                          // default constructor
     .def(py::init<const py::kwargs&>(), doc::Bundle::bundle)    // on-the-fly initializer
-    .def("__copy__",
-         [](const GretlBundle &self) -> GretlBundlePtr
-         {
-             return std::make_shared<GretlBundle>(self);
-         }, doc::Bundle::copy)
-    .def("__deepcopy__",
-         [](const GretlBundle &self, py::dict) -> GretlBundlePtr
-         {
-             return std::make_shared<GretlBundle>(self);
-         }, doc::Bundle::deepcopy)
+    .def("__copy__", [](const GretlBundle &self) -> GretlBundlePtr { return std::make_shared<GretlBundle>(self); }, doc::Bundle::copy)
+    .def("__deepcopy__", [](const GretlBundle &self, py::dict) -> GretlBundlePtr { return std::make_shared<GretlBundle>(self); }, doc::Bundle::deepcopy)
     .def("__repr__", &GretlBundle::repr_impl)
     .def("__getitem__", &GretlBundle::get_element<py::object>, doc::Bundle::getitem)
     .def("__setitem__", &GretlBundle::set_element<bool>)
