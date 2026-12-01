@@ -126,7 +126,6 @@ GretlMatrix& iadd_isub_ipow_impl (GretlMatrix &self, const T &rhs)
     //
     // helper for several matrix-based inplce operations
     //
-    py::print("jestem");
     if (self.is_complex()) return self.alg_inplace_operations_complex<T, KIND>(rhs);
 
     return self.alg_inplace_operations<T, KIND>(rhs);
@@ -139,6 +138,30 @@ GretlMatrixPtr rsub_double_impl (const GretlMatrix &self, double val)
     res->alg_inplace_operations<double, GretlMatrixAlgOperations::IADD>(val);
 
     return res;
+}
+
+GretlMatrixPtr rtruediv_double_impl (const GretlMatrix &self, double val)
+{
+    //
+    // __rtruediv__ double implementation
+    //
+    // Reflected division requires the scalar as the left operand.
+    GretlMatrix lhs(1, 1, val, "real");
+
+    return lhs.alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::TRUEDIV>(self);
+}
+
+GretlMatrixPtr rtruediv_complex_impl (const GretlMatrix &self, std::complex<double> val)
+{
+    //
+    // __rtruediv__ complex implementation
+    //
+    // Use a complex 1x1 left operand for complex scalar division.
+    GretlMatrix lhs(1, 1, 0.0, "complex");
+
+    lhs.set_element<std::complex<double>>(0, 0, val);
+
+    return lhs.alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::TRUEDIV>(self);
 }
 } // namespace
 
@@ -266,24 +289,8 @@ void init_gretl4py_gretl_matrix_py11 (py::module_ &m)
          })
     .def("__rmul__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::MUL>)
     .def("__rmul__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::MUL>)
-    .def("__rtruediv__",
-         [](const GretlMatrix &self, double val) -> GretlMatrixPtr
-         {
-             // Reflected division requires the scalar as the left operand.
-             GretlMatrix lhs(1, 1, val, "real");
-
-             return lhs.alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::TRUEDIV>(self);
-         })
-    .def("__rtruediv__",
-         [](const GretlMatrix &self, std::complex<double> val) -> GretlMatrixPtr
-         {
-             // Use a complex 1x1 left operand for complex scalar division.
-             GretlMatrix lhs(1, 1, 0.0, "complex");
-
-             lhs.set_element<std::complex<double>>(0, 0, val);
-
-             return lhs.alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::TRUEDIV>(self);
-         })
+    .def("__rtruediv__", &rtruediv_double_impl)
+    .def("__rtruediv__", &rtruediv_complex_impl)
     .def("copy", [](const GretlMatrix &self) { return GretlMatrix(self); })
     .def("to_numpy", &GretlMatrix::to_numpy)
     .def("rnameget", &matrix_row_cols_names_get<true>, py::arg("row").none(true) = std::nullopt)
