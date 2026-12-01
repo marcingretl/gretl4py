@@ -158,31 +158,11 @@ void init_gretl4py_gretl_matrix_py11 (py::module_ &m)
     .def_static("eye", &GretlMatrix::identity, py::arg("n").none(false), py::arg("m") = std::nullopt)
     .def_static("diag", &GretlMatrix::diag, py::arg("seq").none(false))
     .def_static("zeros", &GretlMatrix::zeros, py::arg("rows").none(false), py::arg("cols").none(false))
-    .def_property_readonly("rows",
-                           [](const GretlMatrix &self)
-                           {
-                               return self.rows();
-                           })
-    .def_property_readonly("cols",
-                           [](const GretlMatrix &self)
-                           {
-                               return self.cols();
-                           })
-    .def_property_readonly("is_complex",
-                           [](const GretlMatrix &self)
-                           {
-                               return self.is_complex();
-                           })
-    .def_property_readonly("is_vector",
-                           [](const GretlMatrix &self)
-                           {
-                               return self.is_vector();
-                           })
-    .def_property_readonly("numpy_view",
-                           [](GretlMatrix &self) -> py::array
-                           {
-                               return make_matrix_numpy_view(self);
-                           })
+    .def_property_readonly("rows", [](const GretlMatrix &self) { return self.rows(); })
+    .def_property_readonly("cols", [](const GretlMatrix &self) { return self.cols(); })
+    .def_property_readonly("is_complex", [](const GretlMatrix &self) { return self.is_complex(); })
+    .def_property_readonly("is_vector", [](const GretlMatrix &self) { return self.is_vector(); })
+    .def_property_readonly("numpy_view", [](GretlMatrix &self) -> py::array { return make_matrix_numpy_view(self); })
     .def("__len__", &GretlMatrix::rows)
     .def("__array__", &as_numpy_array, py::arg("dtype") = py::none(), py::arg("copy") = py::none())
     .def("__copy__", [](const GretlMatrix &self) { return GretlMatrix(self); })
