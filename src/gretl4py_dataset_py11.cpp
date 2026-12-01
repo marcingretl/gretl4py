@@ -160,6 +160,17 @@ py::object dataset_test (GretlDataset &self, const std::string &type, const py::
     // Return both results when a matplotlib Figure is available.
     return py::make_tuple(py::cast(bundle), std::move(fig));
 }
+
+void sample_int_int_impl (GretlDataset &self, std::optional<int> startobs, std::optional<int> endobs, const py::kwargs &kwargs)
+{
+    //
+    // helper for (int, int, **kwargs) overload
+    //
+    const std::string startobs_str = startobs.has_value() ? std::to_string(*startobs) : "";
+    const std::string endobs_str = endobs.has_value() ? std::to_string(*endobs) : "";
+
+    self.smpl(startobs_str, endobs_str, kwargs);
+}
 } // namespace
 
 //
@@ -196,26 +207,23 @@ void init_gretl4py_dataset_py11 (py::module_ &m)
     .def("info", [](const GretlDataset &self) -> void { self.info(false); }, doc::Dataset::info)
     .def("summary", py::overload_cast<const std::string&, const py::kwargs&>(&GretlDataset::summary<std::string>),
          py::arg("varlist").none(true) = "", py::kw_only())
-    .def("summary", py::overload_cast<const py::list&, const py::kwargs&>(&GretlDataset::summary<py::list>), py::arg("varlist").none(true) = py::list(), py::kw_only(), doc::Dataset::summary)
+    .def("summary", py::overload_cast<const py::list&, const py::kwargs&>(&GretlDataset::summary<py::list>),
+         py::arg("varlist").none(true) = py::list(), py::kw_only(), doc::Dataset::summary)
     .def("sample", [](GretlDataset &self, const std::string &startobs, const std::string &endobs, const py::kwargs &kwargs) -> void
          { self.smpl(startobs, endobs, kwargs); }, py::arg("startobs").none(true) = "", py::arg("endobs").none(true) = "", py::kw_only())
-    .def("sample", [](GretlDataset &self, const std::string &startobs, const py::kwargs &kwargs) -> void { self.smpl(startobs, "", kwargs); }, py::arg("startobs").none(false), py::kw_only())
-    .def("sample",
-         [](GretlDataset &self, int startobs, int endobs, const py::kwargs &kwargs) -> void
-         {
-             std::string startobs_str = startobs == NADBL ? "" : std::to_string(startobs);
-             std::string endobs_str = endobs == NADBL ? "" : std::to_string(endobs);
-
-             self.smpl(startobs_str, endobs_str, kwargs);
-         }, py::arg("startobs").none(true) = NADBL, py::arg("endobs").none(true) = NADBL, py::kw_only())
+    .def("sample", [](GretlDataset &self, const std::string &startobs, const py::kwargs &kwargs) -> void { self.smpl(startobs, "", kwargs); },
+         py::arg("startobs").none(false), py::kw_only())
+    .def("sample", &sample_int_int_impl, py::arg("startobs").none(true) = std::nullopt, py::arg("endobs").none(true) = std::nullopt, py::kw_only())
     .def("sample", [](GretlDataset &self, int startobs, const py::kwargs &kwargs) -> void { self.smpl(std::to_string(startobs), "", kwargs);}, py::arg("startobs").none(false), py::kw_only(), doc::Dataset::sample)
-    .def("setobs", [](GretlDataset &self, std::string &periodicity, const std::string &startobs, const py::kwargs &kwargs) -> void { self.setobs(periodicity, startobs, kwargs); },
+    .def("setobs", [](GretlDataset &self, std::string &periodicity, const std::string &startobs, const py::kwargs &kwargs) -> void
+         { self.setobs(periodicity, startobs, kwargs); },
          py::arg("periodicity").none(false), py::arg("startobs").none(false), py::kw_only())
     .def("setobs", [](GretlDataset &self, int periodicity, const std::string &startobs, const py::kwargs &kwargs) -> void { self.setobs(std::to_string(periodicity), startobs, kwargs); },
          py::arg("periodicity").none(false), py::arg("startobs").none(false), py::kw_only())
     .def("setobs", [](GretlDataset &self, int periodicity, int startobs, const py::kwargs &kwargs) -> void { self.setobs(std::to_string(periodicity), std::to_string(startobs), kwargs); },
          py::arg("periodicity").none(false), py::arg("startobs").none(false), py::kw_only(), doc::Dataset::setobs)
-    .def("addobs", [](GretlDataset &self, int n, const py::kwargs &kwargs) -> void { self.do_modify_dataset<std::nullptr_t>(DS_ADDOBS, nullptr, std::to_string(n), kwargs); },
+    .def("addobs", [](GretlDataset &self, int n, const py::kwargs &kwargs) -> void
+         { self.do_modify_dataset<std::nullptr_t>(DS_ADDOBS, nullptr, std::to_string(n), kwargs); },
          py::arg("n").none(false), py::kw_only(), doc::Dataset::addobs)
     .def("insobs", [](GretlDataset &self, int n) -> void { self.do_modify_dataset<std::nullptr_t>(DS_INSOBS, nullptr, std::to_string(n), py::dict()); },
          py::arg("n").none(false), doc::Dataset::insobs)
@@ -241,7 +249,8 @@ void init_gretl4py_dataset_py11 (py::module_ &m)
     .def("expand", [](GretlDataset &self, int freq) -> void { self.do_modify_dataset<std::nullptr_t>(DS_EXPAND, nullptr, std::to_string(freq), py::dict()); },
          py::arg("freq").none(true) = -999, doc::Dataset::expand)
     .def("transpose", [](GretlDataset &self) -> void { self.do_modify_dataset<std::nullptr_t>(DS_TRANSPOSE, nullptr, "", py::dict()); }, doc::Dataset::transpose)
-    .def("sortby", [](GretlDataset &self, const std::string &varlist) -> void { self.do_modify_dataset<std::string>(DS_SORTBY, varlist, "", py::dict()); }, py::arg("varlist").none(false))
+    .def("sortby", [](GretlDataset &self, const std::string &varlist) -> void { self.do_modify_dataset<std::string>(DS_SORTBY, varlist, "", py::dict()); },
+         py::arg("varlist").none(false))
     .def("sortby", [](GretlDataset &self, const py::list &varlist) -> void { self.do_modify_dataset<py::list>(DS_SORTBY, varlist, "", py::dict()); },
          py::arg("varlist").none(false), doc::Dataset::sortby)
     .def("dsortby", [](GretlDataset &self, const std::string &varlist) -> void { self.do_modify_dataset<std::string>(DS_DSORTBY, varlist, "", py::dict()); }, py::arg("varlist").none(false))
@@ -266,7 +275,8 @@ void init_gretl4py_dataset_py11 (py::module_ &m)
     .def("to_matrix", &GretlDataset::to_matrix<std::string>,
          py::arg("list").none(true) = py::list(), py::arg("startobs").none(true) = 0, py::arg("endobs").none(true) = 0, py::arg("missing").none(true) = "ok")
     .def("to_matrix", &GretlDataset::to_matrix<py::list>,
-         py::arg("list").none(true) = py::list(), py::arg("startobs").none(true) = 0, py::arg("endobs").none(true) = 0, py::arg("missing").none(true) = "ok", doc::Dataset::to_matrix)
+         py::arg("list").none(true) = py::list(), py::arg("startobs").none(true) = 0, py::arg("endobs").none(true) = 0, py::arg("missing").none(true) = "ok",
+         doc::Dataset::to_matrix)
     .def("add_series", py::overload_cast<const py::array&, const std::string&>(&GretlDataset::add_series),
          py::arg("data").none(false), py::arg("name").none(false))
     .def("add_series", py::overload_cast<const GretlMatrix&, const std::string&>(&GretlDataset::add_series),
@@ -283,7 +293,8 @@ void init_gretl4py_dataset_py11 (py::module_ &m)
          }, py::arg("series").none(false), py::arg("newname").none(false), py::kw_only())
     .def("rename", [](GretlDataset &self, const py::kwargs &kwargs) -> void { self.rename(-1, "", kwargs); }, doc::Dataset::rename)
     .def("new_list", py::overload_cast<const std::string&>(&GretlDataset::new_list), py::arg("formula").none(false))
-    .def("new_list", py::overload_cast<const std::string&, const std::string&>(&GretlDataset::new_list), py::arg("name").none(false), py::arg("value").none(false), doc::Dataset::new_list)
+    .def("new_list", py::overload_cast<const std::string&, const std::string&>(&GretlDataset::new_list),
+         py::arg("name").none(false), py::arg("value").none(false), doc::Dataset::new_list)
     .def("dummify", &GretlDataset::transforms<std::string, DUMMIFY>, py::arg("varlist").none(false), py::kw_only())
     .def("dummify", &GretlDataset::transforms<py::list, DUMMIFY>, py::arg("varlist").none(false), py::kw_only(), doc::Dataset::dummify)
     .def("square", &GretlDataset::transforms<std::string, SQUARE>, py::arg("varlist").none(false), py::kw_only())
@@ -328,8 +339,7 @@ void init_gretl4py_dataset_py11 (py::module_ &m)
          [](GretlDataset &self, const std::string &series1, const std::string &series2, int order, const py::kwargs &kwargs) -> std::pair<py::object, py::object>
          {
              return self.xcorrgm<std::string>(series1 + " " + series2, order, kwargs);
-         }, py::arg("series1").none(false), py::arg("series2").none(false),
-         py::arg("order").none(true) = 0, py::kw_only(), doc::Dataset::xcorrgm)
+         }, py::arg("series1").none(false), py::arg("series2").none(false), py::arg("order").none(true) = 0, py::kw_only(), doc::Dataset::xcorrgm)
     .def("pca", &GretlDataset::pca<std::string>, py::arg("varlist").none(true) = "", py::kw_only())
     .def("pca", &GretlDataset::pca<py::list>, py::arg("varlist").none(true) = py::list(), py::kw_only(), doc::Dataset::pca)
     .def("kmeans", py::overload_cast<const std::string&, int, const GretlBundlePtr>(&GretlDataset::kmeans<std::string>),
