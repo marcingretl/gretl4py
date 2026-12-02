@@ -68,6 +68,8 @@ protected:
     template <typename T>
     std::pair<py::object, py::object> gretl_do_forecast_ (void *model, const py::args &args, const py::kwargs &kwargs);
 
+    void check_if_needs_estimation_ (void) const;
+
     void check_if_estimated_ (void) const;
 
     template <typename T>
