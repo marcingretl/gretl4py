@@ -76,8 +76,6 @@ py::object model_test (GretlModel_NSE &self, const std::string &type, const py::
     // 1. handles overload resolution cleanly (keyword vs positional)
     // 2. special-cases: "chow" which uses 'obs' instead of 'varlist'
     //
-    if (!self.estimated()) throw std::runtime_error("Model was not estimated yet");
-
     py::object varlist;
     auto clean_kwargs = copy_dict_or_kwargs<py::kwargs>(kwargs);
     bool with_vars = false;
