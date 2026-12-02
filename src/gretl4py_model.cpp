@@ -600,6 +600,8 @@ std::pair<py::object, py::object> GretlModel::gretl_do_forecast_ (void *model, c
     //
     // method calls libgretl's do_forecast() function
     //
+    check_if_estimated_();
+
     static constexpr const int max_positional_args = 4;
     static constexpr std::array<const char*, max_positional_args> positional_args = {
         "startobs", "endobs", "steps_ahead", "vname"
@@ -766,14 +768,19 @@ std::pair<py::object, py::object> GretlModel::gretl_do_forecast_ (void *model, c
     return {std::move(result), plotter.display()};
 }
 
-void GretlModel::check_if_estimated_ (void) const
+void GretlModel::check_if_needs_estimation_ (void) const
 {
     if (estimated_) throw std::runtime_error("model already estimated");
 }
 
+void GretlModel::check_if_estimated_ (void) const
+{
+    if (!estimated_) throw std::runtime_error("Can't do this: no model has been estimated yet");
+}
+
 std::string GretlModel::repr_impl (void) const noexcept
 {
-    if (!estimated_) return "<Model: not fitted>";
+    if (!estimated_) return "Can't do this: no model has been estimated yet";
 
     return summary_;
 }
@@ -1193,7 +1200,8 @@ GretlMatrixPtr GretlModel_NSE::confidence_intervals (void)
     //
     // based on library.c
     //
-    if (!estimated_) throw std::runtime_error("model is not estimated");
+    check_if_estimated_();
+
     std::unique_ptr<CoeffIntervals, decltype(&free_coeff_intervals)>
         cf(gretl_model_get_coeff_intervals(model_, dataset_->dset, OPT_NONE), &free_coeff_intervals);
 
@@ -1217,7 +1225,8 @@ void GretlModel_NSE::anova (void)
     //
     // Print the analysis of variance table for an OLS model.
     //
-    if (!estimated_) throw std::runtime_error("model is not estimated");
+    check_if_estimated_();
+
     if (ci_ != OLS) throw std::invalid_argument("ANOVA is available only for OLS models");
     int err = ols_print_anova(model_, printer_.prn_ptr());
 
@@ -1233,7 +1242,7 @@ py::object GretlModel_NSE::bootstrap (const std::variant<int, std::string> &coef
     // Bootstrap confidence intervals or p-values for an OLS/WLS coefficient.
     // Based on do_bootstrap() from gui/library.c.
     //
-    if (!estimated_) throw std::runtime_error("model is not estimated");
+    check_if_estimated_();
     if (!bootstrap_ok(model_->ci)) throw std::invalid_argument("bootstrap is available only for OLS and WLS models");
 
     // Validate the number of replications and significance level.
@@ -1308,7 +1317,7 @@ py::object GretlModel_NSE::plot (const std::string &type, const std::string &xva
     // general model plotter
     // For now: residuals or actual and fitted values against time or a selected variable.
     //
-    if (!estimated_) throw std::runtime_error("model is not estimated");
+    check_if_estimated_();
 
     // Select the dataset corresponding to the estimation sample.
     GretlPlot plotter;
@@ -1358,7 +1367,7 @@ py::object GretlModel_NSE::plot_confidence_ellipse (const std::variant<int, std:
                                                     const std::variant<int, std::string> &second, double alpha)
 {
     // Confidence ellipses operate on model coefficients, not residual series.
-    if (!estimated_) throw std::runtime_error("model is not estimated");
+    check_if_estimated_();
 
     GretlPlot plotter;
     DATASET *dset = get_model_dataset_();
@@ -1434,7 +1443,7 @@ void GretlModel_NSE_arima::fit (void)
     int i = 1;
 
     // we check if we deal with clean model
-    check_if_estimated_();
+    check_if_needs_estimation_();
 
     var_list_.reset(gretl_list_new(seasonal_ ? 9+exogenous_ : 5+exogenous_));
     if (!var_list_) handle_gretl_error(E_ALLOC);
@@ -1526,7 +1535,7 @@ template <auto F, GretlCmdIndex CI>
 void GretlModel_NSE_Driver<F, CI>::fit (void)
 {
     // we check if we deal with clean model
-    check_if_estimated_();
+    check_if_needs_estimation_();
 
     // we call F as an estimator
     if constexpr (use_ldco_sig<CI>()) {
@@ -1613,7 +1622,7 @@ GretlModel_NSE_Driver_quantreg::GretlModel_NSE_Driver_quantreg (const py::list &
 void GretlModel_NSE_Driver_quantreg::fit (void)
 {
     // we check if we deal with clean model
-    check_if_estimated_();
+    check_if_needs_estimation_();
 
     // we do the job
     *model_ = quantreg_driver(tau_.c_str(), var_list_.get(), dataset_->dset, opt_, printer_.prn_ptr());
@@ -1661,7 +1670,7 @@ void GretlModel_NSE_Driver_dpanel::fit (void)
     gretl_list_ptr laglist{nullptr};
 
     // we check if we deal with clean model
-    check_if_estimated_();
+    check_if_needs_estimation_();
 
     // we setup dpanel_list: lags + var_list
     dpanel_list.reset(gretl_list_new(var_list_.get()[0] + 2));
@@ -1711,7 +1720,7 @@ GretlModel_NSE_Driver_tobit::GretlModel_NSE_Driver_tobit (const py::list &varlis
 void GretlModel_NSE_Driver_tobit::fit (void)
 {
     // we check if we deal with clean model
-    check_if_estimated_();
+    check_if_needs_estimation_();
 
     // we do the job
     *model_ = tobit_model(var_list_.get(), llimit_, rlimit_, dataset_->dset, opt_, printer_.prn_ptr());
@@ -1744,7 +1753,7 @@ template <GretlCmdIndex CI>
 void GretlModel_NSE_OLS_add_omit<CI>::fit (void)
 {
     // we check if we deal with clean model
-    check_if_estimated_();
+    check_if_needs_estimation_();
 
     int err = 0;
 
@@ -1873,7 +1882,7 @@ template <GretlCmdIndex CI>
 void GretlModel_NSE_nl<CI>::fit (void)
 {
     // we check if we deal with clean model
-    check_if_estimated_();
+    check_if_needs_estimation_();
 
     // we set up model (nls, mle, gmm)
     do_nl_parse_line_<std::string>("command");
@@ -2052,7 +2061,7 @@ GretlModel_VAR::~GretlModel_VAR (void)
 void GretlModel_VAR::fit (void)
 {
     // we check if we deal with clean model
-    check_if_estimated_();
+    check_if_needs_estimation_();
 
     int err = 0;
 
@@ -2297,7 +2306,7 @@ py::object GretlModel_VAR::plot (const std::string &type, std::optional<int> equ
     };
 
     // At first, we reject bad options
-    if (!estimated_) throw std::runtime_error("model is not estimated");
+    check_if_estimated_();
     if (type != "residuals" && type != "inverse_roots" && type != "irf" && type != "irf_combined" && type != "fevd") throw std::invalid_argument("Unsupported plot type: " + type);
 
     if (type == "inverse_roots") {
@@ -2397,7 +2406,7 @@ GretlModel_VAR_VECM::GretlModel_VAR_VECM (const py::list &varlist, const int ord
 void GretlModel_VAR_VECM::fit (void)
 {
     // we check if we deal with clean model
-    check_if_estimated_();
+    check_if_needs_estimation_();
 
     int err = 0;
 
@@ -2493,7 +2502,7 @@ void GretlModel_NME::fit (void)
     };
 
     // we check if we deal with clean model
-    check_if_estimated_();
+    check_if_needs_estimation_();
 
     // system definition
     model_ = equation_system_start(std::string("method=").append(method_).data(), nullptr, opt_, &err);
