@@ -1,0 +1,168 @@
+# F11 native: system option validation and output-control regression.
+# The runner additionally verifies the printed tables/statistics between markers.
+set echo off
+function scalar verify (scalar ok, string label)
+    if ok
+        printf "%s: OK\n", label
+        return 0
+    else
+        printf "%s: FAIL\n", label
+        return 1
+    endif
+end function
+open denmark.gdt --preserve
+scalar failures = 0
+
+# OLS
+smpl 1974:1 1984:4
+ols LRM 0 LRY IBO IDE --quiet
+smpl full
+fcast 1985:1 1987:3 --quiet --plot=none
+bundle base = $result
+printf "\nF11_OUTPUT_BEGIN OLS default\n"
+fcast 1985:1 1987:3
+bundle got = $result
+printf "F11_OUTPUT_END OLS default\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "OLS: default numerical invariance")
+printf "\nF11_OUTPUT_BEGIN OLS stats-only\n"
+fcast 1985:1 1987:3 --stats-only
+bundle got = $result
+printf "F11_OUTPUT_END OLS stats-only\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "OLS: stats-only numerical invariance")
+printf "\nF11_OUTPUT_BEGIN OLS no-stats\n"
+fcast 1985:1 1987:3 --no-stats
+bundle got = $result
+printf "F11_OUTPUT_END OLS no-stats\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "OLS: no-stats numerical invariance")
+printf "\nF11_OUTPUT_BEGIN OLS quiet\n"
+fcast 1985:1 1987:3 --quiet
+bundle got = $result
+printf "F11_OUTPUT_END OLS quiet\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "OLS: quiet numerical invariance")
+
+# VAR
+smpl 1974:1 1984:4
+var 2 LRM LRY
+smpl full
+fcast 1985:1 1987:3 --quiet --plot=none
+bundle base = $result
+catch fcast 1985:1 1987:3 2 --recursive --quiet
+scalar ec = $error
+failures += verify(ec != 0, "VAR: reject recursive")
+catch fcast 1985:1 1987:3 --integrate --quiet
+scalar ec = $error
+failures += verify(ec != 0, "VAR: reject integrate")
+catch fcast 1985:1 1987:3 --exponentiate --quiet
+scalar ec = $error
+failures += verify(ec != 0, "VAR: reject exponentiate")
+catch fcast 1985:1 1987:3 --all-probs --quiet
+scalar ec = $error
+failures += verify(ec != 0, "VAR: reject all-probs")
+printf "\nF11_OUTPUT_BEGIN VAR default\n"
+fcast 1985:1 1987:3
+bundle got = $result
+printf "F11_OUTPUT_END VAR default\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "VAR: default numerical invariance")
+printf "\nF11_OUTPUT_BEGIN VAR stats-only\n"
+fcast 1985:1 1987:3 --stats-only
+bundle got = $result
+printf "F11_OUTPUT_END VAR stats-only\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "VAR: stats-only numerical invariance")
+printf "\nF11_OUTPUT_BEGIN VAR no-stats\n"
+fcast 1985:1 1987:3 --no-stats
+bundle got = $result
+printf "F11_OUTPUT_END VAR no-stats\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "VAR: no-stats numerical invariance")
+printf "\nF11_OUTPUT_BEGIN VAR quiet\n"
+fcast 1985:1 1987:3 --quiet
+bundle got = $result
+printf "F11_OUTPUT_END VAR quiet\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "VAR: quiet numerical invariance")
+
+# VECM
+smpl 1974:1 1984:4
+vecm 2 1 LRM LRY
+smpl full
+fcast 1985:1 1987:3 --quiet --plot=none
+bundle base = $result
+catch fcast 1985:1 1987:3 2 --recursive --quiet
+scalar ec = $error
+failures += verify(ec != 0, "VECM: reject recursive")
+catch fcast 1985:1 1987:3 --integrate --quiet
+scalar ec = $error
+failures += verify(ec != 0, "VECM: reject integrate")
+catch fcast 1985:1 1987:3 --exponentiate --quiet
+scalar ec = $error
+failures += verify(ec != 0, "VECM: reject exponentiate")
+catch fcast 1985:1 1987:3 --all-probs --quiet
+scalar ec = $error
+failures += verify(ec != 0, "VECM: reject all-probs")
+printf "\nF11_OUTPUT_BEGIN VECM default\n"
+fcast 1985:1 1987:3
+bundle got = $result
+printf "F11_OUTPUT_END VECM default\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "VECM: default numerical invariance")
+printf "\nF11_OUTPUT_BEGIN VECM stats-only\n"
+fcast 1985:1 1987:3 --stats-only
+bundle got = $result
+printf "F11_OUTPUT_END VECM stats-only\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "VECM: stats-only numerical invariance")
+printf "\nF11_OUTPUT_BEGIN VECM no-stats\n"
+fcast 1985:1 1987:3 --no-stats
+bundle got = $result
+printf "F11_OUTPUT_END VECM no-stats\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "VECM: no-stats numerical invariance")
+printf "\nF11_OUTPUT_BEGIN VECM quiet\n"
+fcast 1985:1 1987:3 --quiet
+bundle got = $result
+printf "F11_OUTPUT_END VECM quiet\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "VECM: quiet numerical invariance")
+
+# SUR
+smpl 1974:1 1984:4
+system method=sur
+    equation LRM 0 LRM(-1) LRY(-1)
+    equation LRY 0 LRM(-1) LRY(-1)
+end system
+smpl full
+fcast 1985:1 1987:3 --quiet --plot=none
+bundle base = $result
+catch fcast 1985:1 1987:3 2 --recursive --quiet
+scalar ec = $error
+failures += verify(ec != 0, "SUR: reject recursive")
+catch fcast 1985:1 1987:3 --integrate --quiet
+scalar ec = $error
+failures += verify(ec != 0, "SUR: reject integrate")
+catch fcast 1985:1 1987:3 --exponentiate --quiet
+scalar ec = $error
+failures += verify(ec != 0, "SUR: reject exponentiate")
+catch fcast 1985:1 1987:3 --all-probs --quiet
+scalar ec = $error
+failures += verify(ec != 0, "SUR: reject all-probs")
+printf "\nF11_OUTPUT_BEGIN SUR default\n"
+fcast 1985:1 1987:3
+bundle got = $result
+printf "F11_OUTPUT_END SUR default\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "SUR: default numerical invariance")
+printf "\nF11_OUTPUT_BEGIN SUR stats-only\n"
+fcast 1985:1 1987:3 --stats-only
+bundle got = $result
+printf "F11_OUTPUT_END SUR stats-only\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "SUR: stats-only numerical invariance")
+printf "\nF11_OUTPUT_BEGIN SUR no-stats\n"
+fcast 1985:1 1987:3 --no-stats
+bundle got = $result
+printf "F11_OUTPUT_END SUR no-stats\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "SUR: no-stats numerical invariance")
+printf "\nF11_OUTPUT_BEGIN SUR quiet\n"
+fcast 1985:1 1987:3 --quiet
+bundle got = $result
+printf "F11_OUTPUT_END SUR quiet\n"
+failures += verify(max(abs(vec(got.fcast-base.fcast))) < 1.0e-9 && max(abs(vec(got.fcse-base.fcse))) < 1.0e-9 && max(abs(vec(got.lower-base.lower))) < 1.0e-9 && max(abs(vec(got.upper-base.upper))) < 1.0e-9, "SUR: quiet numerical invariance")
+
+printf "Failed checks: %d\n", failures
+if failures == 0
+    printf "F11-native: ALL OK\n"
+else
+    printf "F11-native: FAIL\n"
+endif

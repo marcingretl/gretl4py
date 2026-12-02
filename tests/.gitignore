@@ -18,3 +18,6 @@ plots/tests/priority*/20????????????-*.plt
 # Downloaded package sources used for plot compatibility audits.
 plots/audit/contributed/
 plots/audit/addons_source/
+
+# Generated forecast-regression reports and per-case work directories.
+forecast/logs/

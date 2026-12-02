@@ -1,0 +1,116 @@
+# F09: native equation-system forecast regression checks.
+function scalar verify (scalar ok, string label)
+    if ok
+        printf "  %s: OK\n", label
+        return 0
+    else
+        printf "  %s: FAIL\n", label
+        return 1
+    endif
+end function
+
+function scalar checkmat (matrix actual, matrix expected, string label)
+    scalar ok = rows(actual) == rows(expected) && cols(actual) == cols(expected)
+    if ok
+        scalar discrepancy = max(abs(vec(actual-expected)))
+        printf "  %s: max error = %.4g\n", label, discrepancy
+        ok = discrepancy < 1.0e-8
+    endif
+    return verify(ok, label)
+end function
+
+scalar failures = 0
+open denmark.gdt --preserve
+list Ylist = LRM LRY
+list Xlist = IBO IDE
+matrix Y = {Ylist}
+matrix Xex = ones(55,1) ~ {Xlist}
+matrix Xlag = ones(54,1) ~ Y[1:54,]
+loop mode=1..2
+    smpl 1974:1 1984:4
+    if mode == 1
+        printf "\n===== F09: exogenous SUR =====\n"
+        system method=sur
+            equation LRM 0 IBO IDE
+            equation LRY 0 IBO IDE
+        end system
+        scalar p = 0
+        matrix X = Xex
+    else
+        printf "\n===== F09: lagged SUR =====\n"
+        system method=sur
+            equation LRM 0 LRM(-1) LRY(-1)
+            equation LRY 0 LRM(-1) LRY(-1)
+        end system
+        scalar p = 1
+        matrix X = Xlag
+    endif
+    smpl full
+    # Identical regressors in both equations: SUR and OLS coincide.
+    matrix B = mols(Y[p+1:44,], X[1:44-p,])
+    matrix stat = X*B
+    matrix D = stat[45-p:55-p,]
+    if mode == 2
+        matrix prev = Y[44,]
+        loop i=1..11 --quiet
+            prev = (1 ~ prev)*B
+            D[i,] = prev
+        endloop
+    endif
+    matrix M = stat[41-p:44-p,] | D
+    fcast --out-of-sample --quiet --plot=none
+    bundle b0 = $result
+    failures += checkmat(b0.fcast, D, "out of sample")
+    failures += verify(b0.t1 == 45 && b0.t2 == 55, "forecast range")
+    fcast 1985:1 1987:3 --quiet --plot=none
+    bundle ba = $result
+    failures += checkmat(ba.fcast, D, "explicit auto")
+    fcast 1985:1 1987:3 --static --quiet --plot=none
+    bundle bs = $result
+    failures += checkmat(bs.fcast, stat[45-p:55-p,], "static")
+    if mode == 2
+        fcast 1985:1 1987:3 --dynamic --quiet --plot=none
+        bundle bd = $result
+        failures += checkmat(bd.fcast, D, "dynamic")
+    endif
+    fcast 1984:1 1987:3 --quiet --plot=none
+    bundle bm = $result
+    failures += checkmat(bm.fcast, M, "mixed auto")
+    fcast 1984:1 1987:3 --static --quiet --plot=none
+    bundle bms = $result
+    failures += checkmat(bms.fcast, stat[41-p:55-p,], "mixed static")
+    fcast 1985:1 1987:3 LRM --quiet --plot=none
+    bundle b1 = $result
+    failures += checkmat(b1.fcast, D[,1], "selected LRM")
+    fcast LRY --out-of-sample --quiet --plot=none
+    bundle b2 = $result
+    failures += checkmat(b2.fcast, D[,2], "selected LRY")
+    # If standard errors exist, selected and full-system results must agree.
+    if inbundle(b0, "fcse")
+        failures += checkmat(b1.fcse, b0.fcse[,1], "selected LRM SE")
+        failures += checkmat(b2.fcse, b0.fcse[,2], "selected LRY SE")
+        failures += checkmat(b1.lower, b0.lower[,1], "selected LRM lower")
+        failures += checkmat(b2.upper, b0.upper[,2], "selected LRY upper")
+        failures += verify(abs(b0.alpha-0.05)<1.0e-12 && abs(b0.coverage-0.95)<1.0e-12, "coverage")
+    endif
+    fcast 1985:1 1985:1 --quiet --plot=none
+    bundle bone = $result
+    failures += checkmat(bone.fcast, D[1,], "single observation")
+    catch fcast IBO --out-of-sample --quiet --plot=none
+    scalar ec1 = $error
+    catch fcast --out-of-sample --integrate --quiet --plot=none
+    scalar ec2 = $error
+    catch fcast 1 --recursive --quiet --plot=none
+    scalar ec3 = $error
+    failures += verify(ec1 != 0 && ec2 != 0 && ec3 != 0, "invalid options/name")
+    fcast --out-of-sample --quiet --plot=none
+    bundle bn = $result
+    failures += checkmat(bn.fcast, D, "recovery")
+    failures += checkmat(b0.fcast, D, "saved bundle lifetime")
+endloop
+printf "\nFailed checks: %d\n", failures
+if failures == 0
+    printf "F09: ALL OK\n"
+else
+    printf "F09: FAIL\n"
+endif

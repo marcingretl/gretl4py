@@ -1,0 +1,115 @@
+# F06: integrated forecasts. Native libgretl regression check.
+function scalar verify (scalar ok, string label)
+    if ok
+        printf "%s: OK\n", label
+        return 0
+    else
+        printf "%s: FAIL\n", label
+        return 1
+    endif
+end function
+
+scalar failures = 0
+scalar tol = 1.0e-8
+open denmark.gdt --preserve
+diff LRM LRY IBO IDE
+smpl 1974:1 1984:4
+ols d_LRM 0 d_LRY d_IBO d_IDE
+scalar sigma = $sigma
+scalar cv = critical(t, 39, 0.025)
+matrix beta = $coeff
+smpl full
+
+# Reference forecasts for 1984:1-1987:3 (15 observations).
+series change = beta[1] + beta[2]*d_LRY + beta[3]*d_IBO + beta[4]*d_IDE
+matrix stat = zeros(15,1)
+matrix dyn = zeros(15,1)
+matrix aut = zeros(15,1)
+matrix se = zeros(11,1)
+matrix sed = zeros(15,1)
+scalar prev = LRM[40]
+loop i=1..15 --quiet
+    scalar tt = 40+i
+    stat[i] = LRM[tt-1] + change[tt]
+    prev += change[tt]
+    dyn[i] = prev
+    sed[i] = sigma*sqrt(i)
+    if i <= 4
+        aut[i] = stat[i]
+    elif i == 5
+        aut[i] = stat[i]
+    else
+        aut[i] = aut[i-1] + change[tt]
+    endif
+    if i > 4
+        se[i-4] = sigma*sqrt(i-4)
+    endif
+endloop
+
+printf "\n===== F06: Integrated static =====\n"
+fcast 1985:1 1987:3 --integrate --static --quiet --plot=none
+bundle bs = $result
+failures += verify(bs.t1 == 45 && bs.t2 == 55 && bs.eval_obs == 11, "static range")
+failures += verify(bs.method == "static" && bs.transform == "integrate" && bs.depvar == "LRM", "static metadata")
+failures += verify(max(abs(bs.fcast - stat[5:15])) < tol, "static point forecasts")
+failures += verify(inbundle(bs,"fcse") == 0 && inbundle(bs,"lower") == 0 && inbundle(bs,"upper") == 0, "static: no intervals")
+
+printf "\n===== F06: Integrated dynamic =====\n"
+fcast 1985:1 1987:3 --integrate --dynamic --quiet --plot=none
+bundle bd = $result
+failures += verify(bd.method == "dynamic" && bd.transform == "integrate", "dynamic metadata")
+failures += verify(max(abs(bd.fcast - aut[5:15])) < tol, "dynamic point forecasts")
+failures += verify(max(abs(bd.fcse - se)) < tol, "dynamic standard errors")
+failures += verify(max(abs(bd.lower - (aut[5:15]-cv*se))) < tol, "dynamic lower")
+failures += verify(max(abs(bd.upper - (aut[5:15]+cv*se))) < tol, "dynamic upper")
+
+printf "\n===== F06: Integrated auto, out of sample =====\n"
+fcast --integrate --out-of-sample --quiet --plot=none
+bundle ba = $result
+failures += verify(ba.method == "auto" && ba.t1 == 45 && ba.t2 == 55, "auto metadata")
+failures += verify(max(abs(ba.fcast-bd.fcast)) < tol && max(abs(ba.fcse-bd.fcse)) < tol, "auto vs dynamic")
+
+printf "\n===== F06: Mixed range =====\n"
+fcast 1984:1 1987:3 --integrate --static --quiet --plot=none
+bundle bms = $result
+failures += verify(max(abs(bms.fcast-stat)) < tol, "mixed static")
+fcast 1984:1 1987:3 --integrate --dynamic --quiet --plot=none
+bundle bmd = $result
+failures += verify(max(abs(bmd.fcast-dyn)) < tol && max(abs(bmd.fcse-sed)) < tol, "mixed dynamic")
+fcast 1984:1 1987:3 --integrate --quiet --plot=none
+bundle bma = $result
+failures += verify(bma.method == "auto" && bma.t1 == 41 && bma.t2 == 55 && bma.eval_obs == 15, "mixed auto metadata")
+failures += verify(rows(bma.fcast) == 15 && rows(bma.fcse) == 11 && rows(bma.lower) == 11 && rows(bma.upper) == 11, "mixed auto dimensions")
+failures += verify(max(abs(bma.fcast-aut)) < tol, "mixed auto point forecasts")
+failures += verify(max(abs(bma.fcse-se)) < tol, "mixed auto standard errors")
+failures += verify(max(abs(bma.lower-(aut[5:15]-cv*se))) < tol, "mixed auto lower")
+failures += verify(max(abs(bma.upper-(aut[5:15]+cv*se))) < tol, "mixed auto upper")
+
+# Named forecast and invalid options.
+fcast fc_integrated --out-of-sample --integrate --quiet --plot=none
+bundle bn = $result
+failures += verify(max(abs(bn.fcast-ba.fcast)) < tol, "named bundle")
+smpl 1985:1 1987:3
+matrix named = {fc_integrated}
+smpl full
+failures += verify(max(abs(named-ba.fcast)) < tol, "named series")
+catch fcast 1985:1 1987:3 --integrate --exponentiate --quiet --plot=none
+scalar ec1 = $error
+catch fcast 1985:1 1987:3 --exponentiate --quiet --plot=none
+scalar ec2 = $error
+catch fcast 1985:1 1987:3 --integrate --static --dynamic --quiet --plot=none
+scalar ec3 = $error
+failures += verify(ec1 != 0 && ec2 != 0 && ec3 != 0, "incompatible options")
+smpl 1974:1 1984:4
+ols LRM 0 LRY IBO IDE
+smpl full
+catch fcast 1985:1 1987:3 --integrate --quiet --plot=none
+scalar ec4 = $error
+failures += verify(ec4 != 0, "non-differenced dependent variable")
+
+printf "\nFailed checks: %d\n", failures
+if failures == 0
+    printf "F06: ALL OK\n"
+else
+    printf "F06: FAIL\n"
+endif

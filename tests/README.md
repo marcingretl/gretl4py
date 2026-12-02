@@ -1,13 +1,15 @@
 # gretl4py test suite
 
-## Current test map (November 2026)
+## Current test map (December 2026)
 
-The repository has two complementary layers. **Core/API tests** live directly
+The repository has complementary test layers. **Core/API tests** live directly
 in `tests/` and are collected by `pytest`; **package-plotting integration
 fixtures** live in [`plots/tests/`](plots/tests/README.md) and are executed by
 the approved `probe_package_batch.py` runner. The plotting audit also has its
 own offline `pytest` tests of the runner. Plotting `.inp` samples are **not**
-collected by pytest automatically.
+collected by pytest automatically. **Forecast regressions** live in
+[`forecast/`](forecast/README.md): the Python cases also run under pytest,
+while the native hansl cases are an independent libgretl check.
 
 | Area | Files | Main purpose |
 | --- | --- | --- |
@@ -17,6 +19,8 @@ collected by pytest automatically.
 | Dataset test dispatch | `test_dataset_test.py` | Bounds checks and econometric tests such as `corrgm` and `runs` |
 | Hansl execution | `test_hansl.py` | `run_hansl` / `run_script`, subprocess state isolation |
 | gretl function packages | `test_packages.py` | Loading, argument validation, returned-value ownership |
+| Model lifecycle | `test_model_lifecycle.py` | Rejected pre-fit operations, destruction, recovery, repeat-fit guard |
+| Forecast regression | `test_forecast.py`, `forecast/` | F01–F12, independent numerical references, plots, validation, lifetime |
 | Plotting audit infrastructure | `plots/test_*.py` | Offline catalog, safety, batch runner, and fixture-selection tests |
 | Plotting integration | `plots/tests/priority5`–`priority32` | 250 real package cases; run with `--approved` after reviewing sources |
 
@@ -41,6 +45,35 @@ python3 -m pytest tests/plots/test_*.py -v
 cd tests/plots
 python3 probe_package_batch.py --custom priority32 --approved --continue-on-error
 ```
+
+### Forecast regression and model lifecycle (December 2026)
+
+The consolidated F01–F12 suite was validated on Linux and Windows AMD64
+before integration. The 19 underlying scripts and their tolerances are
+unchanged. `test_forecast.py` parameterizes the 11 Python cases and uses the
+same runner and output checks as standalone execution. Each pytest case
+has its own temporary log directory; on failure its full log is included
+in the assertion message. F10 and F12 require a working graphical backend
+and the installed package's bundled `gp-executor`.
+
+```bash
+# New pytest regressions only, from the repository root.
+python -m pytest tests/test_forecast.py tests/test_model_lifecycle.py -v
+
+# Independent native CLI checks, with explicit executable selection.
+python tests/forecast/run_hansl.py --gretlcli /path/to/gretlcli
+
+# Full standalone forecast campaign, with persistent per-case logs.
+python tests/forecast/run_regression.py --gretlcli /path/to/gretlcli
+```
+
+On Windows, pass the full path to the matching `gretlcli.exe` to avoid
+accidentally testing an older installation. The native CLI is never
+required for the Python pytest cases. The new lifecycle tests use the
+existing `run_in_subprocess()` helper and test the shared C++ state guards
+before fitting, after successful fitting and at process teardown. They
+also test several specialized estimator fit implementations. These are
+state/lifetime checks, not a proof of absence of memory leaks.
 
 ### Outputs versus source fixtures
 
@@ -93,6 +126,8 @@ see what's actually exercised.
 | `test_hansl.py` | `run_hansl`/`run_script`: stack buffer overflow, stale-`fb` use-after-free, `MODEL` lifecycle leak, the original crash scenario |
 | `test_dataset_audit.py` | Dataset operations and API contracts added in October 2026 |
 | `test_matrix_properties.py` | Hypothesis-driven matrix indexing and construction checks |
+| `test_forecast.py`, `forecast/` | F01–F12 forecast regressions and standalone native/Python runners |
+| `test_model_lifecycle.py` | Model-state guards, recovery and destruction in isolated processes |
 
 ## Design decisions worth knowing about
 

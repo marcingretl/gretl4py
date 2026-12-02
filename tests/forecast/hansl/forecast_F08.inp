@@ -1,0 +1,125 @@
+# F08: VAR/VECM forecasts, native libgretl checks.
+function scalar verify (scalar ok, string label)
+    if ok
+        printf "  %s: OK\n", label
+        return 0
+    else
+        printf "  %s: FAIL\n", label
+        return 1
+    endif
+end function
+
+function scalar checkmat (matrix actual, matrix expected, string label)
+    scalar ok = rows(actual) == rows(expected) && cols(actual) == cols(expected)
+    if ok
+        scalar discrepancy = max(abs(vec(actual-expected)))
+        printf "  %s: max error = %.4g\n", label, discrepancy
+        ok = discrepancy < 1.0e-8
+    endif
+    return verify(ok, label)
+end function
+
+scalar failures = 0
+open denmark.gdt --preserve
+list Ylist = LRM LRY
+matrix Y = {Ylist}
+# Equivalent levels VAR(2), with an unrestricted intercept.
+matrix X = ones(53,1) ~ Y[2:54,] ~ Y[1:53,]
+loop mode=1..2
+    smpl 1974:1 1984:4
+    if mode == 1
+        printf "\n===== F08: VAR =====\n"
+        var 2 LRM LRY
+        scalar cv = critical(t, 37, 0.025)
+    else
+        printf "\n===== F08: VECM =====\n"
+        vecm 2 1 LRM LRY
+        scalar cv = critical(N, 0.025)
+    endif
+    matrix U = $uhat
+    matrix S = $sigma
+    smpl full
+    if mode == 1
+        # Independent OLS for the unrestricted VAR.
+        matrix B = mols(Y[3:44,], X[1:42,])
+        failures += checkmat(U, Y[3:44,]-X[1:42,]*B, "VAR residuals")
+    else
+        # Recover the levels representation from the estimated fitted values.
+        # This validates forecasts, not the Johansen estimation algorithm.
+        matrix fitted = Y[3:44,]-U
+        matrix B = mols(fitted, X[1:42,])
+        failures += checkmat(X[1:42,]*B, fitted, "VECM levels representation")
+    endif
+    matrix stat = X*B
+    matrix A = (B[2:3,]' ~ B[4:5,]') | (I(2) ~ zeros(2,2))
+    matrix Q = (S ~ zeros(2,2)) | zeros(2,4)
+    matrix V = zeros(4,4)
+    matrix Z = Y
+    matrix SE = zeros(11,2)
+    loop i=1..11 --quiet
+        scalar tt = 44+i
+        matrix zrow = 1 ~ Z[tt-1,] ~ Z[tt-2,]
+        Z[tt,] = zrow*B
+        V = A*V*A'+Q
+        SE[i,1] = sqrt(V[1,1])
+        SE[i,2] = sqrt(V[2,2])
+    endloop
+    matrix D = Z[45:55,]
+    fcast 1985:1 1987:3 --dynamic --quiet --plot=none
+    bundle bd = $result
+    failures += verify(bd.t1 == 45 && bd.t2 == 55, "dynamic range")
+    failures += checkmat(bd.fcast, D, "dynamic point forecasts")
+    failures += checkmat(bd.fcse, SE, "dynamic forecast standard errors")
+    failures += checkmat(bd.lower, D-cv*SE, "lower bounds")
+    failures += checkmat(bd.upper, D+cv*SE, "upper bounds")
+    failures += verify(abs(bd.alpha-0.05)<1.0e-12 && abs(bd.coverage-0.95)<1.0e-12, "coverage")
+    fcast --out-of-sample --quiet --plot=none
+    bundle ba = $result
+    failures += checkmat(ba.fcast, D, "out-of-sample auto")
+    failures += checkmat(ba.fcse, SE, "auto standard errors")
+    fcast 1985:1 1987:3 --static --quiet --plot=none
+    bundle bs = $result
+    failures += checkmat(bs.fcast, stat[43:53,], "static forecasts")
+    fcast 1984:1 1987:3 --quiet --plot=none
+    bundle bm = $result
+    failures += checkmat(bm.fcast, stat[39:42,] | D, "mixed auto forecasts")
+    failures += verify(bm.t1 == 41 && bm.t2 == 55, "mixed range")
+    scalar nse = rows(bm.fcse)
+    if nse >= 11
+        failures += checkmat(bm.fcse[nse-10:nse,], SE, "mixed dynamic SE tail")
+    else
+        failures += verify(0, "mixed standard error range")
+    endif
+    fcast 1985:1 1987:3 LRM --quiet --plot=none
+    bundle b1 = $result
+    failures += checkmat(b1.fcast, D[,1], "selected LRM")
+    failures += checkmat(b1.fcse, SE[,1], "selected LRM SE")
+    failures += checkmat(b1.lower, D[,1]-cv*SE[,1], "selected LRM lower")
+    fcast LRY --out-of-sample --quiet --plot=none
+    bundle b2 = $result
+    failures += checkmat(b2.fcast, D[,2], "selected LRY")
+    failures += checkmat(b2.fcse, SE[,2], "selected LRY SE")
+    failures += checkmat(b2.upper, D[,2]+cv*SE[,2], "selected LRY upper")
+    fcast 1985:1 1985:1 --quiet --plot=none
+    bundle bone = $result
+    failures += checkmat(bone.fcast, D[1,], "single observation")
+    failures += checkmat(bone.fcse, SE[1,], "single observation SE")
+    catch fcast IBO --out-of-sample --quiet --plot=none
+    scalar ec1 = $error
+    catch fcast --out-of-sample --integrate --quiet --plot=none
+    scalar ec2 = $error
+    catch fcast 1 --recursive --quiet --plot=none
+    scalar ec3 = $error
+    failures += verify(ec1 != 0 && ec2 != 0 && ec3 != 0, "invalid system forecasts")
+    fcast --out-of-sample --quiet --plot=none
+    bundle bnext = $result
+    failures += checkmat(bnext.fcast, D, "recovery")
+    failures += checkmat(bd.fcast, D, "saved bundle lifetime")
+    failures += checkmat(bd.fcse, SE, "saved SE lifetime")
+endloop
+printf "\nFailed checks: %d\n", failures
+if failures == 0
+    printf "F08: ALL OK\n"
+else
+    printf "F08: FAIL\n"
+endif
