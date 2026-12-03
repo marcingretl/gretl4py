@@ -1,0 +1,141 @@
+# F09c: native equation-system forecast regression checks.
+function scalar verify (scalar ok, string label)
+    if ok
+        printf "  %s: OK\n", label
+        return 0
+    else
+        printf "  %s: FAIL\n", label
+        return 1
+    endif
+end function
+
+function scalar checkmat (matrix actual, matrix expected, string label)
+    scalar ok = rows(actual) == rows(expected) && cols(actual) == cols(expected)
+    if ok
+        scalar discrepancy = max(abs(vec(actual-expected)))
+        printf "  %s: max error = %.4g\n", label, discrepancy
+        ok = discrepancy < 1.0e-8
+    endif
+    return verify(ok, label)
+end function
+
+scalar failures = 0
+open klein.gdt --preserve
+series W = Wp + Wg
+series A = t + (1918 - 1931)
+series K1 = K(-1)
+list Ylist = C I Wp P W X K
+list Xlist = Wg G T A
+# 1919 is incomplete: construct reference matrices starting in 1920.
+smpl 1920 1941
+matrix YY = {Ylist}
+matrix XX = ones(22,1) ~ {Xlist}
+smpl 1921 1937
+system method=3sls
+    equation C 0 P P(-1) W
+    equation I 0 P P(-1) K1
+    equation Wp 0 X X(-1) A
+    identity P = X - T - Wp
+    identity W = Wp + Wg
+    identity X = C + I + G
+    identity K = K1 + I
+    endog C I Wp P W X K
+end system
+matrix cc = $coeff
+matrix S = zeros(7,7)
+S[1:3,1:3] = $sigma
+smpl full
+# Construct structural matrices independently from estimated coefficients.
+matrix GG = I(7)
+matrix AA = zeros(7,7)
+matrix BB = zeros(7,5)
+GG[1,4] = -cc[2]
+GG[1,5] = -cc[4]
+AA[1,4] = cc[3]
+BB[1,1] = cc[1]
+GG[2,4] = -cc[6]
+AA[2,4] = cc[7]
+AA[2,7] = cc[8]
+BB[2,1] = cc[5]
+GG[3,6] = -cc[10]
+AA[3,6] = cc[11]
+BB[3,1] = cc[9]
+BB[3,5] = cc[12]
+GG[4,6] = -1
+GG[4,3] = 1
+BB[4,4] = -1
+GG[5,3] = -1
+BB[5,2] = 1
+GG[6,1] = -1
+GG[6,2] = -1
+BB[6,3] = 1
+GG[7,2] = -1
+AA[7,7] = 1
+matrix GI = inv(GG)
+matrix R = GI*AA
+matrix Q = GI*S*GI'
+matrix se1 = sqrt(diag(Q))'
+scalar cv = critical(t, 13, 0.025)
+matrix D = zeros(4,7)
+matrix SE = zeros(4,7)
+matrix SEold = zeros(4,7)
+matrix V = zeros(7,7)
+matrix Vbad = V
+matrix prev = YY[18,]'
+loop h=1..4 --quiet
+    scalar tt = 18+h
+    prev = GI*(AA*prev+BB*XX[tt,]')
+    D[h,] = prev'
+    V = R*V*R'+Q
+    SE[h,] = sqrt(diag(V))'
+    # Diagnostic: what happens if the structural A is used directly?
+    Vbad = AA*Vbad*AA'+Q
+    SEold[h,] = sqrt(diag(Vbad))'
+endloop
+matrix stat = zeros(7,7)
+loop h=1..7 --quiet
+    scalar tt = 15+h
+    stat[h,] = (GI*(AA*YY[tt-1,]'+BB*XX[tt,]'))'
+endloop
+matrix M = stat[1:3,] | D
+matrix SM = (ones(3,1)*se1) | SE
+fcast 1938 1941 --dynamic --quiet --plot=none
+bundle bd = $result
+failures += checkmat(bd.fcast, D, "dynamic points")
+failures += checkmat(bd.fcse, SE, "dynamic SE")
+failures += checkmat(bd.lower, D-cv*SE, "dynamic lower")
+failures += checkmat(bd.upper, D+cv*SE, "dynamic upper")
+printf "Diagnostic structural-A SE discrepancy: %.8g\n", max(abs(vec(bd.fcse-SEold)))
+fcast --out-of-sample --quiet --plot=none
+bundle bo = $result
+failures += checkmat(bo.fcast, D, "out-of-sample points")
+failures += checkmat(bo.fcse, SE, "out-of-sample SE")
+fcast 1938 1941 --static --quiet --plot=none
+bundle bs = $result
+failures += checkmat(bs.fcast, stat[4:7,], "static points")
+failures += checkmat(bs.fcse, ones(4,1)*se1, "static SE")
+fcast 1935 1941 --quiet --plot=none
+bundle bm = $result
+failures += checkmat(bm.fcast, M, "mixed auto points")
+failures += checkmat(bm.fcse, SM, "mixed auto SE")
+failures += checkmat(bm.lower, M-cv*SM, "mixed auto lower")
+failures += checkmat(bm.upper, M+cv*SM, "mixed auto upper")
+fcast 1935 1941 --static --quiet --plot=none
+bundle bms = $result
+failures += checkmat(bms.fcast, stat, "mixed static points")
+failures += checkmat(bms.fcse, ones(7,1)*se1, "mixed static SE")
+fcast 1938 1941 C --quiet --plot=none
+bundle bc = $result
+failures += checkmat(bc.fcast, D[,1], "selected C points")
+failures += checkmat(bc.fcse, SE[,1], "selected C SE")
+fcast 1938 1941 K --quiet --plot=none
+bundle bk = $result
+failures += checkmat(bk.fcast, D[,7], "selected identity K points")
+failures += checkmat(bk.fcse, SE[,7], "selected identity K SE")
+failures += checkmat(bd.fcast, D, "saved bundle lifetime")
+printf "\nFailed checks: %d\n", failures
+if failures == 0
+    printf "F09c: ALL OK\n"
+else
+    printf "F09c: FAIL\n"
+endif

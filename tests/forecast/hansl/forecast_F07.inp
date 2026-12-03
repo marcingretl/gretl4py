@@ -1,0 +1,139 @@
+# F07: categorical forecasts. Native libgretl regression check.
+function scalar verify (scalar ok, string label)
+    if ok
+        printf "%s: OK\n", label
+        return 0
+    else
+        printf "%s: FAIL\n", label
+        return 1
+    endif
+end function
+
+function matrix ordered_ref (matrix X, matrix b, scalar isprobit)
+    matrix P = zeros(rows(X), 5)
+    matrix eta = X * b[1:2]
+    loop i=1..rows(X) --quiet
+        scalar prev = 0
+        loop j=1..4 --quiet
+            scalar z = b[j+2] - eta[i]
+            if isprobit
+                scalar pr = cdf(N, z)
+            else
+                scalar pr = 1/(1+exp(-z))
+            endif
+            P[i,j] = pr-prev
+            prev = pr
+        endloop
+        P[i,5] = 1-prev
+    endloop
+    return P
+end function
+
+function matrix multinomial_ref (matrix X, matrix B)
+    if rows(B) == 4 && cols(B) == 3
+        B = B'
+    endif
+    matrix b = vec(B)
+    matrix Z = ones(rows(X),1) ~ X
+    matrix E = zeros(rows(X),5)
+    E[,1] = 1
+    loop j=1..4 --quiet
+        E[,j+1] = exp(Z*b[3*j-2:3*j])
+    endloop
+    loop i=1..rows(X) --quiet
+        E[i,] = E[i,]/sum(E[i,])
+    endloop
+    return E
+end function
+
+function scalar check_probs (matrix P, matrix R, string label)
+    scalar ok = rows(P) == rows(R) && cols(P) == cols(R)
+    if ok
+        scalar discrepancy = max(abs(vec(P-R)))
+        scalar sumerr = max(abs(sumr(P)-1))
+        ok = discrepancy < 1.0e-8 && sumerr < 1.0e-10 && min(vec(P)) >= -1.0e-12 && max(vec(P)) <= 1+1.0e-12
+        printf "  %s: max error %.3g, row sum error %.3g\n", label, discrepancy, sumerr
+    endif
+    return verify(ok, label)
+end function
+
+open greene22_2.gdt
+scalar failures = 0
+list regressors = Z1 Z2
+matrix X = {regressors}
+
+# Both estimation and validation ranges contain all five outcomes of Z8.
+loop mode=1..3
+    smpl 1 450
+    if mode == 1
+        printf "\n===== Ordered logit =====\n"
+        logit Z8 Z1 Z2 --quiet
+    elif mode == 2
+        printf "\n===== Ordered probit =====\n"
+        probit Z8 Z1 Z2 --quiet
+    else
+        printf "\n===== Multinomial logit =====\n"
+        logit Z8 0 Z1 Z2 --multinomial --quiet
+    endif
+    matrix B = $coeff
+    smpl full
+    if mode == 3
+        matrix R = multinomial_ref(X, B)
+    else
+        matrix R = ordered_ref(X, vec(B), mode == 2)
+    endif
+
+    fcast --all-probs --quiet
+    matrix Pfull = $fcast
+    failures += check_probs(Pfull, R, "full range")
+    fcast 451 601 --all-probs --quiet
+    matrix P = $fcast
+    failures += check_probs(P, R[451:601,], "explicit range")
+    fcast --all-probs --out-of-sample --quiet
+    matrix Poos = $fcast
+    failures += check_probs(Poos, R[451:601,], "out of sample")
+    fcast 25 40 --all-probs --quiet
+    matrix Psub = $fcast
+    failures += check_probs(Psub, R[25:40,], "restricted range")
+    fcast 451 451 --all-probs --quiet
+    matrix Pone = $fcast
+    failures += check_probs(Pone, R[451,], "single observation")
+    fcast 451 601 f07_named --all-probs --quiet
+    failures += check_probs(f07_named, R[451:601,], "named matrix")
+    matrix Psave = f07_named
+    fcast 25 40 f07_named --all-probs --quiet
+    failures += check_probs(f07_named, R[25:40,], "overwrite named matrix")
+    failures += check_probs(Psave, R[451:601,], "saved matrix")
+    catch fcast 451 601 Z1 --all-probs --quiet
+    scalar ec1 = $error
+    catch fcast 451 601 --all-probs --plot=f07_unexpected.gp --quiet
+    scalar ec2 = $error
+    failures += verify(ec1 != 0 && ec2 != 0, "invalid options/name")
+    fcast 451 601 --all-probs --quiet
+    matrix Pnext = $fcast
+    failures += check_probs(Pnext, R[451:601,], "recovery after errors")
+    fcast 451 601 --quiet
+    bundle ordinary = $result
+    failures += verify(rows(ordinary.fcast) == 151 && ordinary.t1 == 451 && ordinary.t2 == 601, "ordinary forecast")
+    failures += check_probs(Pfull, R, "probability matrix lifetime")
+endloop
+
+printf "\n===== Unsupported models =====\n"
+series f07_binary = (Z8 >= 4)
+setinfo f07_binary --discrete
+logit f07_binary 0 Z1 Z2 --quiet
+catch fcast 25 40 --all-probs --quiet
+scalar ec3 = $error
+probit f07_binary 0 Z1 Z2 --quiet
+catch fcast 25 40 --all-probs --quiet
+scalar ec4 = $error
+ols f07_binary 0 Z1 Z2 --quiet
+catch fcast 25 40 --all-probs --quiet
+scalar ec5 = $error
+failures += verify(ec3 != 0 && ec4 != 0 && ec5 != 0, "unsupported models")
+printf "\nFailed checks: %d\n", failures
+if failures == 0
+    printf "F07: ALL OK\n"
+else
+    printf "F07: FAIL\n"
+endif

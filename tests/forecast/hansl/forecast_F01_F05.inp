@@ -1,0 +1,147 @@
+# F01-F05: native gretl regression checks.
+# No plots or modifications to the installed data files.
+# Numerical independence is covered by the companion Python script.
+
+function scalar verify (scalar ok, string label)
+    if ok
+        printf "%s: OK\n", label
+        return 0
+    else
+        printf "%s: FAIL\n", label
+        return 1
+    endif
+end function
+
+scalar failures = 0
+scalar tol = 1.0e-8
+
+open denmark.gdt --preserve
+
+# F01: full-sample OLS.
+printf "\n===== F01: Standard OLS =====\n"
+ols LRM 0 LRY IBO IDE
+fcast --quiet --plot=none
+bundle b0 = $result
+failures += verify(b0.t1 == 1 && b0.t2 == 55 && b0.eval_obs == 55, "F01: range")
+failures += verify(b0.method == "static" && b0.transform == "none", "F01: metadata")
+failures += verify(rows(b0.fcast) == 55 && rows(b0.fcse) == 55, "F01: dimensions")
+fcast fc1 --quiet --plot=none
+bundle bn = $result
+failures += verify(max(abs(bn.fcast - b0.fcast)) < tol, "F01: named bundle")
+failures += verify(max(abs({fc1} - b0.fcast)) < tol, "F01: named series")
+fcast 1980:1 1982:4 --quiet --plot=none
+bundle br = $result
+failures += verify(br.t1 == 25 && br.t2 == 36 && rows(br.fcast) == 12, "F01: restricted range")
+failures += verify(max(abs(br.fcast - b0.fcast[25:36])) < tol, "F01: restricted values")
+
+# F02: static out-of-sample forecasts.
+printf "\n===== F02: Out-of-sample =====\n"
+smpl 1974:1 1984:4
+ols LRM 0 LRY IBO IDE
+smpl full
+fcast --out-of-sample --quiet --plot=none
+bundle bo = $result
+failures += verify(bo.t1 == 45 && bo.t2 == 55 && bo.eval_obs == 11, "F02: range")
+fcast 1985:1 1987:3 --quiet --plot=none
+bundle be = $result
+failures += verify(max(abs(bo.fcast - be.fcast)) < tol, "F02: explicit range")
+failures += verify(max(abs(bo.fcse - be.fcse)) < tol, "F02: standard errors")
+failures += verify(max(abs(bo.lower - be.lower)) < tol && max(abs(bo.upper - be.upper)) < tol, "F02: intervals")
+
+# F03: static, dynamic and automatic forecast metadata.
+printf "\n===== F03: Static, dynamic and automatic =====\n"
+smpl 1974:1 1984:4
+ols LRM 0 LRM(-1) LRY IBO IDE
+smpl full
+fcast 1985:1 1987:3 --static --quiet --plot=none
+bundle bs = $result
+fcast 1985:1 1987:3 --dynamic --quiet --plot=none
+bundle bd = $result
+fcast 1985:1 1987:3 --quiet --plot=none
+bundle ba = $result
+failures += verify(bs.method == "static", "F03: static method")
+failures += verify(bd.method == "dynamic", "F03: dynamic method")
+failures += verify(ba.method == "auto", "F03: auto method")
+failures += verify(max(abs(ba.fcast - bd.fcast)) < tol, "F03: auto forecasts")
+failures += verify(max(abs(ba.fcse - bd.fcse)) < tol, "F03: auto standard errors")
+
+# F04: recursive forecasts with both model types.
+printf "\n===== F04: Recursive =====\n"
+printf "\nDynamic model\n"
+loop foreach k 1 2 3 4
+    fcast 1985:1 1987:3 $k --recursive --quiet --plot=none
+    bundle b = $result
+    printf "k = %d: t1 = %d, t2 = %d, eval_obs = %d\n", $k, b.t1, b.t2, b.eval_obs
+    failures += verify(b.method == "k-step" && b.t1 == 45 && b.t2 == 55 && b.eval_obs == 11 && rows(b.fcast) == 11, "F04: dynamic")
+endloop
+
+smpl 1974:1 1984:4
+ols LRM 0 LRY IBO IDE
+scalar a_normal = exp($sigma^2 / 2)
+scalar a_smearing = mean(exp($uhat))
+smpl full
+printf "\nStatic model\n"
+loop foreach k 1 2 3 4
+    fcast 1985:1 1987:3 $k --recursive --quiet --plot=none
+    bundle b = $result
+    printf "k = %d: t1 = %d, t2 = %d, eval_obs = %d\n", $k, b.t1, b.t2, b.eval_obs
+    failures += verify(b.method == "k-step" && b.t1 == 45 && b.t2 == 55 && b.eval_obs == 11 && rows(b.fcast) == 11, "F04: static")
+endloop
+
+# F05: transformed forecasts.
+printf "\n===== F05: Exponentiate =====\n"
+fcast 1985:1 1987:3 --quiet --plot=none
+bundle logfc = $result
+matrix factors = {a_normal; a_smearing; 1}
+strings corrections = defarray("normal", "smearing", "none")
+loop foreach mode 1 2 3
+    fcast 1985:1 1987:3 --exponentiate=$mode --quiet --plot=none
+    bundle b = $result
+    scalar a0 = factors[$mode]
+    printf "\nMode %d: %s, a0 = %.12f\n", $mode, b.correction, b.a0
+    failures += verify(b.transform == "exponentiate" && b.correction == corrections[$mode], "F05: metadata")
+    failures += verify(abs(b.a0 - a0) < tol, "F05: correction factor")
+    failures += verify(max(abs(b.fcast ./ exp(logfc.fcast) - a0)) < tol, "F05: point forecasts")
+    failures += verify(max(abs(b.fcse - logfc.fcse)) < tol, "F05: standard errors")
+    matrix lr = b.lower ./ exp(logfc.lower)
+    matrix ur = b.upper ./ exp(logfc.upper)
+    # Bias correction affects the point forecast only; the ratios of
+    # the level-scale bounds to the exponentiated log bounds must be one.
+    printf "Lower/quantile = %.12f, upper/quantile = %.12f\n", mean(lr), mean(ur)
+    failures += verify(max(abs(lr - 1)) < tol && max(abs(ur - 1)) < tol, "F05: quantile-preserving intervals")
+    # Retain each result to check invariance across correction modes.
+    if $mode == 1
+        bundle bnormal = b
+    elif $mode == 2
+        bundle bsmear = b
+    else
+        bundle bnone = b
+    endif
+endloop
+failures += verify(max(abs(bnormal.lower ./ bnone.lower - 1)) < tol && max(abs(bnormal.upper ./ bnone.upper - 1)) < tol, "F05: normal vs none intervals")
+failures += verify(max(abs(bsmear.lower ./ bnone.lower - 1)) < tol && max(abs(bsmear.upper ./ bnone.upper - 1)) < tol, "F05: smearing vs none intervals")
+
+fcast 1985:1 1987:3 --exponentiate --quiet --plot=none
+bundle ba = $result
+failures += verify(ba.correction == "normal" && abs(ba.a0 - a_normal) < tol, "F05: automatic correction")
+failures += verify(max(abs(ba.fcast ./ exp(logfc.fcast) - a_normal)) < tol, "F05: automatic forecasts")
+failures += verify(max(abs(ba.fcse - logfc.fcse)) < tol, "F05: automatic standard errors")
+failures += verify(max(abs(ba.lower ./ exp(logfc.lower) - 1)) < tol && max(abs(ba.upper ./ exp(logfc.upper) - 1)) < tol, "F05: automatic intervals")
+
+catch fcast 1985:1 1987:3 --exponentiate=-1 --quiet --plot=none
+scalar ec1 = $error
+catch fcast 1985:1 1987:3 --exponentiate=4 --quiet --plot=none
+scalar ec2 = $error
+printf "Invalid mode error codes: %d, %d\n", ec1, ec2
+failures += verify(ec1 != 0 && ec2 != 0, "F05: invalid modes")
+fcast 1985:1 1987:3 --exponentiate=3 --quiet --plot=none
+bundle b = $result
+failures += verify(max(abs(b.fcast ./ exp(logfc.fcast) - 1)) < tol, "F05: recovery")
+failures += verify(max(abs(b.lower ./ exp(logfc.lower) - 1)) < tol && max(abs(b.upper ./ exp(logfc.upper) - 1)) < tol, "F05: recovery intervals")
+
+printf "\nFailed checks: %d\n", failures
+if failures == 0
+    printf "F01-F05: ALL OK\n"
+else
+    printf "F01-F05: FAIL\n"
+endif

@@ -1,0 +1,160 @@
+# F09b: native equation-system forecast regression checks.
+function scalar verify (scalar ok, string label)
+    if ok
+        printf "  %s: OK\n", label
+        return 0
+    else
+        printf "  %s: FAIL\n", label
+        return 1
+    endif
+end function
+
+function scalar checkmat (matrix actual, matrix expected, string label)
+    scalar ok = rows(actual) == rows(expected) && cols(actual) == cols(expected)
+    if ok
+        scalar discrepancy = max(abs(vec(actual-expected)))
+        printf "  %s: max error = %.4g\n", label, discrepancy
+        ok = discrepancy < 1.0e-8
+    endif
+    return verify(ok, label)
+end function
+
+scalar failures = 0
+open denmark.gdt --preserve
+list Ylist = LRM LRY
+list Xlist = IBO IDE
+matrix Y = {Ylist}
+matrix Xex = ones(55,1) ~ {Xlist}
+matrix Xlag = ones(54,1) ~ Y[1:54,]
+loop mode=1..2
+    smpl 1974:1 1984:4
+    if mode == 1
+        printf "\n===== F09b: exogenous SUR =====\n"
+        system method=sur
+            equation LRM 0 IBO IDE
+            equation LRY 0 IBO IDE
+        end system
+        scalar p = 0
+        matrix X = Xex
+    else
+        printf "\n===== F09b: lagged SUR =====\n"
+        system method=sur
+            equation LRM 0 LRM(-1) LRY(-1)
+            equation LRY 0 LRM(-1) LRY(-1)
+        end system
+        scalar p = 1
+        matrix X = Xlag
+    endif
+    smpl full
+    # Identical regressors in both equations: SUR and OLS coincide.
+    matrix B = mols(Y[p+1:44,], X[1:44-p,])
+    # Independent SUR covariance and forecast-error recursion.
+    scalar Tobs = 44-p
+    matrix U = Y[p+1:44,]-X[1:Tobs,]*B
+    matrix S = U'U/Tobs
+    failures += checkmat($sigma, S, "SUR residual covariance")
+    scalar cv = critical(t, Tobs-3, 0.025)
+    matrix se1 = sqrt(diag(S))'
+    matrix SE = ones(11,1)*se1
+    if mode == 2
+        matrix AA = B[2:3,]'
+        matrix V = zeros(2,2)
+        loop h=1..11 --quiet
+            V = AA*V*AA'+S
+            SE[h,] = sqrt(diag(V))'
+        endloop
+    endif
+    matrix SM = ones(4,1)*se1 | SE
+    matrix stat = X*B
+    matrix D = stat[45-p:55-p,]
+    if mode == 2
+        matrix prev = Y[44,]
+        loop i=1..11 --quiet
+            prev = (1 ~ prev)*B
+            D[i,] = prev
+        endloop
+    endif
+    matrix M = stat[41-p:44-p,] | D
+    fcast --out-of-sample --quiet --plot=none
+    bundle b0 = $result
+    failures += checkmat(b0.fcse, SE, "b0 SE")
+    failures += checkmat(b0.lower, D-cv*(SE), "b0 lower")
+    failures += checkmat(b0.upper, D+cv*(SE), "b0 upper")
+    failures += checkmat(b0.fcast, D, "out of sample")
+    failures += verify(b0.t1 == 45 && b0.t2 == 55, "forecast range")
+    fcast 1985:1 1987:3 --quiet --plot=none
+    bundle ba = $result
+    failures += checkmat(ba.fcse, SE, "ba SE")
+    failures += checkmat(ba.lower, D-cv*(SE), "ba lower")
+    failures += checkmat(ba.upper, D+cv*(SE), "ba upper")
+    failures += checkmat(ba.fcast, D, "explicit auto")
+    fcast 1985:1 1987:3 --static --quiet --plot=none
+    bundle bs = $result
+    failures += checkmat(bs.fcse, ones(11,1)*se1, "bs SE")
+    failures += checkmat(bs.lower, stat[45-p:55-p,]-cv*(ones(11,1)*se1), "bs lower")
+    failures += checkmat(bs.upper, stat[45-p:55-p,]+cv*(ones(11,1)*se1), "bs upper")
+    failures += checkmat(bs.fcast, stat[45-p:55-p,], "static")
+    if mode == 2
+        fcast 1985:1 1987:3 --dynamic --quiet --plot=none
+        bundle bd = $result
+        failures += checkmat(bd.fcse, SE, "bd SE")
+        failures += checkmat(bd.lower, D-cv*(SE), "bd lower")
+        failures += checkmat(bd.upper, D+cv*(SE), "bd upper")
+        failures += checkmat(bd.fcast, D, "dynamic")
+    endif
+    fcast 1984:1 1987:3 --quiet --plot=none
+    bundle bm = $result
+    failures += checkmat(bm.fcse, SM, "bm SE")
+    failures += checkmat(bm.lower, M-cv*(SM), "bm lower")
+    failures += checkmat(bm.upper, M+cv*(SM), "bm upper")
+    failures += checkmat(bm.fcast, M, "mixed auto")
+    fcast 1984:1 1987:3 --static --quiet --plot=none
+    bundle bms = $result
+    failures += checkmat(bms.fcse, ones(15,1)*se1, "bms SE")
+    failures += checkmat(bms.lower, stat[41-p:55-p,]-cv*(ones(15,1)*se1), "bms lower")
+    failures += checkmat(bms.upper, stat[41-p:55-p,]+cv*(ones(15,1)*se1), "bms upper")
+    failures += checkmat(bms.fcast, stat[41-p:55-p,], "mixed static")
+    fcast 1985:1 1987:3 LRM --quiet --plot=none
+    bundle b1 = $result
+    failures += checkmat(b1.fcse, SE[,1], "b1 SE")
+    failures += checkmat(b1.lower, D[,1]-cv*(SE[,1]), "b1 lower")
+    failures += checkmat(b1.upper, D[,1]+cv*(SE[,1]), "b1 upper")
+    failures += checkmat(b1.fcast, D[,1], "selected LRM")
+    fcast LRY --out-of-sample --quiet --plot=none
+    bundle b2 = $result
+    failures += checkmat(b2.fcse, SE[,2], "b2 SE")
+    failures += checkmat(b2.lower, D[,2]-cv*(SE[,2]), "b2 lower")
+    failures += checkmat(b2.upper, D[,2]+cv*(SE[,2]), "b2 upper")
+    failures += checkmat(b2.fcast, D[,2], "selected LRY")
+    # If standard errors exist, selected and full-system results must agree.
+    if inbundle(b0, "fcse")
+        failures += checkmat(b1.fcse, b0.fcse[,1], "selected LRM SE")
+        failures += checkmat(b2.fcse, b0.fcse[,2], "selected LRY SE")
+        failures += checkmat(b1.lower, b0.lower[,1], "selected LRM lower")
+        failures += checkmat(b2.upper, b0.upper[,2], "selected LRY upper")
+        failures += verify(abs(b0.alpha-0.05)<1.0e-12 && abs(b0.coverage-0.95)<1.0e-12, "coverage")
+    endif
+    fcast 1985:1 1985:1 --quiet --plot=none
+    bundle bone = $result
+    failures += checkmat(bone.fcse, SE[1,], "bone SE")
+    failures += checkmat(bone.lower, D[1,]-cv*(SE[1,]), "bone lower")
+    failures += checkmat(bone.upper, D[1,]+cv*(SE[1,]), "bone upper")
+    failures += checkmat(bone.fcast, D[1,], "single observation")
+    catch fcast IBO --out-of-sample --quiet --plot=none
+    scalar ec1 = $error
+    catch fcast --out-of-sample --integrate --quiet --plot=none
+    scalar ec2 = $error
+    catch fcast 1 --recursive --quiet --plot=none
+    scalar ec3 = $error
+    failures += verify(ec1 != 0 && ec2 != 0 && ec3 != 0, "invalid options/name")
+    fcast --out-of-sample --quiet --plot=none
+    bundle bn = $result
+    failures += checkmat(bn.fcast, D, "recovery")
+    failures += checkmat(b0.fcast, D, "saved bundle lifetime")
+endloop
+printf "\nFailed checks: %d\n", failures
+if failures == 0
+    printf "F09b: ALL OK\n"
+else
+    printf "F09b: FAIL\n"
+endif
