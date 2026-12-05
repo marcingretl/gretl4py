@@ -389,7 +389,10 @@ GretlModel::GretlModel (GretlObjType model_obj_type, GretlCmdIndex ci, const py:
 
             if (key == "data") {
                 // special case: we use already allocated object of GretlDataset class
-                this->dataset_ = item.second.cast<GretlDatasetPtr>();
+                auto obj = item.second;
+
+                if (!is_pygretldataset(obj)) handle_gretl_error(E_DATA);
+                this->dataset_ = obj.cast<GretlDatasetPtr>();
                 continue;
             } else if (key == "indepvars" && ci_ == ARMA) {
                 // ARIMA special: here we only check if 'indepvars' is a string or list, but we must do something with it elsewhere
@@ -402,7 +405,8 @@ GretlModel::GretlModel (GretlObjType model_obj_type, GretlCmdIndex ci, const py:
             } else if (key == "lagselect" && (ci_ == ARMA || ci_ == VAR)) {
                 throw std::invalid_argument("'lagselect' option for (S)ARIMA and VAR is temporarily unavailable");
             } else if (key == "quiet" && !(ci_ == VAR || ci_ == VECM)) {
-                throw std::invalid_argument("invalid option flag: " + key);
+                this->quiet_ = true;
+                continue;
             } else if (key == "xlist" && (ci_ == VAR || ci_ == VECM)) {
                 // VAR/VECM special: here we only check if xlist is a string or list, but we must do something with it elsewhere
                 if (!is_pystr(item.second) && !is_pylist(item.second)) throw std::invalid_argument("'xlist' must be a string or list");
@@ -780,7 +784,16 @@ void GretlModel::check_if_estimated_ (void) const
     if (!estimated_) throw std::runtime_error("Can't do this: no model has been estimated yet");
 }
 
-std::string GretlModel::repr_impl (void) const noexcept
+std::string GretlModel::repr_impl (void) const
+{
+    if (!estimated_) return "<Model: not fitted>";
+
+    if (quiet_) return "";
+
+    return summary_;
+}
+
+std::string GretlModel::str_impl (void) const
 {
     if (!estimated_) return "<Model: not fitted>";
 
