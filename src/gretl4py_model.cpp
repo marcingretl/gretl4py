@@ -405,7 +405,7 @@ GretlModel::GretlModel (GretlObjType model_obj_type, GretlCmdIndex ci, const py:
             } else if (key == "lagselect" && (ci_ == ARMA || ci_ == VAR)) {
                 throw std::invalid_argument("'lagselect' option for (S)ARIMA and VAR is temporarily unavailable");
             } else if (key == "quiet" && !(ci_ == VAR || ci_ == VECM)) {
-                this->quiet_ = true;
+                this->quiet_ = is_bool_kwarg(item.second);
                 continue;
             } else if (key == "xlist" && (ci_ == VAR || ci_ == VECM)) {
                 // VAR/VECM special: here we only check if xlist is a string or list, but we must do something with it elsewhere

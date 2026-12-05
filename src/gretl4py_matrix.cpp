@@ -885,13 +885,22 @@ GretlMatrix &GretlMatrix::alg_inplace_operations (const T &rhs)
     // note: here we perform some scalar operations as well
     // used as a backend for: __iadd__, __isub__, __imul__, __itruediv__, __ipow__
     //
+
+    // Promote real scalar operands when the left-hand matrix is complex.
+    if constexpr (std::is_same_v<T, double>) {
+        if (is_complex())
+            return alg_inplace_operations_complex<std::complex<double>, KIND>(std::complex<double>{rhs, 0.0});
+    }
+
     gretl_matrix *rhs_matrix = nullptr;           // right-hand side, used in any kind of operation
     gretl_matrix_ptr rhs_storage{nullptr};        // if we need a temporary unique_ptr to rhs (for py::array)
     int err = 0;
 
     // we define scalar-only operations
-    constexpr bool scalar_only = (KIND == GretlMatrixAlgOperations::IMUL
-    || KIND == GretlMatrixAlgOperations::ITRUEDIV || (KIND == GretlMatrixAlgOperations::IPOW && std::is_same_v<T, double>));
+    constexpr bool scalar_only =
+        (KIND == GretlMatrixAlgOperations::IMUL ||
+        KIND == GretlMatrixAlgOperations::ITRUEDIV ||
+        (KIND == GretlMatrixAlgOperations::IPOW && std::is_same_v<T, double>));
 
     // we check template parameters
     if constexpr (std::is_same_v<T, GretlMatrix>) {
@@ -941,6 +950,10 @@ GretlMatrix &GretlMatrix::alg_inplace_operations (const T &rhs)
                 }
         }
     } else if constexpr (KIND == GretlMatrixAlgOperations::IPOW && std::is_same_v<T, double>) {
+        // Complex matrices require complex arithmetic even for real exponents.
+        if (is_complex())
+            return alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::IPOW >(std::complex<double>{rhs, 0.0});
+
         for (int i=0; i<m_->rows*m_->cols; ++i) {
             m_->val[i] = std::pow(m_->val[i], rhs);
         }
