@@ -897,8 +897,10 @@ GretlMatrix &GretlMatrix::alg_inplace_operations (const T &rhs)
     int err = 0;
 
     // we define scalar-only operations
-    constexpr bool scalar_only = (KIND == GretlMatrixAlgOperations::IMUL
-    || KIND == GretlMatrixAlgOperations::ITRUEDIV || (KIND == GretlMatrixAlgOperations::IPOW && std::is_same_v<T, double>));
+    constexpr bool scalar_only =
+        (KIND == GretlMatrixAlgOperations::IMUL ||
+        KIND == GretlMatrixAlgOperations::ITRUEDIV ||
+        (KIND == GretlMatrixAlgOperations::IPOW && std::is_same_v<T, double>));
 
     // we check template parameters
     if constexpr (std::is_same_v<T, GretlMatrix>) {
