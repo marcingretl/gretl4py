@@ -885,6 +885,13 @@ GretlMatrix &GretlMatrix::alg_inplace_operations (const T &rhs)
     // note: here we perform some scalar operations as well
     // used as a backend for: __iadd__, __isub__, __imul__, __itruediv__, __ipow__
     //
+
+    // Promote real scalar operands when the left-hand matrix is complex.
+    if constexpr (std::is_same_v<T, double>) {
+        if (is_complex())
+            return alg_inplace_operations_complex<std::complex<double>, KIND>(std::complex<double>{rhs, 0.0});
+    }
+
     gretl_matrix *rhs_matrix = nullptr;           // right-hand side, used in any kind of operation
     gretl_matrix_ptr rhs_storage{nullptr};        // if we need a temporary unique_ptr to rhs (for py::array)
     int err = 0;
