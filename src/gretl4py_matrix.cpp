@@ -941,6 +941,10 @@ GretlMatrix &GretlMatrix::alg_inplace_operations (const T &rhs)
                 }
         }
     } else if constexpr (KIND == GretlMatrixAlgOperations::IPOW && std::is_same_v<T, double>) {
+        // Complex matrices require complex arithmetic even for real exponents.
+        if (is_complex())
+            return alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::IPOW >(std::complex<double>{rhs, 0.0});
+
         for (int i=0; i<m_->rows*m_->cols; ++i) {
             m_->val[i] = std::pow(m_->val[i], rhs);
         }
