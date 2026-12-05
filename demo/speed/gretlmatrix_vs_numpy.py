@@ -1,25 +1,39 @@
-import gretl
-import numpy as pd
-import time
+"""Matrix multiplication benchmark with identical double-precision inputs."""
 
-rows = 750
-cols = 750
-rep = 10 ** 3
+from _benchmark import bench, configure, environment, parser, positive_int, ratios
 
-A = gretl.Matrix(rows, cols, "normal")
-B = gretl.Matrix(rows, cols, "normal")
 
-A_np = A.to_numpy().reshape(rows, cols, order='C')
-B_np = B.to_numpy().reshape(rows, cols, order='C')
+def main():
+    p = parser(__doc__, reps=100)
+    p.add_argument("--size", type=positive_int, default=750)
+    p.add_argument("--seed", type=int, default=20261205)
+    args = p.parse_args()
+    configure(args)
+    import gretl
+    import numpy as np
 
-t0 = time.time()
-for i in range(0,rep):
-    A @ B
-t1 = time.time() - t0
+    environment(args, gretl, np)
+    # Use a reproducible generator and the same column-major inputs.
+    rng = np.random.default_rng(args.seed)
+    shape = (args.size, args.size)
+    A_np = np.asfortranarray(rng.standard_normal(shape))
+    B_np = np.asfortranarray(rng.standard_normal(shape))
+    A = gretl.Matrix(A_np)
+    B = gretl.Matrix(B_np)
+    np.testing.assert_array_equal(A.to_numpy(), A_np)
+    np.testing.assert_array_equal(B.to_numpy(), B_np)
+    print(f"Shape: {shape}; dtype: {A_np.dtype}; order: F; seed: {args.seed}")
+    # Time allocation of the result plus multiplication, not input conversion.
+    medians, results, failures = bench({
+        "GretlMatrix": lambda: A @ B,
+        "NumPy": lambda: A_np @ B_np,
+    }, args)
+    actual = results["GretlMatrix"].to_numpy()
+    reference = results["NumPy"]
+    print(f"max |matrix diff|: {np.max(np.abs(actual-reference)):.6g}")
+    np.testing.assert_allclose(actual, reference, rtol=1e-10, atol=1e-10)
+    ratios(medians, failures, baseline="GretlMatrix")
 
-t0 = time.time()
-for i in range(0,rep):
-    A_np @ B_np
-t2 = time.time() - t0
 
-print(f'GretlMatrix:\t{t1}\nNumPy:\t\t{t2}\nratio:\t\t{t1/t2:.4}')
+if __name__ == "__main__":
+    main()
