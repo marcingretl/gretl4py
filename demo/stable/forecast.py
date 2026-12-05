@@ -151,6 +151,40 @@ def run_example():
     show_plot(f7)
 
     # ============================================================
+    # OLS: exponentiated and integrated forecasts
+    # ============================================================
+    print("\n=== OLS: exponentiated forecasts ===")
+    d4 = gretl.get_data("denmark.gdt")
+    d4.sample("1974:1", "1984:4")
+    m_log = gretl.ols("LRM 0 LRY IBO IDE", data=d4).fit()
+    d4.sample(full=True)
+
+    # Automatic bias correction for forecasts on the original level scale.
+    b_log, f_log = m_log.fcast(out_of_sample=True, exponentiate=True,
+                                plot="display")
+    print(b_log)
+    show_plot(f_log)
+
+    # Compare normal, smearing and no bias correction. The prediction
+    # interval endpoints do not depend on the point-forecast correction.
+    for mode in (1, 2, 3):
+        b_level, _ = m_log.fcast(out_of_sample=True, exponentiate=mode,
+                                  plot="none")
+        print(f"Correction: {b_level['correction']}; a0={b_level['a0']}")
+
+    print("\n=== OLS: integrated forecasts ===")
+    d5 = gretl.get_data("denmark.gdt")
+    # Use libgretl's first-difference transformation to retain parent metadata.
+    d5.diff("LRM LRY IBO IDE")
+    d5.sample("1974:1", "1984:4")
+    m_diff = gretl.ols("d_LRM 0 d_LRY d_IBO d_IDE", data=d5).fit()
+    d5.sample(full=True)
+    b_integrated, f_integrated = m_diff.fcast(out_of_sample=True,
+                                               integrate=True, plot="display")
+    print(b_integrated)
+    show_plot(f_integrated)
+
+    # ============================================================
     # Multinomial logit: all-probs
     # ============================================================
     print("\n=== Multinomial logit: all_probs ===")

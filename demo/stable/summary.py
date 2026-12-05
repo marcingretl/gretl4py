@@ -1,5 +1,6 @@
 import gretl
 
+
 # for matrix
 M = gretl.Matrix(10, 10, 'normal')
 gretl.summary(matrix=M)

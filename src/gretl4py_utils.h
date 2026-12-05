@@ -77,6 +77,7 @@ inline bool is_numpy_array_fc (const py::array &m) {
 }
 inline bool is_pygretlbundle (const py::handle &o) { return py::isinstance<GretlBundle>(o); }
 inline bool is_pygretlmatrix (const py::handle &o) { return py::isinstance<GretlMatrix>(o); }
+inline bool is_pygretldataset (const py::handle &o) { return py::isinstance<GretlDataset>(o); }
 
 template <typename T>
 inline T copy_dict_or_kwargs (const T &src)

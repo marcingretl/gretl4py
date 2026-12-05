@@ -20,7 +20,7 @@ def run_example():
     print('##################################################')
     CRIT.show_functions()
     # OLS
-    m1 = gretl.ols(formula="1 0 2 3 4 5 6 7", simple=True).fit()
+    m1 = gretl.ols(formula="1 0 2 3 4 5 6 7", data=d1, simple=True).fit()
     print(m1)
     gretl.genr(name='ess', value=m1.ess)
     gretl.genr(name='k', value=m1.ncoeff)
@@ -33,7 +33,8 @@ def run_example():
     print('##################################################')
     d2.set_as_default()
     OPT = gretl.Bundle()
-    OPT['Nrep'] = 10^5
+    # Python uses ** for exponentiation (not ^).
+    OPT['Nrep'] = 10**5
     OPT['model_prior'] = "binomial"
     OPT['Nrank'] = 5
     res2 = gretl.BMA(Y="GDP_growth", X_list='2..13', quiet=True, Options=OPT)

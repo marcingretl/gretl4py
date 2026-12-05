@@ -1,15 +1,18 @@
 import importlib.resources as resources
+from pathlib import Path
 import gretl
 import pandas
 
 # get path object for the data directory inside the gretl package
 data_dir = resources.files('gretl').joinpath('data')
 
-dframe = pandas.read_csv('data9-7.csv')
+# Local CSV fixture, independent of the current working directory.
+csv_file = Path(__file__).resolve().parents[1] / "data" / "data9-7.csv"
+dframe = pandas.read_csv(csv_file)
 data97_dict = gretl.df2dict(dframe, 4, True)
 data97_df = gretl.get_data(data97_dict)
 data97_gdt = gretl.get_data(str(data_dir.joinpath('data9-7.gdt')))
-data97_csv = gretl.get_data('data9-7.csv')
+data97_csv = gretl.get_data(str(csv_file))
 
 #global dataset: will be used later
 print("Setting 'data97_df' as default dataset:")

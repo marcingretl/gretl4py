@@ -58,6 +58,7 @@ protected:
     GretlBundlePtr gb_model_ = nullptr; // bundle with results
     GretlPrint printer_ = GretlPrint(); // printer (instance wide)
     std::string summary_;               // model summary to print on python side
+    bool quiet_ = false;                // to handle quiet=True cases
 
     template <typename T>
     void save_model_ (T *model);
@@ -92,7 +93,9 @@ public:
 
     int get_id (void) const;
 
-    std::string repr_impl (void) const noexcept;                // for __repr__ binding
+    std::string repr_impl (void) const;                         // for __repr__ binding
+
+    std::string str_impl (void) const;                          // for __str__ binding
 
     GretlBundlePtr get_bundle (void) const noexcept;            // return pointer to '$model' bundle
 

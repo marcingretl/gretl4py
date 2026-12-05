@@ -1,4 +1,5 @@
 import gretl
+
 d = gretl.get_data("klein.gdt")
 
 d.new_series("W = Wp + Wg")
