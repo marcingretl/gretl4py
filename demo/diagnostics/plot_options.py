@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Exercise gretl4py gnuplot options and save failing gnuplot scripts.
 
-Run: python3 test_gretl4py_plots_factorized.py
+Run: python3 plot_options.py [--output-dir DIRECTORY]
 
-The non-interactive Agg backend avoids opening a window for every test.
+Automatic plot display is disabled while running the diagnostic.
 The tests check that plotting returns a Matplotlib Figure and save PNGs
 for manual visual inspection; they do not assert visual correctness.
 """
 
-import os
+import argparse
+import tempfile
 
-# Set the backend before importing gretl or pyplot. The gretl4py plotting
-# wrapper calls plt.show(block=True), which should not open GUI windows here.
-#os.environ["MPLBACKEND"] = "Agg"
+# Use the installed gretl plotting runtime and its configured backend.
+# Automatic display is disabled in main() instead of forcing Agg.
 
 import csv
 import re
@@ -23,12 +23,6 @@ from pathlib import Path
 import gretl
 from matplotlib.figure import Figure
 import matplotlib.pyplot as plt
-
-OUTPUT_DIR = Path("/tmp/plottests")
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-PNG_DIR = OUTPUT_DIR / "png"
-PNG_DIR.mkdir(parents=True, exist_ok=True)
-
 
 @dataclass(frozen=True)
 class Case:
@@ -88,12 +82,12 @@ CASES = [
 ]
 
 
-def filename_for(name: str) -> Path:
+def filename_for(name: str, output_dir: Path) -> Path:
     """Use a safe, deterministic filename for each test."""
-    return OUTPUT_DIR / (re.sub(r"[^A-Za-z0-9_-]+", "_", name) + ".gp")
+    return output_dir / (re.sub(r"[^A-Za-z0-9_-]+", "_", name) + ".gp")
 
 
-def run_case(dataset, case: Case) -> dict:
+def run_case(dataset, case: Case, output_dir: Path) -> dict:
     record = {"test": case.name, "status": "", "error": "", "gp_file": "", "fallback_error": "", "png_file": ""}
 
     if case.skip_reason:
@@ -108,7 +102,7 @@ def run_case(dataset, case: Case) -> dict:
         if not isinstance(fig, Figure):
             raise TypeError(f"Expected matplotlib.figure.Figure, got {type(fig).__name__}")
         # Save the rendered figure for visual inspection.
-        png_file = PNG_DIR / (filename_for(case.name).stem + ".png")
+        png_file = output_dir / "png" / (filename_for(case.name, output_dir).stem + ".png")
         fig.savefig(png_file, dpi=150, bbox_inches="tight")
         record["png_file"] = str(png_file)
         record["status"] = "OK"
@@ -121,7 +115,7 @@ def run_case(dataset, case: Case) -> dict:
         # Repeat the same plot command with only the output destination
         # changed. This captures the original gnuplot script without
         # invoking the matplotlib translator/rendering path.
-        gp_file = filename_for(case.name)
+        gp_file = filename_for(case.name, output_dir)
         fallback_options = dict(case.options)
         fallback_options["output"] = str(gp_file)
         try:
@@ -147,14 +141,28 @@ def run_case(dataset, case: Case) -> dict:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path,
+                        help="directory for reports and plots (default: a new temporary directory)")
+    args = parser.parse_args()
+    output_dir = (args.output_dir.resolve() if args.output_dir is not None
+                  else Path(tempfile.mkdtemp(prefix="gretl4py-plottests-")))
+    (output_dir / "png").mkdir(parents=True, exist_ok=True)
+
     dataset = gretl.get_data("denmark")
 
     # Create a discrete 0/1 factor using the dataset expression API.
     # This series is used only by the factorized plotting cases.
     dataset.new_series("plotfactor = (obs % 2 == 0)")
 
-    records = [run_case(dataset, case) for case in CASES]
-    report_path = OUTPUT_DIR / "report.csv"
+    # Suppress automatic display; retain the platform-specific installed backend.
+    previous_auto_show = gretl.get_plot_auto_show()
+    gretl.set_plot_auto_show(False)
+    try:
+        records = [run_case(dataset, case, output_dir) for case in CASES]
+    finally:
+        gretl.set_plot_auto_show(previous_auto_show)
+    report_path = output_dir / "report.csv"
     with report_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=["test", "status", "error", "gp_file", "fallback_error", "png_file"])
         writer.writeheader()
@@ -164,8 +172,8 @@ def main() -> int:
               for status in ("OK", "FAIL", "SKIP")}
     print(f"\nRESULT: {counts['OK']} OK, {counts['FAIL']} FAIL, {counts['SKIP']} SKIP")
     print(f"Report: {report_path}")
-    print(f"Failed plot scripts: {OUTPUT_DIR}/*.gp")
-    print(f"Rendered figures: {PNG_DIR}/*.png")
+    print(f"Failed plot scripts: {output_dir}/*.gp")
+    print(f"Rendered figures: {output_dir / 'png'}/*.png")
     return 1 if counts["FAIL"] else 0
 
 

@@ -1,5 +1,6 @@
 import gretl
 
+
 gretl.set('verbose', 'off')
 
 d1 = gretl.get_data("greene11_3.gdt")

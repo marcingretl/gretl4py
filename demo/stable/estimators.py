@@ -68,14 +68,16 @@ gretl.set('force_decpoint', 'on')
 #####################################
 # load datasets                     #
 #####################################
+# Local example fixtures are independent of the current working directory.
+
 abdata     = gretl.get_data('abdata.gdt')
-bjg        = gretl.get_data('bjg.csv')
+bjg        = gretl.get_data("bjg.csv")
 b_g        = gretl.get_data('b-g')
-data4_1    = gretl.get_data('data4-1.gdt')
+data4_1    = gretl.get_data("data4-1.gdt")
 denmark    = gretl.get_data('denmark.gdt')
-greene19_1 = gretl.get_data('greene19_1.gdt')
+greene19_1 = gretl.get_data("greene19_1.gdt")
 greene25_1 = gretl.get_data('greene25_1.gdt')
-kennan     = gretl.get_data('kennan.gdt')
+kennan     = gretl.get_data("kennan.gdt")
 longley    = gretl.get_data('longley.csv')
 midas      = gretl.get_data('gdp_midas.gdt')
 mroz87     = gretl.get_data('mroz87.gdt')
