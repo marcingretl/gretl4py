@@ -48,10 +48,6 @@ private:
 
     gretl_matrix_ptr exec_slice_ (const std::string &slice_str) const;      // helper for getting slice
 
-    std::string render_slice_ (const py::tuple &slice) const;               // tuple slice to libgretl string slice
-
-    std::string render_slice_ (const py::slice &slice) const;               // slice slice to libgretl string slice
-
     std::string render_slice_ (const std::string &slice) const;             // string slice to libgretl string slice
 
     template<typename T>

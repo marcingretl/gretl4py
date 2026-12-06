@@ -37,6 +37,46 @@ extern "C" {
     gretl_matrix *gretl_cmatrix_dot_op (const gretl_matrix *a, const gretl_matrix *b, int op, int *err);
 }
 
+namespace {
+// A normalized Python range: zero-based start, non-negative element count.
+struct MatrixSliceRange {
+    int start;
+    int count;
+};
+
+MatrixSliceRange normalize_matrix_slice (const py::handle &item, int length)
+{
+    if (is_pyslice(item)) {
+        Py_ssize_t start, stop, step, count;
+
+        // CPython handles omitted bounds, negative indices and clipping,
+        // including integers larger than the native index type.
+        if (PySlice_GetIndicesEx(item.ptr(), length, &start, &stop, &step, &count) < 0) {
+            throw py::error_already_set();
+        }
+        if (step != 1) handle_gretl_error(E_INVARG, "slice steps other than 1 are not supported");
+
+        return {static_cast<int>(start), static_cast<int>(count)};
+    }
+    if (is_pyint(item)) {
+        // Unlike slice endpoints, individual indices must be in bounds.
+        Py_ssize_t index = PyNumber_AsSsize_t(item.ptr(), PyExc_IndexError);
+        if (PyErr_Occurred()) throw py::error_already_set();
+        if (index < -static_cast<Py_ssize_t>(length) || index >= length) handle_gretl_error(E_BOUNDS, "matrix index out of range");
+        if (index < 0) index += length;
+
+        return {static_cast<int>(index), 1};
+    }
+    handle_gretl_error(E_INVARG, "bad slicer passed");
+}
+
+std::string render_matrix_slice (const MatrixSliceRange &range)
+{
+    // Hansl uses one-based inclusive bounds. Only non-empty ranges reach here.
+    return std::to_string(range.start + 1) + ":" + std::to_string(range.start + range.count);
+}
+} // namespace
+
 //
 // GretlMatrix class methods
 //
@@ -302,32 +342,6 @@ gretl_matrix_ptr GretlMatrix::exec_slice_ (const std::string &slice_str) const
     if (!res) handle_gretl_error(E_ALLOC);
 
     return res;
-}
-
-std::string GretlMatrix::render_slice_ (const py::tuple &slice) const
-{
-    std::string res;
-
-    for (auto item : slice) {
-        std::string tmp;
-
-        if (is_pyslice(item)) {
-            tmp = python_slice_to_gretl_slice(item.cast<py::slice>()).slice_str;
-        } else if (is_pyint(item)) {
-            tmp = gretl_slice_from_int(item.cast<int>());
-        } else {
-            throw std::invalid_argument("bad slicer passed");
-        }
-        if (!res.empty()) res += ",";
-        res += (tmp == ":" ? " " : tmp);
-    }
-
-    return gretl4py_trim(res);
-}
-
-std::string GretlMatrix::render_slice_ (const py::slice &slice) const
-{
-    return python_slice_to_gretl_slice(slice).slice_str;
 }
 
 std::string GretlMatrix::render_slice_ (const std::string &slice) const
@@ -627,34 +641,37 @@ py::object GretlMatrix::get_element (int i) const
 
 GretlMatrixPtr GretlMatrix::get_slice (const py::tuple &slice) const
 {
-    auto res = exec_slice_(render_slice_(slice));
+    if (slice.size() != 2) throw std::invalid_argument("Invalid matrix index");
 
-    return std::make_shared<GretlMatrix>(res.release(), false);
+    const auto rows = normalize_matrix_slice(slice[0], m_->rows);
+    const auto cols = normalize_matrix_slice(slice[1], m_->cols);
+    gretl_matrix_ptr res{nullptr};
+
+    if (rows.count == 0 || cols.count == 0) {
+        // Hansl ranges cannot represent an empty Python slice reliably.
+        // Allocate the exact shape and preserve the source's numerical type.
+        res.reset(is_complex() ? gretl_cmatrix_new(rows.count, cols.count) :
+                                 gretl_matrix_alloc(rows.count, cols.count));
+        if (!res) handle_gretl_error(E_ALLOC);
+    } else {
+        // Retain libgretl's existing extraction path for non-empty slices.
+        res = exec_slice_(render_matrix_slice(rows) + "," + render_matrix_slice(cols));
+    }
+
+    // Transfer ownership only after successful construction of the wrapper.
+    auto result = std::make_shared<GretlMatrix>(res.get(), false);
+    res.release();
+
+    return result;
 }
 
 GretlMatrixPtr GretlMatrix::get_slice (const py::slice &slice) const
 {
-    std::string slice_str;
-    py::object start = slice.attr("start");
-    py::object stop = slice.attr("stop");
-    py::object step  = slice.attr("step");
+    const auto full = py::slice(py::none(), py::none(), py::none());
 
-    if (!step.is_none()) {
-        if (step.cast<float>() != 1.0) throw std::invalid_argument("slice steps other than 1 are not supported");
-    }
-    if (is_pynone(start) && is_pynone(stop)) {
-        slice_str = ",";
-    } else if ((std::min)(m_->rows, m_->cols) > 1) {
-        auto cols_slice = py::slice(py::none(), py::none(), py::none());
-        py::tuple tuple = py::make_tuple(slice, cols_slice);
-
-        slice_str = render_slice_(tuple);
-    } else {
-        slice_str = render_slice_(slice);
-    }
-    auto res = exec_slice_(slice_str);
-
-    return std::make_shared<GretlMatrix>(res.release(), false);
+    // Preserve row-vector orientation; other matrices are sliced by rows.
+    if (m_->rows == 1) return get_slice(py::make_tuple(full, slice));
+    return get_slice(py::make_tuple(slice, full));
 }
 
 GretlMatrixPtr GretlMatrix::get_slice (const std::string &slice) const
