@@ -49,6 +49,9 @@ py::array_t<T> make_numpy_view_impl (const GretlMatrix &m, py::handle owner, T *
     //
     // helper for making NumPy view of GretlMatrix
     //
+    // Empty matrices have no backing elements. Preserve their two-dimensional
+    // shape, as in to_numpy(), rather than exposing a non-empty vector view.
+    if (m.rows() == 0 || m.cols() == 0) return py::array_t<T>({m.rows(), m.cols()});
     if (m.is_vector()) {
         ssize_t n = std::max(m.rows(), m.cols());
 

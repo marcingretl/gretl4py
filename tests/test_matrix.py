@@ -169,3 +169,49 @@ def test_1x1_vector_negative_index():
     assert v[-1] == 5.0
     with pytest.raises(IndexError):
         v[-2]
+
+
+# --- native allocation lifetime on NumPy conversion errors ------------------
+
+@pytest.mark.parametrize("dtype", ["int16", "complex64"])
+def test_rejected_numpy_dtype_does_not_leak_native_allocations(dtype):
+    import sys
+    from conftest import run_in_subprocess
+
+    if sys.platform != "linux":
+        pytest.skip("Linux /proc virtual-memory regression")
+
+    # An uninitialized native allocation can leak without raising RSS, so
+    # measure virtual memory in a fresh process. Warm up before measuring.
+    result = run_in_subprocess(f"""
+import os
+import gc
+import numpy as np
+
+bad = np.zeros((256, 256), dtype={dtype!r})
+
+def reject():
+    try:
+        gretl.Matrix(bad)
+    except RuntimeError as exc:
+        assert 'Unsupported NumPy dtype' in str(exc), str(exc)
+    else:
+        raise AssertionError('Expected dtype rejection')
+
+def vms_bytes():
+    with open('/proc/self/statm') as f:
+        return int(f.read().split()[0]) * os.sysconf('SC_PAGE_SIZE')
+
+for _ in range(8):
+    reject()
+gc.collect()
+before = vms_bytes()
+for _ in range(128):
+    reject()
+gc.collect()
+growth = vms_bytes() - before
+# Without RAII, 128 real allocations would leak about 64 MiB of address
+# space. Allow a generous margin for allocator/runtime overhead.
+assert growth < 24 * 1024**2, f'Virtual memory grew by {{growth / 1024**2:.1f}} MiB'
+""", timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr

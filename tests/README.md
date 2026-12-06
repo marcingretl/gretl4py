@@ -14,7 +14,7 @@ while the native hansl cases are an independent libgretl check.
 | Area | Files | Main purpose |
 | --- | --- | --- |
 | Matrix indexing and ownership | `test_matrix.py`, `test_matrix_properties.py`, `test_matrix_examples.py` | Bounds, copies, slicing, NumPy conversion, property-based cases |
-| Matrix arithmetic and interoperability campaigns | `test_matrix_arithmetic.py`, `test_matrix_interop.py`, `test_matrix_campaigns.py` | 204 arithmetic cases and 285 interop contract cases collected by pytest; 14 additional standalone probes |
+| Matrix arithmetic and interoperability campaigns | `test_matrix_arithmetic.py`, `test_matrix_interop.py`, `test_matrix_campaigns.py` | 204 arithmetic cases and 293 interop contract cases collected by pytest; 20 additional standalone probes |
 | Bundle ownership and API | `test_bundle.py` | Nested bundles, copies, value lifetime, element handling |
 | Dataset operations | `test_dataset_audit.py` | Dataset API contracts: transforms, sample, correlation, PCA, k-means |
 | Dataset test dispatch | `test_dataset_test.py` | Bounds checks and econometric tests such as `corrgm` and `runs` |
@@ -84,8 +84,8 @@ division, numerical agreement with NumPy, and storage/identity invariants.
 All 204 passed in the December 5 Linux validation following the fix for
 real scalar in-place operations on complex matrices.
 
-The interop runner adds 299 cases: 285 contract checks (pending validation)
-and 14 exploratory probes. The latter report observed behavior rather than
+The interop runner adds 313 cases: 293 contract checks
+and 20 exploratory probes. The latter report observed behavior rather than
 assert an established contract and are intentionally excluded from pytest.
 The contract checks cover constructors, indexing, slicing, NumPy 2's array
 protocol, ownership, labels and pandas. Some cases overlap with the original
@@ -112,8 +112,13 @@ python tests/test_matrix_interop.py --isolate-all
 
 The interop runner requires NumPy 2; pandas checks are optional. The pytest
 adapter skips the NumPy protocol group on NumPy 1 and skips the pandas group
-if pandas is unavailable. The 489 parameterized pytest cases are in addition
-to the existing matrix test modules, not 489 distinct underlying bugs.
+if pandas is unavailable. The 497 parameterized pytest cases are in addition
+to the existing matrix test modules, not 497 distinct underlying bugs.
+
+The matrix suite also includes two Linux-only subprocess regressions for
+rejected NumPy dtypes. They measure virtual-memory growth rather than RSS,
+which may miss leaked but untouched allocations. These are coarse leak
+checks, not a substitute for a native memory sanitizer.
 
 ### Outputs versus source fixtures
 

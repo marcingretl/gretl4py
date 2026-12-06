@@ -241,19 +241,20 @@ gretl_matrix *GretlMatrix::numpy_to_matrix_ (const py::array &array)
     // note: the allocated memory will be owned by caller
     //
     NumPyArrayView arr_view;
-    gretl_matrix *res = nullptr;
+    // Keep ownership until the conversion has completed successfully.
+    gretl_matrix_ptr res{nullptr};
 
     NumPyArray_extract(array, arr_view);
     if (!arr_view.data) throw std::runtime_error("NumPy array: null pointer.");
     if (arr_view.is_complex) {
-        res = gretl_cmatrix_new(arr_view.rows, arr_view.cols);
+        res.reset(gretl_cmatrix_new(arr_view.rows, arr_view.cols));
     } else {
-        res = gretl_matrix_alloc(arr_view.rows, arr_view.cols);
+        res.reset(gretl_matrix_alloc(arr_view.rows, arr_view.cols));
     }
     if (!res) handle_gretl_error(E_ALLOC);
-    NumPyArray_to_gretl_storage<gretl_matrix>(arr_view, res);
+    NumPyArray_to_gretl_storage<gretl_matrix>(arr_view, res.get());
 
-    return res;
+    return res.release();
 }
 
 // instance
@@ -274,7 +275,8 @@ void GretlMatrix::check_bounds_ (int i, int j) const
 void GretlMatrix::check_bounds_ (int i) const
 {
     // see check_bounds_(i,j) above for why this avoids std::abs()
-    int len = (std::max)(m_->rows, m_->cols);
+    // A 0x1 or 1x0 vector contains no elements, despite its unit dimension.
+    int len = (m_->rows == 0 || m_->cols == 0) ? 0 : (std::max)(m_->rows, m_->cols);
 
     if (i >= len || i < -len) handle_gretl_error(E_BOUNDS, "[i]", "[" + std::to_string(i) + "]");
 }
@@ -736,15 +738,18 @@ py::object GretlMatrix::to_numpy (void) const
     if (is_complex()) {
         DNumPyArrayZ mat({m_->rows, m_->cols});
 
-        std::memcpy(reinterpret_cast<std::byte*>(mat.mutable_data()),
-                    reinterpret_cast<const std::byte*>(m_->z),
-                    m_->rows * m_->cols * sizeof(std::complex<double>));
+        // Empty matrices may have a null data pointer; do not copy it.
+        if (mat.size() > 0)
+            std::memcpy(reinterpret_cast<std::byte*>(mat.mutable_data()),
+                        reinterpret_cast<const std::byte*>(m_->z),
+                        mat.size() * sizeof(std::complex<double>));
         if ((std::min)(m_->rows, m_->cols) == 1) mat = mat.reshape({mat.size()});
         *res = mat;
     } else {
         DNumPyArrayFC mat({m_->rows, m_->cols});
 
-        std::memcpy(mat.mutable_data(), m_->val, m_->rows * m_->cols * sizeof(double));
+        // Empty matrices may have a null data pointer; do not copy it.
+        if (mat.size() > 0) std::memcpy(mat.mutable_data(), m_->val, mat.size() * sizeof(double));
         if ((std::min)(m_->rows, m_->cols) == 1) mat = mat.reshape({mat.size()});
         *res = mat;
     }
