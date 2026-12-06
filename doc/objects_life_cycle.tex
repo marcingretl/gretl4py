@@ -1,110 +1,157 @@
-\section{Object life cycle}
-In \gretlpy, bundles, matrices, datasets, and models are
-managed through CPython's reference-counting mechanism.
-Datasets and models (for example, \texttt{d} as a
-\classpydatasetnosp instance and \texttt{m} as a
-\classpymodelnosp instance) are additionally managed by both
-\python and \lgretl, each maintaining its own references to
-the underlying objects.
+\section{Object life cycle}\label{sec:object_life_cycle}
 
-As in Python, object lifetime is governed by reference
-counting, with additional internal references created during
-evaluation and display. Understanding the distinction between
-\emph{logical deletion} and \emph{object destruction} is
-therefore essential.
+\gretlpy objects follow the usual Python reference semantics. Assigning
+an object to another variable does not copy it, and deleting a variable
+with \pythcode{del} removes a reference, not necessarily the object itself.
+The lifetime of native resources is managed by the C++ bindings in
+conjunction with Python's object lifetime. In particular, a native
+object can remain alive even when its original Python name no longer
+exists.
 
-\paragraph{Dataset ownership}
-A \classpydatasetnosp object is logically owned by \python, but it may be
-referenced indirectly by:
-\begin{itemize}
-	\item estimated models,
-	\item cached or printed model summaries,
-	\item temporary \python objects created during evaluation
-		or display (e.g.\ \pythcode{print(model)} or interactive output).
-\end{itemize}
+\subsection{Datasets and models}
 
-Consequently:
-\begin{itemize}
-	\item \pythcode{del d} removes the name \texttt{d} from
-		the current \python namespace,
-	\item but does not necessarily destroy the underlying dataset.
-\end{itemize}
-The dataset is physically destroyed only when its reference count
-drops to zero, i.e.\ when \emph{all} direct and indirect references
-have been released.
+A model retains a shared C++ reference to the dataset selected when the
+model is constructed. This applies to both fitted and unfitted models.
+The dataset registry and the default-dataset reference, by contrast, use
+weak references: neither keeps a dataset alive on its own. Changing the
+default dataset does not change the dataset associated with an existing
+model.
 
-\paragraph{Printing, evaluation, and object lifetime}
-Accessing elements of \texttt{m} (such as \pythcode{\_\_repr\_\_} or
-implicit interactive display) creates temporary \python objects that
-may \textbf{retain references to the model summary} or other
-model-related state. These objects can, in turn, hold indirect
-references to the underlying dataset.
-
-As a result, \pythcode{del d} may \textbf{not immediately trigger
-	dataset destruction} if such temporary objects are still alive.
-From the user's perspective, this may appear as delayed cleanup,
-but it is a direct consequence of CPython's evaluation and
-memory-management model.
-
-This behavior is \textbf{intentional, well-defined, and unavoidable}
-in \python, and \gretlpy follows these semantics strictly.\newline
-
-\noindent\textbf{Example~1 (explicit printing):}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.get_data("bjg")
-m = gretl.ols("1 0 2").fit()
+d = gretl.get_data("denmark.gdt")
+dataset_id = d.id
+m = gretl.ols("LRM 0 LRY IBO IDE", data=d)
 
-print(m)
-del m
 del d
+# The model still owns a reference to its dataset.
+m.fit()
+assert m.dataset.id == dataset_id
 
-gretl.show_data_status()
-\end{lstlisting}\index{show\_data\_status()}
-No dataset available.\newline
+# Retrieve the existing dataset, not a new copy.
+d = gretl.get_data(dataset_id)
+assert d.id == dataset_id
+\end{lstlisting}
 
-\noindent\textbf{Example~2 (implicit interactive display):}
+The read-only property \pythcode{m.dataset} provides access to the
+associated dataset. Any additional reference obtained in this way may
+also extend its lifetime. A dataset is released when its last owning
+reference is released; a numerical dataset identifier is not itself an
+owning reference.
+
+\paragraph{Inspecting live datasets.}
+The function \pythcode{gretl.show_data_status()} reports registered
+live dataset identifiers and dataset objects found in the caller's
+namespace. The dataset property \pythcode{linked_models_list} records
+identifiers of linked fitted models. It is not a Python reference count
+and does not enumerate every possible owner (for example, an unfitted
+model already retains its dataset).
+\index{show\_data\_status()}
+
+\subsection{Interactive sessions and object lifetime}
+
+The distinction between displaying a model and retaining a reference to
+it is particularly important in interactive Python sessions.
+Both \pythcode{str(m)} and \pythcode{repr(m)} return strings; the
+summary string does not retain the model or its dataset. Calling
+\pythcode{print(m)} does not by itself create a persistent reference to
+the model.
+
+In the standard interactive CPython interpreter, however, the default
+\pythcode{sys.displayhook} stores the last non-\pythcode{None} expression
+result in \pythcode{builtins._}. Evaluating a model as a bare expression
+can therefore keep the model itself alive. Suppressing its printed
+representation with \pythcode{quiet=True} does not change this behavior.
+
+For example, consider the following commands in a fresh standard Python
+interactive session (not a script):
+
 \begin{lstlisting}[style=pythonstylefoot]
+import builtins
 import gretl
 
-d = gretl.get_data("bjg")
-m = gretl.ols("1 0 2").fit()
+d = gretl.get_data("denmark.gdt")
+m = gretl.ols("LRM 0 LRY IBO IDE", data=d).fit()
+m                       # displayhook retains the model
 
-m              # creates temporary references
 del m
 del d
+gretl.show_data_status()  # dataset can still be registered
 
+builtins._ = None        # release the displayhook reference
 gretl.show_data_status()
-\end{lstlisting}\index{show\_data\_status()}
-The dataset may still appear as registered for some time.
+\end{lstlisting}
 
-\paragraph{Matplotlib backends.}
-The plotting functionality in \gretlpy relies on Matplotlib
-for rendering and displaying figures. Unless explicitly
-configured, the choice of the graphical backend is left
-to Matplotlib and the user's Python environment.
+Provided that no other owning references remain, the dataset can now be
+released. In IPython and Jupyter, output-history mechanisms (including
+\pythcode{Out} and numbered output variables) may retain additional
+references. Clearing \pythcode{builtins._} alone is not a general way to
+clear those caches. Conversely, bare expressions in ordinary Python
+scripts are not processed by the interactive display hook.
 
-In particular, \gretlpy does not require a specific Qt
-binding. The Matplotlib \pythcode{QtAgg} backend supports
-both Qt~5 and Qt~6, through compatible Python bindings
-such as PyQt5 and PySide6. On macOS, Matplotlib may also
-use its native \pythcode{MacOSX} backend.
+\subsection{Matrices, copies and shared NumPy storage}
 
-The availability of graphical backends depends on the
-operating system, Python version, and installed packages.
-For example, older macOS releases may support PyQt5 but
-not recent versions of PySide6.
+A matrix assignment, such as \pythcode{B = A}, creates another reference
+to the same matrix. Use \pythcode{A.copy()}, \pythcode{copy.copy(A)} or
+\pythcode{copy.deepcopy(A)} to obtain an independent matrix.
+For a nonempty matrix, \pythcode{A.numpy_view} provides a NumPy array
+sharing its native storage. This view retains the owning matrix, so the
+storage remains valid even when the original matrix variable is deleted.
+By contrast, \pythcode{A.to_numpy()} returns an independent copy.
 
-The selected backend can be inspected using
-\pythcode{matplotlib.get_backend()}. Users who require a
-specific backend can configure it using the standard
-Matplotlib mechanisms, including the \pythcode{MPLBACKEND}
-environment variable.
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+import numpy as np
 
-Note that the lifetime of graphical windows is managed
-by Matplotlib. After a figure window has been closed,
-calling \pythcode{Figure.show()} on the original figure
-may not reopen it, depending on the backend and Matplotlib
-version. This does not affect the returned Figure object,
-which can still be modified or saved.
+A = gretl.Matrix([[1., 2.], [3., 4.]])
+view = A.numpy_view
+saved = A.to_numpy()
+del A
+
+view[0, 0] = 100.0
+assert view[0, 0] == 100.0
+assert saved[0, 0] == 1.0
+
+del view
+\end{lstlisting}
+
+The same ownership principle applies to zero-copy exports via the NumPy
+array protocol. A pandas DataFrame created with
+\pythcode{A.to_pandas(view=True)} may share the matrix storage, but pandas
+can copy its data internally; write-through behavior is not guaranteed.
+See Section~\ref{sec:classpymatrix} for the matrix API and conversion
+rules.
+
+\subsection{Figures and graphical backends}
+
+A returned Matplotlib Figure is a Python object; the graphical window
+and the Figure object have distinct lifetimes. The pyplot interface can
+retain figures through its figure-manager registry. When using plots in
+loops or long-running sessions, close figures that are no longer needed
+and release any other references to them.
+
+\begin{lstlisting}[style=pythonstylefoot]
+import matplotlib.pyplot as plt
+
+# Assuming m is an estimated single-equation model:
+fig = m.plot.residuals()
+if fig is not None:
+    fig.savefig("residuals.png")
+    plt.close(fig)
+    del fig
+\end{lstlisting}
+
+Closing a window does not necessarily destroy a Figure still referenced
+by Python. The Figure can generally still be saved or modified; whether
+its original window can be reopened depends on the backend.
+
+Unless explicitly configured, the choice of graphical backend is left to
+Matplotlib and the user's Python environment. In particular, \gretlpy
+does not require a specific Qt binding. The \pythcode{QtAgg} backend
+can use compatible Qt~5 or Qt~6 bindings, and on macOS Matplotlib may
+also use the native \pythcode{MacOSX} backend. Backend availability
+depends on the operating system and installed packages.
+Use \pythcode{matplotlib.get_backend()} to inspect the backend, or
+standard Matplotlib configuration mechanisms such as the
+\pythcode{MPLBACKEND} environment variable to select it.
