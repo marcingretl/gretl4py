@@ -267,9 +267,8 @@ void GretlMatrix::check_bounds_ (int i, int j) const
     // i == INT_MIN slip past this check. Expressing the same "magnitude
     // within bounds" test as two plain comparisons avoids the negation
     // entirely, so it's well-defined for every int, INT_MIN included.
-    if (i >= m_->rows || i < -m_->rows || j >= m_->cols || j < -m_->cols) {
+    if (i >= m_->rows || i < -m_->rows || j >= m_->cols || j < -m_->cols)
         handle_gretl_error(E_BOUNDS, "[i,j]", "[" + std::to_string(i) + "," + std::to_string(j) + "]");
-    }
 }
 
 void GretlMatrix::check_bounds_ (int i) const
