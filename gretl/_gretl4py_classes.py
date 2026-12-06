@@ -1701,8 +1701,12 @@ def _matrix_to_pandas(self: _gretl.Matrix, view: bool = False) -> pd.DataFrame:
     rows_labels = self.rnameget() if not self.is_complex and len(self.rnameget()) else None
     cols_labels = self.cnameget() if not self.is_complex and len(self.cnameget()) else None
 
-    return pd.DataFrame(data = self.numpy_view if view else self.to_numpy(),
-                        index = rows_labels, columns = cols_labels)
+    data = self.numpy_view if view else self.to_numpy()
+
+    # Preserve the native matrix shape, including row-vector orientation.
+    data = data.reshape((self.rows, self.cols), order="F")
+
+    return pd.DataFrame(data=data, index=rows_labels, columns=cols_labels)
 
 def _ones(rows: int, cols: int):
     return _gretl.Matrix(rows, cols, 1.0)

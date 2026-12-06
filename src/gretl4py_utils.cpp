@@ -57,6 +57,9 @@ void real_NumPyArray_to_gretl_storage (const NumPyArrayView &view, double *dst, 
     // - offset: column offset (used when copying a single column)
     // - onecol: true if we're copying one column only
     //
+    // Empty arrays require no storage access, including zero-byte memcpy.
+    if (view.rows == 0 || view.cols == 0) return;
+
     const T *src = static_cast<const T*>(view.data);
     const bool fast_path = view.NumPyArrayFC && std::is_same_v<T, double>;
 
