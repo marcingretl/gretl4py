@@ -19,14 +19,14 @@
 \newcommand{\experimental}{\error{experimental!!!}}
 \newcommand{\hitem}{\item[] \hspace{-5mm}}
 
-% lstlistings
-\newcommand{\gretlcmd}[1]{\lstinline!#1!\xspace}
-\newcommand{\gretlcmdf}[1]{\lstinline[style=hanslfoot]!#1!\xspace}
-\newcommand{\gretlcmdl}[1]{\lstinline[style=hansllarge]!#1!\xspace}
-\newcommand{\cppcode}[1]{\lstinline[style=cppstyle]!#1!\xspace}
-\newcommand{\pythcode}[1]{\lstinline[style=pythonstyle]!#1!\xspace}
-\newcommand{\pythcodeb}[1]{\lstinline[style=pythonstylebold]!#1!\xspace}
-\newcommand{\pythcodef}[1]{\lstinline[style=pythonstylefoot]!#1!\xspace}
+% listings: use a backtick delimiter so Python != and @ remain literal.
+\newcommand{\gretlcmd}[1]{\lstinline`#1`\xspace}
+\newcommand{\gretlcmdf}[1]{\lstinline[style=hanslfoot]`#1`\xspace}
+\newcommand{\gretlcmdl}[1]{\lstinline[style=hansllarge]`#1`\xspace}
+\newcommand{\cppcode}[1]{\lstinline[style=cppstyle]`#1`\xspace}
+\newcommand{\pythcode}[1]{\lstinline[style=pythonstyle]`#1`\xspace}
+\newcommand{\pythcodeb}[1]{\lstinline[style=pythonstylebold]`#1`\xspace}
+\newcommand{\pythcodef}[1]{\lstinline[style=pythonstylefoot]`#1`\xspace}
 \newcommand{\pythcodeidx}[1]{\pythcode{#1}\index{#1}}
 \newcommand{\reqpython}{[3.11], [3.12], [3.13], [3.14]\xspace}
 % command for command (including estimators) mappings
@@ -141,7 +141,7 @@
 }
 
 % fonts definitions
-\newcommand{\bftt}[1]{{\fontfamily{lmtt}\selectfont\textbf{#1}}}
+\newcommand{\bftt}[1]{\texttt{\textbf{#1}}}
 
 \makeatletter
 \@mparswitchfalse%

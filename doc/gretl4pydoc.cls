@@ -1,17 +1,49 @@
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesClass{gretl4pydoc}
+% Use native Unicode/OpenType fonts; Pagella is an optional alternative.
+\newif\ifgretlpagella
+\DeclareOption{pagella}{\gretlpagellatrue}
 \DeclareOption*{
 	\PassOptionsToClass{\CurrentOption}{report}}
 \ProcessOptions
 \LoadClass[a4paper,11pt,twoside]{report}
-\RequirePackage[utf8]{inputenc}
-\RequirePackage[pdftex]{xcolor}
-\RequirePackage[]{graphicx}
+\RequirePackage{iftex}
+\RequireLuaTeX
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
 
-\RequirePackage{dirtree,xargs,xspace,url,pifont,makeidx,ifthen,caption,subcaption,fancyvrb,tikz,pdflscape,catchfile,amsmath,amssymb,xstring}
+\RequirePackage{dirtree,xargs,xspace,url,pifont,makeidx,ifthen,caption,subcaption,fancyvrb,tikz,pdflscape,catchfile,amsmath,xstring}
 \RequirePackage[toc,title]{appendix}
 \RequirePackage[final]{listings}
-\usepackage{gretlwp}
+\RequirePackage{gretlwp}
+
+% Font selection is centralized here rather than in gretlwp.sty.
+\RequirePackage{fontspec}
+\RequirePackage{unicode-math}
+\ifgretlpagella
+    \setmainfont{TeX Gyre Pagella}
+    \setsansfont{TeX Gyre Heros}[Scale=MatchLowercase]
+    \setmathfont{TeX Gyre Pagella Math}
+\else
+    \setmainfont{Libertinus Serif}
+    \setsansfont{Libertinus Sans}[Scale=MatchLowercase]
+    \setmathfont{Libertinus Math}
+\fi
+% Latin Modern Mono has a separate bold family: select it explicitly.
+\setmonofont{lmmono10-regular.otf}[
+    ItalicFont=lmmono10-italic.otf,
+    BoldFont=lmmonolt10-bold.otf,
+    BoldItalicFont=lmmonolt10-boldoblique.otf,
+    SlantedFont=lmmonoslant10-regular.otf,
+    BoldSlantedFont=lmmonolt10-boldoblique.otf,
+    Scale=0.95,
+    Ligatures=NoCommon
+]
+% The availability tables use a check mark in text mode. Libertinus does
+% not provide U+2713, so use a dedicated OpenType symbol glyph.
+\newfontface\gretlcheckfont{STIXTwoMath-Regular.otf}
+\AtBeginDocument{\def\checkmark{\mbox{\gretlcheckfont\symbol{"2713}}}}
+\RequirePackage{microtype}
 
 \usepackage[colorlinks,pdfusetitle]{hyperref}
 \hypersetup{citecolor=magenta}
@@ -20,7 +52,7 @@
 \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
 
 \newcommand{\proglang}[1]{\texttt{#1}}
-\newcommand{\pkg}[1]{{\fontseries{b}\selectfont #1}}
+\newcommand{\pkg}[1]{\textbf{#1}}
 % \newcommand{\code}{\bgroup\@makeother\_\@makeother\~\@makeother\$\@codex}
 \newcommand{\E}{\mathsf{E}}
 \newcommand{\VAR}{\mathsf{VAR}}
@@ -89,6 +121,7 @@
 	stringstyle=\color{pythgreen},
 	frame=tb,                      % Any extra options here
 	showstringspaces=false,
+	breaklines=true,
 	literate={{~}{$\sim$}2
 		{ x1}{$x_1$}3
 		{ x2}{ $x_2$}3
@@ -118,7 +151,7 @@
 
 \lstdefinestyle{pythonstylebold}{
 	language=Python,
-	basicstyle=\bf\small,
+	basicstyle=\bfseries\small,
 	morekeywords={self,True,False},
 	keywordstyle=\color{blue},
 	%emph={MyClass,__init__},      % Custom highlighting
@@ -126,6 +159,7 @@
 	stringstyle=\color{pythgreen},
 	frame=tb,                      % Any extra options here
 	showstringspaces=false,
+	breaklines=true,
 	literate={{~}{$\sim$}2
 		{ x1}{$x_1$}3
 		{ x2}{ $x_2$}3
@@ -164,6 +198,7 @@
 	stringstyle=\color{pythgreen},
 	frame=tb,                      % Any extra options here
 	showstringspaces=false,
+	breaklines=true,
 	literate={
 		{~}{$\sim$}1
 		{xk}{$x_k$}2
@@ -332,7 +367,8 @@
 }
 \lstset{
 	columns=fullflexible,
-	escapechar=@,
+	% Do not interpret code as TeX: @ is a Python operator.
+	escapechar=,
 	style=hansl,
 	literate=
 	{ +i }{+i }{4}

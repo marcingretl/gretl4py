@@ -1,6 +1,6 @@
 PKG = gretl4py
 
-LATEX     = pdflatex
+LATEX     = lualatex
 BIBTEX    = bibtex
 MAKEINDEX = makeindex
 
@@ -49,18 +49,18 @@ PDF = $(PKG).pdf
 all: $(PDF)
 
 $(PDF): $(SRCS)
-	$(LATEX) $(PKG)
+	$(LATEX) -halt-on-error -file-line-error $(PKG)
 	$(BIBTEX) $(PKG)
 	$(MAKEINDEX) $(PKG)
-	$(LATEX) $(PKG)
-	$(LATEX) $(PKG)
+	$(LATEX) -halt-on-error -file-line-error $(PKG)
+	$(LATEX) -halt-on-error -file-line-error $(PKG)
 
 rebuild:
-	$(LATEX) $(PKG)
+	$(LATEX) -halt-on-error -file-line-error $(PKG)
 	$(BIBTEX) $(PKG)
 	$(MAKEINDEX) $(PKG)
-	$(LATEX) $(PKG)
-	$(LATEX) $(PKG)
+	$(LATEX) -halt-on-error -file-line-error $(PKG)
+	$(LATEX) -halt-on-error -file-line-error $(PKG)
 
 clean:
 	rm -f *.bbl *.blg *.ilg *.ind *.idx *.lof *.log *.out \

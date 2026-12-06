@@ -1,28 +1,46 @@
 \subsection[gretl.Matrix class]{\classpymatrix}\label{sec:classpymatrix}
 A \gretlcmd{matrix} in \gretl behaves much like a matrix in other
-mathematical software (e.g. MATLAB or Octave). Matrices have no
-ID numbers and are referenced by name. They can also be used
-independently of any dataset. Unlike the native \gretl clients,
-which use 1-based indexing, \gretlmatrix indexing is 0-based:
-the top-left element of matrix \pythcode{A} is \pythcode{A[0,0]}.
+mathematical software (e.g. MATLAB or Octave). In \gretlpy,
+matrices are Python objects that can be used independently of any
+dataset and need not be registered as named variables in the
+\lgretl namespace. Unlike the native \gretl clients, which use
+1-based indexing, \gretlmatrix indexing is 0-based: the top-left
+element of matrix \pythcode{A} is \pythcode{A[0,0]}.
 
-The \classpymatrix has one important advantage over
-\pythcode{numpy.ndarray}: it may have row and/or column names
-attached, which are displayed when the matrix is printed.
+The \classpymatrix represents native \lgretl matrices, with real
+or complex double-precision elements stored in column-major
+(Fortran) order. A matrix always has two dimensions, including
+row vectors, column vectors and empty matrices. Its dimensions
+are available via the read-only properties \pythcode{rows} and
+\pythcode{cols}; \pythcode{len(A)} returns the number of rows.
+Real matrices may also have row and/or column names attached,
+which are displayed when the matrix is printed and used when
+exporting to pandas.
+
+The class provides native matrix algebra, Python indexing and
+slicing, and direct interoperability with NumPy and pandas.
+In particular, non-empty matrices can expose their underlying
+storage as writable NumPy arrays without copying the data.
 
 
 \subsubsection{\classpymatrixb constructors}
-The \classpymatrix provides the following constructors:
+The \classpymatrix provides the following constructors.
+Matrix dimensions must be non-negative integers; negative dimensions
+are rejected. Zero dimensions are permitted for empty matrices.
+The default constructor creates a real $0\times 0$ matrix.
+The dimensional constructor and the NumPy constructor also support
+empty matrices with a non-zero extent along one axis.
 
 \gretlfpycmd{Matrix()}
 \estdesc{Default constructor.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix -> gretl.Matrix
+~gretl.Matrix() -> gretl.Matrix
 \end{lstlisting}
 \maptof{\{\}}{matrix}
 Example:\newline
 \pythcodef{m = ~gretl.Matrix()}
-\generaldesc{Constructs an empty \pythcode{gretl.Matrix} object.}
+\generaldesc{Constructs an empty real \pythcode{gretl.Matrix}
+	object with zero rows and zero columns.}
 
 \gretlfpycmd{Matrix()}
 \estdesc{Creates a $rows\times cols$ real or complex
@@ -35,14 +53,16 @@ Example:\newline
 \pythcodef{m = ~gretl.Matrix(3, 2, 3.4)}\\
 \pythcodef{m = ~gretl.Matrix(3, 2, -1.4, 'complex')}
 \generaldesc{Constructs a $rows\times cols$ \pythcode{gretl.Matrix},
-	optionally filled with \textit{fill}. For
-	\pythcode{type = 'complex'}, the user gets a complex matrix
-	with real parts set to \textit{fill}.}
+	filled with \textit{fill}. For \pythcode{type = 'complex'},
+	the real parts are set to \textit{fill} and the imaginary
+	parts to zero. The argument \textit{fill} is real-valued;
+	to initialize a matrix with arbitrary complex values, use a
+	Python sequence or a NumPy array of complex numbers.}
 
 \gretlfpycmd{Matrix()}
 \estdesc{Creates a $rows\times cols$ random \pythcode{gretl.Matrix}.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix(rows: int, cols: int[, dist: str = 'normal']) -> gretl.Matrix
+~gretl.Matrix(rows: int, cols: int, dist: str) -> gretl.Matrix
 \end{lstlisting}
 \maptof{mnormal(.rows, .cols)}{matrix}
 \maptof{muniform(.rows, .cols)}{matrix}
@@ -50,6 +70,8 @@ Example:\newline
 \pythcodef{m = ~gretl.Matrix(3, 2, 'normal')}\\
 \pythcodef{m = ~gretl.Matrix(3, 4, 'U')}
 \generaldesc{Constructs a $rows\times cols$ random \pythcode{gretl.Matrix}.
+	Specify \textit{dist} explicitly to select this constructor
+	instead of the zero-filled dimensional constructor.
 	The pseudo-random values are drawn from one of the following distributions:
 	\begin{itemize}
 		\item Standard Normal distribution:
@@ -102,9 +124,28 @@ Example:\newline
 \pythcodef{v = ~gretl.Matrix(np.array([1, 2, 3, 4]))}\\
 \pythcodef{m = ~gretl.Matrix(np.array([[1, 2], [3, 4]]))}
 \generaldesc{Constructs a \pythcode{gretl.Matrix} as a deep
-	copy of an existing \pythcode{numpy.ndarray}. If the input is
-	a one-dimensional NumPy array, it is interpreted as a column
-	vector. Thus, in the above example, \textit{v} is a column vector.}
+	copy of an existing one- or two-dimensional \pythcode{numpy.ndarray}.
+	If the input is one-dimensional, it is interpreted as a column
+	vector. Thus, in the above example, \textit{v} is a column vector.
+	A two-dimensional array retains its shape. Zero-dimensional
+	arrays and arrays with more than two dimensions are rejected.
+
+	The supported native-endian NumPy input types are
+	\pythcode{float64}, \pythcode{float32}, \pythcode{int32},
+	\pythcode{int64} and \pythcode{complex128}. Real-valued input
+	is converted to double precision, while complex-valued input
+	is stored as double-precision complex numbers. Unsupported
+	types, such as \pythcode{int16} and \pythcode{complex64}, must
+	be converted explicitly, for example using
+	\pythcode{array.astype(np.float64)} or
+	\pythcode{array.astype(np.complex128)}, respectively.
+
+	Both C- and Fortran-contiguous arrays and strided arrays
+	(including transposed arrays and arrays with negative strides)
+	can be used as input. The constructed matrix has its own
+	storage, irrespective of the original array layout. Empty
+	two-dimensional arrays retain their dimensions and, for the
+	supported complex type, their complex numerical type.}
 
 \gretlfpycmd{Matrix()}
 \estdesc{Creates a \pythcode{gretl.Matrix} from a Python \pythcode{Sequence}.}
@@ -121,36 +162,215 @@ Example:\newline
 	while a nested sequence is interpreted as a matrix whose rows
 	correspond to the inner sequences. All rows of a nested sequence
 	must have the same length, and all elements must be numeric.
-	Thus, in the above example, \textit{v} is a row vector,
-	while \textit{m} is a matrix whose rows correspond to the
-	inner lists.}
+	A sequence containing both real and complex values is promoted
+	to a complex matrix. An empty list constructs an empty real
+	$0\times 0$ matrix. Thus, in the above example, \textit{v}
+	is a row vector, while \textit{m} is a matrix whose rows
+	correspond to the inner lists.}
+
+The distinction between the two input conventions is important:
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+import numpy as np
+r = gretl.Matrix([1., 2., 3.])
+c = gretl.Matrix(np.array([1., 2., 3.]))
+assert (r.rows, r.cols) == (1, 3)
+assert (c.rows, c.cols) == (3, 1)
+Z = gretl.Matrix([[1+2j, 3], [4, 5-1j]])
+assert Z.is_complex
+\end{lstlisting}
 
 
 \subsubsection{\classpymatrixb operators}
-The \classpymatrix class provides the following operators:
 
+\paragraph{Indexing and slicing.}\mbox{}\par
 \gretlfpycmd{[]}
-\estdesc{Operator for accessing or assigning \pythcode{gretl.Matrix} elements.}
+\estdesc{Operator for accessing or assigning matrix elements and
+	extracting submatrices.}
 \begin{lstlisting}[style=pythonstylefoot]
 v[i] -> float | complex
-m[i,j] -> float | complex
-m[i:j] -> gretl.Matrix
-m[i:j,k:l] -> gretl.Matrix
-v[i] = float | complex
-m[i,j] = float | complex
+A[i,j] -> float | complex
+A[i:j] -> gretl.Matrix
+A[i:j,k:l] -> gretl.Matrix
+A[i,:] -> gretl.Matrix
+A[:,j] -> gretl.Matrix
+v[i] = value
+A[i,j] = value
 \end{lstlisting}
-Example:\\
-\pythcodef{v = m[0]}\\
-\pythcodef{f = m[0,0]}\\
-\pythcodef{s = m[:,-1]}\\
-\pythcodef{v[0] = 2 - .5j}\\
-\pythcodef{m[0,0] = 10 + 1j}
-\generaldesc{The operator retrieves or assigns values of an
-	existing \pythcode{gretl.Matrix} using Python indexing syntax.
-	Scalar indexing returns a numeric value, while slicing returns a
-	new \pythcode{gretl.Matrix}. Both vector and matrix scalar elements
-	can be assigned. Slice assignment is not supported; slices are
-	available for retrieving data only.}
+\generaldesc{Scalar indexing returns a Python \pythcode{float}
+	or \pythcode{complex}, according to the numerical type of the
+	matrix. A single integer index is supported for vectors only;
+	for a general matrix two integer indices are required.
+	Indices are zero-based. Negative indices count backwards from
+	the end of the corresponding dimension; for example,
+	\pythcode{A[-1,-1]} denotes the bottom-right element.
+	Out-of-range scalar indices raise \pythcode{IndexError}.
+	Empty matrices have no accessible scalar elements.
+
+	Slicing returns a new, independent \pythcode{gretl.Matrix},
+	not a view of the original matrix. A single slice selects
+	rows of a general matrix or column vector, and elements of
+	a row vector. Two-dimensional slicing preserves the selected
+	dimensions: \pythcode{A[i,:]} returns a row vector and
+	\pythcode{A[:,j]} returns a column vector.
+
+	Slice bounds follow Python's half-open interval convention:
+	the start is included and the stop is excluded. Omitted
+	bounds extend to the corresponding end of the dimension;
+	negative bounds are supported and out-of-range slice bounds
+	are clipped to the available range. Unlike out-of-range
+	scalar indices, empty slice ranges are valid. They produce
+	empty matrices with the selected dimensions and preserve
+	the numerical type of the source matrix.
+
+	Only a unit slice step is supported. Steps other than one,
+	including negative steps, are rejected with
+	\pythcode{ValueError}. Slice assignment is not supported;
+	individual scalar elements can be assigned. For bulk
+	assignment, the writable NumPy view may be used instead.}
+
+For a $4\times 5$ matrix \pythcode{A}, the following examples
+illustrate the shape of the result:
+\begin{center}
+\begin{tabular}{ll}
+\hline
+Expression & Result \\
+\hline
+\pythcode{A[1:3,1:4]} & $2\times 3$ matrix \\
+\pythcode{A[-3:-1,:]} & $2\times 5$ matrix \\
+\pythcode{A[-100:100,:]} & $4\times 5$ matrix \\
+\pythcode{A[-1,:]} & $1\times 5$ row vector \\
+\pythcode{A[:,-1]} & $4\times 1$ column vector \\
+\pythcode{A[:0,:]} & $0\times 5$ matrix \\
+\pythcode{A[2:2,:]} & $0\times 5$ matrix \\
+\pythcode{A[100:200,:]} & $0\times 5$ matrix \\
+\pythcode{A[:,:0]} & $4\times 0$ matrix \\
+\pythcode{A[:0,:0]} & $0\times 0$ matrix \\
+\pythcode{A[4,:]} & \pythcode{IndexError} \\
+\pythcode{A[::2,:]} & \pythcode{ValueError} \\
+\hline
+\end{tabular}
+\end{center}
+\begin{lstlisting}[style=pythonstylefoot]
+A = gretl.Matrix([[1., 2., 3.], [4., 5., 6.]])
+A[-1,-1] = 60.
+B = A[:,1:]
+B[0,0] = 99.
+assert A[0,1] == 2.
+E = A[:0,:]
+assert (E.rows, E.cols) == (0, 3)
+\end{lstlisting}
+
+\paragraph{Arithmetic operators.}
+The class supports arithmetic involving matrices and scalars,
+including both real and complex values. In the following table,
+\pythcode{A} and \pythcode{B} denote conformable matrices, and
+\pythcode{s} denotes a numeric scalar. A supported NumPy array
+may be used in place of the right-hand matrix operand.
+\begin{center}
+\begin{tabular}{lll}
+\hline
+Operator & Matrix operands & Scalar operand \\
+\hline
+\pythcode{+} & Addition & Element-wise addition \\
+\pythcode{-} & Subtraction & Element-wise subtraction \\
+\pythcode{*} & Element-wise product & Scalar multiplication \\
+\pythcode{@} & Matrix product & Not supported \\
+\pythcode{/} & Right matrix division & Scalar division \\
+\pythcode{**} & Element-wise power & Element-wise power \\
+\hline
+\end{tabular}
+\end{center}
+Unary plus returns a copy and unary minus returns the negated
+matrix. Ordinary arithmetic operators return new matrix objects;
+they do not modify their operands. Matrix dimensions must conform to the corresponding \lgretl
+operation; NumPy's general broadcasting rules do not apply.
+
+\textbf{Matrix division.} Unlike NumPy, the expression
+\pythcode{A / B} denotes right matrix division, not element-wise
+division. For a square, nonsingular matrix $B$, the result is
+$X=AB^{-1}$, or equivalently the solution of $XB=A$.
+Element-wise division can instead be carried out using NumPy.
+Likewise, \pythcode{A ** 2} squares each element, not the matrix
+as a whole; the matrix square is \pythcode{A @ A}.
+
+\begin{lstlisting}[style=pythonstylefoot]
+A = gretl.Matrix([[2., 3.], [4., 5.]])
+B = gretl.Matrix([[2., 1.], [1., 3.]])
+C = A * B
+D = A @ B
+X = A / B
+P = A ** 2
+Q = A @ A
+np.testing.assert_allclose(np.asarray(X @ B), np.asarray(A))
+# Element-wise division via NumPy
+E = gretl.Matrix(np.asarray(A) / np.asarray(B))
+\end{lstlisting}
+Scalar-left expressions \pythcode{s + A}, \pythcode{s - A},
+\pythcode{s * A} and \pythcode{s / A} are also supported;
+the last expression divides the scalar by each matrix element.
+There is no native reflected power operator for \pythcode{s ** A}.
+Ordinary scalar operations can promote a real matrix to complex
+storage when a complex scalar is supplied. For operations with
+mixed matrix types, availability depends on the underlying
+\lgretl operation.
+
+\paragraph{In-place arithmetic.}
+In-place operators update the original matrix, retaining its
+object identity, dimensions and numerical storage type. For
+non-empty matrices, existing NumPy views continue to refer to
+that storage and reflect the updated values.
+\begin{center}
+\begin{tabular}{lll}
+\hline
+Operator & Scalar operand & Matrix or NumPy operand \\
+\hline
+\pythcode{+=} & Yes & Yes \\
+\pythcode{-=} & Yes & Yes \\
+\pythcode{*=} & Yes & No native overload \\
+\pythcode{/=} & Yes & No native overload \\
+\pythcode{**=} & Yes & Yes \\
+\hline
+\end{tabular}
+\end{center}
+The supported scalar operands are real numbers for real matrices,
+and real or complex numbers for complex matrices. Complex scalar
+operands (even those with a zero imaginary part) are rejected
+for native in-place operations on real matrices: these operations
+cannot change the numerical type of the existing storage.
+For matrix operands, use matrices of the same dimensions and
+numerical type. Mixed real/complex matrix operands are not
+supported by these native in-place operations.
+
+There is no dedicated in-place overload for matrix multiplication
+(\pythcode{@=}), nor for matrix operands of \pythcode{*=} and
+\pythcode{/=}. Python may fall back to ordinary arithmetic and
+rebind the left-hand variable to a new result; such expressions
+must not be relied on to update existing views or aliases.
+
+\begin{lstlisting}[style=pythonstylefoot]
+Z = gretl.Matrix([[1+2j, 3+4j], [2+3j, 4+5j]])
+view = Z.numpy_view
+original = Z
+expected = view.copy() ** 2.0
+Z **= 2.0
+assert Z is original
+np.testing.assert_allclose(view, expected)
+Z += 2.0
+Z *= 1+1j
+\end{lstlisting}
+
+\paragraph{Comparison operators.}
+The class also exposes the operators \pythcode{==},
+\pythcode{!=}, \pythcode{<}, \pythcode{<=}, \pythcode{>}
+and \pythcode{>=}, which delegate to the element-wise comparison
+functions of \lgretl. For supported comparisons, the result is a
+matrix of comparison indicators rather than a single Python
+Boolean. The availability of a comparison depends on the
+numerical types and dimensions of its operands; in particular,
+ordered comparisons of complex numbers should not be assumed
+to be supported. For a single Boolean test of numerical equality
+with a tolerance, use \pythcode{np.allclose(np.asarray(A), np.asarray(B))}.
 
 
 \subsubsection{\classpymatrixb attributes}
@@ -169,8 +389,8 @@ The \classpymatrix provides the following public attributes:
 \end{lstlisting}
 
 \gretlfpycmd{is\_vector}
-\estdesc{Returns \pythcode{True} if the matrix is a vector
-	(that is, a one-dimensional matrix).}
+\estdesc{Returns \pythcode{True} if the matrix has exactly one
+	row or exactly one column.}
 \begin{lstlisting}[style=pythonstylefoot]
 .is_vector -> bool
 \end{lstlisting}
@@ -180,11 +400,22 @@ The \classpymatrix provides the following public attributes:
 \begin{lstlisting}[style=pythonstylefoot]
 .numpy_view -> numpy.ndarray
 \end{lstlisting}
-\generaldesc{This property returns a \pythcode{numpy.ndarray}
-	view sharing the underlying storage of the
-	\pythcode{gretl.Matrix}. No data copying is performed,
-	so the operation has negligible overhead. The returned
-	view is writable, but its shape cannot be changed.}
+\generaldesc{For non-empty matrices this property returns a
+	writable \pythcode{numpy.ndarray} sharing the underlying
+	column-major storage of the \pythcode{gretl.Matrix}.
+	No data copying is performed. Changes made to the matrix
+	or to the elements of the view are reflected in the other.
+	The view retains a reference to the owning Python matrix
+	object, keeping its storage alive even if the original
+	variable is deleted. Changing the shape of a NumPy view
+	does not change the dimensions of the native matrix.
+
+	Non-empty row and column vectors are both exported as
+	one-dimensional arrays. Empty matrices, including empty
+	vectors, are exported as two-dimensional empty arrays with
+	the original dimensions and numerical type; there is no
+	backing element storage to share in this case.
+	See Section~\ref{sec:matrix_numpy_interop} for details.}
 
 \gretlfpycmd{pandas\_view}
 \estdesc{Returns a \pythcode{pandas.DataFrame} constructed from
@@ -192,13 +423,17 @@ The \classpymatrix provides the following public attributes:
 \begin{lstlisting}[style=pythonstylefoot]
 .pandas_view -> pandas.core.frame.DataFrame
 \end{lstlisting}
-\generaldesc{This property returns a \pythcode{pandas.DataFrame}
-	constructed from a zero-copy NumPy view of the underlying
-	\pythcode{gretl.Matrix} data. No explicit data copying is
-	performed. However, since \pythcode{pandas.DataFrame} does
-	not guarantee full view semantics, modifications to the
-	returned object may not always propagate back to the
-	original matrix.}
+\generaldesc{This property is equivalent to
+	\pythcode{A.to_pandas(view=True)} for matrix \pythcode{A}.
+	It constructs a \pythcode{pandas.DataFrame} using a NumPy
+	view of the underlying matrix data when possible, preserving
+	the original row and column dimensions and any available
+	names. No explicit data copy is requested by the wrapper.
+	However, pandas may copy data or detach shared storage
+	during modification (for example, under Copy-on-Write).
+	Consequently, propagation of changes between the matrix
+	and the DataFrame is not guaranteed. Use
+	\pythcode{numpy_view} when writable shared storage is required.}
 
 \gretlfpycmd{rows}
 \estdesc{Returns the number of rows of the matrix.}
@@ -230,8 +465,8 @@ Example:\newline
 \end{lstlisting}
 \maptof{I(n, m)}{matrix}
 Example:\newline
-\pythcodef{m = ~gretl.Matrix.I(3)}\\
-\pythcodef{m = ~gretl.Matrix.I(3, 4)}
+\pythcodef{m = ~gretl.Matrix.eye(3)}\\
+\pythcodef{m = ~gretl.Matrix.eye(3, 4)}
 \generaldesc{Constructs an $n\times n$ or $n\times m$
 	\pythcode{gretl.Matrix} with ones on the main diagonal
 	and zeros elsewhere.}
@@ -262,13 +497,28 @@ Example:\newline
 \subsubsection{\classpymatrixb public methods}
 The \classpymatrix class provides the following public methods:
 
+For the graphical methods below, supplying an output filename
+such as \pythcode{"matrix_plot.gp"} preserves the source script
+and the corresponding Python script with extension \pythcode{.py}.
+To save a rendered image, use the returned Matplotlib figure's
+\pythcode{savefig()} method instead. Automatic display of
+figures is controlled independently by
+\pythcode{gretl.set_plot_auto_show()}.
+\begin{lstlisting}[style=pythonstylefoot]
+gretl.set_plot_auto_show(False)
+M = gretl.Matrix(100, 4, "normal")
+fig = M.plot()
+if fig is not None:
+    fig.savefig("matrix_plot.png")
+\end{lstlisting}
+
 \gretlfpycmd{boxplot()}\label{met:gretlmatrix::boxplot}
 \estdesc{Generates boxplots for matrix columns using \lgretl and Matplotlib.}
 \begin{lstlisting}[style=pythonstylefoot]
 .boxplot(cols: str | list = ""[, OPTS]) -> matplotlib.figure.Figure .| None
 \end{lstlisting}
 \mapto[None]{boxplot --matrix=M}
-\mapto{boxplot cols --matrix=M}
+\mapto{boxplot .cols --matrix=M}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{notches=True}{--notches}{show a 90 percent confidence interval for the median}
 	\item[]\maptoopt{output="filename"}{--output=filename}{send output to the specified file}
@@ -279,9 +529,9 @@ Examples:\newline
 \pythcodef{fig = m.boxplot("1 2 3")}\\
 \pythcodef{fig = m.boxplot([1, 3])}\\
 \pythcodef{fig = m.boxplot("1 2", notches=True)}\\
-\pythcodef{m.boxplot(output="boxplot.png")}
+\pythcodef{m.boxplot(output="boxplot.gp")}
 \generaldesc{Generates boxplots representing the distribution of one
-	or more matrix columns. The optional \texttt{cols} argument
+	or more matrix columns. The optional \textit{cols} argument
 	specifies the columns to be included, using 1-based numbering.
 	It may be supplied as a space-separated string or as a Python
 	list containing integers or their string representations.
@@ -320,18 +570,21 @@ Examples:\newline
 \generaldesc{This method returns the column names of the
 	\pythcode{gretl.Matrix} object as a \pythcode{list}. If the optional
 	\textit{col} argument is given, the name of the specified
-	column is returned as a \pythcode{str}. If the matrix has no
-	column names attached, an empty \pythcode{list} is returned.}
+	column is returned as a \pythcode{str}. The optional index is
+	zero-based and must be non-negative. With no index supplied,
+	an empty \pythcode{list} is returned if no column names are
+	attached. These names are available for real matrices only.}
 
 \gretlfpycmd{cnameset()}
 \estdesc{Sets the column names of the \classpymatrix.}
 \begin{lstlisting}[style=pythonstylefoot]
 .cnameset(names: list)
 \end{lstlisting}
-\generaldesc{This method sets the column names of the
-	\pythcode{gretl.Matrix} object using the provided
-	\pythcode{list}. The number of elements in \textit{names}
-	must equal the number of rows of the matrix.}
+\generaldesc{This method sets the column names of a real
+	\pythcode{gretl.Matrix} using the provided list of strings.
+	The number of elements in \textit{names} must equal the
+	number of columns of the matrix. An empty list removes
+	all column names. Complex matrices do not support names.}
 
 \gretlfpycmd{copy()}
 \estdesc{Returns a deep copy of the \classpymatrix object.}
@@ -340,17 +593,19 @@ Examples:\newline
 \end{lstlisting}
 \mapto[none]{mat\_copy = mat}
 \generaldesc{This method returns a new, fully independent
-	\pythcode{gretl.Matrix} object containing the same
-	elements as the original matrix. Any modifications made
-	to the copy do not affect the original object.
-	This method is equivalent to:
-	\pythcodef{import copy; mat\_copy = copy.copy(mat)}.}
+	\pythcode{gretl.Matrix} object containing the same elements
+	and, where present, row and column names. Modifications to
+	the copy do not affect the original matrix. Both Python's
+	\pythcode{copy.copy(A)} and \pythcode{copy.deepcopy(A)}
+	also produce independent native matrices. In contrast,
+	\pythcode{B = A} merely binds a second Python variable to
+	the same object and does not copy its storage.}
 
 \gretlfpycmd{plot()}\label{met:gretlmatrix::plot}
 \estdesc{Generates X--Y and time-series plots of matrix columns
 	using \lgretl and Matplotlib.}
 \begin{lstlisting}[style=pythonstylefoot]
-.plot(cols: str | list = ""[, OPTS]) -> matplotlib.figure.Figure .| None
+.plot(cols: str | list = ""[, OPTS]) -> matplotlib.figure.Figure | None
 \end{lstlisting}
 \mapto[None]{gnuplot --matrix=M}
 \mapto[None]{gnuplot cols --matrix=M}
@@ -376,10 +631,10 @@ Examples:\newline
 \pythcodef{fig = m.plot([2, 1], with\_lines=True)}\\
 \pythcodef{fig = m.plot("1 2", time\_series=True, with\_lines=True)}\\
 \pythcodef{fig = m.plot("2 1", fit="quadratic")}\\
-\pythcodef{m.plot(output="matrix_plot.png")}
+\pythcodef{m.plot(output="matrix_plot.gp")}
 \generaldesc{Generates graphical representations of matrix columns
 	using the native \lgretl plotting functionality. The optional
-	\texttt{cols} argument specifies the columns to be plotted,
+	\textit{cols} argument specifies the columns to be plotted,
 	using 1-based numbering. It may be supplied as a
 	space-separated string or as a Python list containing
 	integers or their string representations.
@@ -411,8 +666,8 @@ Examples:\newline
 	The \textit{output} option controls graphical output.
 	By default, a Matplotlib figure is generated. Setting
 	\pythcode{output="display"} explicitly requests graphical
-	output, while a filename directs the graph to the
-	specified file.
+	output, while a filename preserves the \gnuplot script and its Python
+	translation without executing the latter.
 	
 	Plot generation is performed by \lgretl, while the resulting
 	\gnuplot script is translated into Python code by \gptranslate
@@ -428,24 +683,27 @@ Examples:\newline
 \generaldesc{This method returns the row names of the
 	\pythcode{gretl.Matrix} object as a \pythcode{list}. If the optional
 	\textit{row} argument is given, the name of the specified
-	row is returned as a \pythcode{str}. If the matrix has no
-	row names attached, an empty \pythcode{list} is returned.}
+	row is returned as a \pythcode{str}. The optional index is
+	zero-based and must be non-negative. With no index supplied,
+	an empty \pythcode{list} is returned if no row names are
+	attached. These names are available for real matrices only.}
 
 \gretlfpycmd{rnameset()}
 \estdesc{Sets the row names of the \classpymatrix.}
 \begin{lstlisting}[style=pythonstylefoot]
 .rnameset(names: list)
 \end{lstlisting}
-\generaldesc{This method sets the row names of the
-	\pythcode{gretl.Matrix} object using the provided
-	\pythcode{list}. The number of elements in \textit{names}
-	must equal the number of rows of the matrix.}
+\generaldesc{This method sets the row names of a real
+	\pythcode{gretl.Matrix} using the provided list of strings.
+	The number of elements in \textit{names} must equal the
+	number of rows of the matrix. An empty list removes all
+	row names. Complex matrices do not support names.}
 
 \gretlfpycmd{scatters()}\label{met:gretlmatrix::scatters}
 \estdesc{Generate multiple pairwise scatterplots of matrix columns
 	on a single canvas.}
 \begin{lstlisting}[style=pythonstylefoot]
-.scatters(cols: str | list[, OPTS]) -> matplotlib.figure.Figure .| None
+.scatters(cols: str | list[, OPTS]) -> matplotlib.figure.Figure | None
 \end{lstlisting}
 \mapto{scatters ycols ; xcols --matrix=M}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
@@ -457,9 +715,9 @@ Examples:\newline
 \pythcodef{fig = m.scatters("1 ; 2 3 4")}\\
 \pythcodef{fig = m.scatters("1 2 3 ; 4")}\\
 \pythcodef{fig = m.scatters("1 2 3 ; 4", with\_lines=True)}\\
-\pythcodef{m.scatters("1 ; 2 3 4", output="scatters.png")}
+\pythcodef{m.scatters("1 ; 2 3 4", output="scatters.gp")}
 \generaldesc{Generates multiple pairwise graphs of one matrix
-	column against several other columns. The \texttt{cols}
+	column against several other columns. The \textit{cols}
 	argument contains two groups of column numbers separated
 	by a semicolon. Column numbering is 1-based.
 	
@@ -480,7 +738,7 @@ Examples:\newline
 	be used to specify this separator.
 	
 	By default, observations are represented as points. Setting
-	\texttt{with\_lines=True} produces line graphs instead.
+	\pythcode{with_lines=True} produces line graphs instead.
 	
 	A maximum of 16 plots can be generated on a single canvas;
 	any additional columns are ignored. Such collections of
@@ -489,13 +747,15 @@ Examples:\newline
 	columns.
 	
 	The \gretlcmd{--matrix} option is supplied automatically.
-	The \textit{output} option controls graphical output, which
-	is generated by \lgretl, translated by \gptranslate, and
-	rendered using Matplotlib.
+	The \textit{output} option controls graphical output. The
+	\gnuplot script generated by \lgretl is translated by
+	\gptranslate; for interactive output the translated script
+	is executed using Matplotlib. A filename preserves both
+	the source script and its Python translation.
 	
 	The method returns a Matplotlib Figure object, or
 	\pythcode{None} when output is directed to a file.
-	See also \pythcode{::plot()}
+	See also \pythcode{.plot()}
 	(\ref{met:gretlmatrix::plot}) for individual X--Y
 	and time-series plots.}
 
@@ -518,16 +778,150 @@ Examples:\newline
 .to_numpy() -> numpy.ndarray
 \end{lstlisting}
 \generaldesc{This method returns a new, independent
-	\pythcode{numpy.ndarray} containing the same data as the
-	original \pythcode{gretl.Matrix}. Changes made to the
-	returned array do not affect the original matrix.}
+	\pythcode{numpy.ndarray} containing a copy of the original
+	matrix elements. Changes made to the returned array do not
+	affect the matrix. The result uses \pythcode{float64} or
+	\pythcode{complex128} elements and column-major order for
+	non-vector matrices. Non-empty row and column vectors are
+	exported as one-dimensional arrays; empty matrices retain
+	their two-dimensional shape, just as with
+	\pythcode{numpy_view}.}
 
 \gretlfpycmd{to\_pandas()}
-\estdesc{Returns a deep copy of the \classpymatrix as a \pythcode{pandas.DataFrame}.}
+\estdesc{Exports the matrix as a \pythcode{pandas.DataFrame},
+	optionally using a NumPy view.}
 \begin{lstlisting}[style=pythonstylefoot]
-.to_pandas() -> pandas.core.frame.DataFrame
+.to_pandas(view: bool = False) -> pandas.DataFrame
 \end{lstlisting}
-\generaldesc{This method returns a new, independent
-	\pythcode{pandas.DataFrame} containing the same data as the
-	original \pythcode{gretl.Matrix}. Changes made to the
-	returned DataFrame do not affect the original matrix.}
+\generaldesc{With the default \pythcode{view=False}, this method
+	constructs a DataFrame from an independent copy of the matrix
+	data. Changes made to the returned DataFrame do not affect
+	the original matrix. With \pythcode{view=True}, the wrapper
+	uses a NumPy view, as described for \pythcode{pandas_view}.
+	Pandas does not guarantee shared writable storage.
+
+	The DataFrame preserves the original two-dimensional matrix
+	shape, including the orientation of row and column vectors
+	and the dimensions of empty matrices. Row and column names,
+	if available, become the DataFrame index and column labels.
+	For complex matrices, which do not support names, the default
+	pandas labels are used.}
+
+
+\subsubsection{Interoperability with NumPy and pandas}\label{sec:matrix_numpy_interop}
+The distinction between a copy and a view is important when working
+with native matrix storage. Constructing a matrix from a NumPy array
+copies its elements into the native matrix. In the opposite direction,
+\pythcode{numpy_view} exposes the existing non-empty storage, whereas
+\pythcode{to_numpy()} copies the data. The class also implements the
+NumPy array protocol, including the \textit{dtype} and \textit{copy}
+arguments introduced in the NumPy~2 protocol.
+
+\gretlfpycmd{\_\_array\_\_()}
+\estdesc{NumPy array conversion protocol.}
+\begin{lstlisting}[style=pythonstylefoot]
+.__array__(dtype=None, copy=None) -> numpy.ndarray
+\end{lstlisting}
+\generaldesc{The protocol is normally invoked implicitly by NumPy,
+	for example by \pythcode{np.asarray(A)}. With
+	\pythcode{copy=None}, a view is returned whenever the requested
+	data type permits sharing the original non-empty storage.
+	With \pythcode{copy=True}, an independent array is returned.
+	With \pythcode{copy=False}, a requested data-type conversion
+	that would require copying raises \pythcode{ValueError}.
+	For empty matrices an empty array of the original shape and
+	type is constructed; there are no elements to copy or share.
+	The explicit \textit{copy} argument in the following NumPy
+	examples assumes NumPy~2 or later.}
+
+\begin{center}
+\begin{tabular}{lp{0.47\columnwidth}}
+\hline
+Expression & Behaviour for a non-empty matrix \\
+\hline
+\pythcode{A.numpy_view} & Writable shared storage \\
+\pythcode{A.to_numpy()} & Independent array \\
+\pythcode{np.asarray(A)} & Writable view if no type conversion is needed \\
+\pythcode{np.array(A, copy=True)} & Independent array \\
+\pythcode{np.array(A, copy=False)} & View, or exception if conversion requires a copy \\
+\pythcode{A.to_pandas()} & DataFrame independent of native storage \\
+\pythcode{A.to_pandas(view=True)} & DataFrame built from a NumPy view; sharing not guaranteed \\
+\hline
+\end{tabular}
+\end{center}
+
+\paragraph{Dimensions and numerical types.}
+The native storage type is double precision for real matrices
+and double-precision complex for complex matrices. The default
+NumPy export types are consequently \pythcode{np.float64} and
+\pythcode{np.complex128}, respectively. The default NumPy view
+and copied-array exports flatten non-empty row and column vectors,
+whereas pandas exports preserve the two-dimensional matrix shape.
+Empty matrices retain both dimensions in all these conversions.
+
+\begin{center}
+\begin{tabular}{lll}
+\hline
+Native dimensions & NumPy shape & DataFrame shape \\
+\hline
+$3\times 4$ & \pythcode{(3,4)} & \pythcode{(3,4)} \\
+$1\times 4$ & \pythcode{(4,)} & \pythcode{(1,4)} \\
+$4\times 1$ & \pythcode{(4,)} & \pythcode{(4,1)} \\
+$1\times 1$ & \pythcode{(1,)} & \pythcode{(1,1)} \\
+$0\times 1$ & \pythcode{(0,1)} & \pythcode{(0,1)} \\
+$1\times 0$ & \pythcode{(1,0)} & \pythcode{(1,0)} \\
+$0\times 4$ & \pythcode{(0,4)} & \pythcode{(0,4)} \\
+$4\times 0$ & \pythcode{(4,0)} & \pythcode{(4,0)} \\
+$0\times 0$ & \pythcode{(0,0)} & \pythcode{(0,0)} \\
+\hline
+\end{tabular}
+\end{center}
+
+To obtain an explicitly two-dimensional NumPy representation,
+including the orientation of non-empty vectors, reshape the array
+using the original dimensions:
+\begin{lstlisting}[style=pythonstylefoot]
+A = gretl.Matrix([1., 2., 3.])
+a = np.asarray(A)
+b = a.reshape((A.rows, A.cols), order="F")
+assert a.shape == (3,)
+assert b.shape == (1, 3)
+\end{lstlisting}
+NumPy arrays do not carry the matrix's row and column names.
+For a labelled export, use pandas:
+\begin{lstlisting}[style=pythonstylefoot]
+A.rnameset(["row"])
+A.cnameset(["x", "y", "z"])
+df = A.to_pandas()
+assert df.shape == (1, 3)
+assert list(df.columns) == ["x", "y", "z"]
+\end{lstlisting}
+
+\paragraph{Ownership and lifetime.}
+A non-empty NumPy view keeps its owning matrix object alive.
+Deleting the variable used to refer to the matrix therefore does
+not invalidate the view. Conversely, a copied array has its own
+storage and does not need to retain the original matrix.
+A slice returned by the native matrix indexing operator is also
+an independent matrix, unlike a basic NumPy slice of a view.
+
+\begin{lstlisting}[style=pythonstylefoot]
+A = gretl.Matrix([[1., 2.], [3., 4.]])
+v = A.numpy_view
+c = A.to_numpy()
+A[0,0] = 10.
+assert v[0,0] == 10. and c[0,0] == 1.
+v[1,1] = 20.
+assert A[1,1] == 20.
+A *= 2.
+assert v[1,1] == 40.
+del A
+assert v[1,1] == 40.
+v[1,1] = 99.
+\end{lstlisting}
+Rebinding a Python variable to the result of an ordinary arithmetic
+operation does not change the original matrix or its existing views.
+For instance, \pythcode{A = A @ B} creates a new result and changes
+the binding of \pythcode{A}; it does not overwrite the storage held
+by any earlier NumPy view of the original matrix. When sharing
+storage is not intended, use an explicit copy.
