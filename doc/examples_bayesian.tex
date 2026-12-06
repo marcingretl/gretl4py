@@ -23,7 +23,7 @@ documentation and \texttt{`packages/baytool.py'} script.
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-gretl..set('verbose', 'off')
+gretl.set('verbose', 'off')
 
 try:
   bt = gretl.include('BayTool')
@@ -32,7 +32,7 @@ except FileNotFoundError:
   bt = gretl.include('BayTool')
 bt.show_functions()
 
-gretl..set('seed', 1234567)
+gretl.set('seed', 1234567)
 
 # Koop's textbook ("Bayesian Econometrics") example on house prices
 
@@ -40,16 +40,16 @@ d = gretl.get_data('AnglinGencay.gdt', frompkg='BayTool', quiet=True)
 y = 'price'					    # dep. variable
 X = 'const lot_size n_bedroom n_bathroom n_storeys' # covariates
 
-prior = ~gretl.Bundle() # prior set-up
+prior = gretl.Bundle() # prior set-up
 prior['type'] = 'indep' # independent Normal - IG
-prior["beta_mean"] = ~gretl.Matrix([[0], [10], [5000], [10000], [10000]])
-prior["beta_vcv"] = ~gretl.Matrix.diag([10000**2, 25, 2500**2, 5000**2, 5000**2])
+prior["beta_mean"] = gretl.Matrix([[0], [10], [5000], [10000], [10000]])
+prior["beta_vcv"] = gretl.Matrix.diag([10000**2, 25, 2500**2, 5000**2, 5000**2])
 prior['precision_mean'] = 4e-08
 prior['precision_df'] = 5
 
-opt = ~gretl.Bundle() # options
-opt["forecast"] = ~gretl.Matrix([1, 5000, 2, 2, 1]) # matrix of regressors for prediction
-gretl..set('stopwatch')
+opt = gretl.Bundle() # options
+opt["forecast"] = gretl.Matrix([1, 5000, 2, 2, 1]) # matrix of regressors for prediction
+gretl.set('stopwatch')
 out = gretl.BT_lm(y=y, X=X, prior=prior, opt=opt)
 print(f"Elapsed time in sec:: {gretl.get_accessor('$stopwatch'):.2f} sec.")
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}\index{Bundle()}\index{show\_functions()}%
@@ -103,14 +103,14 @@ except FileNotFoundError:
 d = gretl.get_data('FLS_41t72', frompkg='BMA')
 Factors = list(range(2, 43))
 
-OPTS = ~gretl.Bundle()
+OPTS = gretl.Bundle()
 OPTS['Nrep'] = 3000000
 OPTS['burn'] = 33
 OPTS['Nrank'] = 20
 OPTS['do_joint'] = 'myq'
 
-gretl..set('seed', 1000000)
-gretl..set('stopwatch')
+gretl.set('seed', 1000000)
+gretl.set('stopwatch')
 RES = gretl.BMA(Y='GDP_growth', X_list=Factors, Options=OPTS)
 print(f"Total execution time: {gretl.get_accessor('$stopwatch'):.2f} sec.")
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}\index{Bundle()}\index{show\_functions()}%
@@ -133,7 +133,7 @@ via MPI.
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-gretl..set('verbose', 'off')
+gretl.set('verbose', 'off')
 
 try:
   bv = gretl.include('ParMA')
@@ -149,7 +149,7 @@ modeltype = 'probit'
 n_iter = 32 * 1024    # drawings after burn-in
 burn_in = 2048        # burn-in
 
-options = ~gretl.Bundle()
+options = gretl.Bundle()
 options["seed"] = 1_234_567
 
 # use MPI if available
@@ -158,7 +158,7 @@ if gretl.about()['sysinfo']['mpi']:
 else:
   options['mpi'] = 1
 
-gretl..set('stopwatch')
+gretl.set('stopwatch')
 b = gretl.bma_glm(y='LFP', X=X, glm_type=modeltype, ndraw=n_iter, burn=burn_in, parms=options)
 print(f"Total execution time: {gretl.get_accessor('$stopwatch'):.2f} sec.")
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}\index{Bundle()}\index{show\_functions()}%
@@ -186,9 +186,9 @@ d = gretl.get_data('nels.gdt', frompkg='BACE', quiet=True)
 dep = 'psechoice'
 X = list(range(2, 15))
 
-gretl..set('seed', 1000000)
-gretl..set('stopwatch')
-res = gretl.BACE(Y=dep, X_list=X, Options=~gretl.Bundle(model_type="probit"))
+gretl.set('seed', 1000000)
+gretl.set('stopwatch')
+res = gretl.BACE(Y=dep, X_list=X, Options=gretl.Bundle(model_type="probit"))
 print(f"Total execution time: {gretl.get_accessor('$stopwatch'):.2f} sec.")
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}%
 \index{Bundle()}\index{show\_functions()}\index{BACE()}
@@ -205,7 +205,7 @@ to the package documentation and the \texttt{packages/bvar.py} script.
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-gretl..set('verbose', 'off')
+gretl.set('verbose', 'off')
 
 try:
   bv = gretl.include('BVAR')
@@ -218,17 +218,17 @@ d = gretl.get_data('koopkoro.gdt', frompkg='BVAR')
 dep = [1, 2, 3]
 
 # Step 1 - BVAR_setup
-model = gretl.BVAR_setup(y=dep, lag=4, .type='conj')
+model = gretl.BVAR_setup(y=dep, lag=4, type='conj')
 
 # Step 2 - prior customization
-OPT = ~gretl.Bundle()
+OPT = gretl.Bundle()
 OPT['p_mean'] = 0
 gretl.BVAR_sigma_prior(mod=model, prior_type='AR')
 gretl.BVAR_alpha_prior(mod=model, prior_type='Minn', prior_opt=OPT)
 
 # Step 3 - posterior simulation
-gretl..set('seed', 1234)
-res = gretl.BVAR_posterior(mod=model, wat='all', opt=~gretl.Bundle(.iter=10000))
-res..print(tree=True)
+gretl.set('seed', 1234)
+res = gretl.BVAR_posterior(mod=model, wat='all', opt=gretl.Bundle(iter=10000))
+res.print(tree=True)
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}\index{Bundle()}\index{show\_functions()}%
 \index{BVAR\_posterior()}\index{BVAR\_setup()}\index{BVAR\_sigma\_prior()}

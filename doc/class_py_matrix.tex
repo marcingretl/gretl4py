@@ -34,11 +34,11 @@ empty matrices with a non-zero extent along one axis.
 \gretlfpycmd{Matrix()}
 \estdesc{Default constructor.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix() -> gretl.Matrix
+gretl.Matrix() -> gretl.Matrix
 \end{lstlisting}
 \maptof{\{\}}{matrix}
 Example:\newline
-\pythcodef{m = ~gretl.Matrix()}
+\pythcodef{m = gretl.Matrix()}
 \generaldesc{Constructs an empty real \pythcode{gretl.Matrix}
 	object with zero rows and zero columns.}
 
@@ -46,12 +46,12 @@ Example:\newline
 \estdesc{Creates a $rows\times cols$ real or complex
 	\pythcode{gretl.Matrix}, optionally filled with \textit{fill}.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix(rows: int, cols: int[, fill: float = 0.0, type: str = 'real']) -> gretl.Matrix
+gretl.Matrix(rows: int, cols: int[, fill: float = 0.0, type: str = 'real']) -> gretl.Matrix
 \end{lstlisting}
 \maptof{ones(.rows, .cols) .* fill}{matrix}
 Example:\newline
-\pythcodef{m = ~gretl.Matrix(3, 2, 3.4)}\\
-\pythcodef{m = ~gretl.Matrix(3, 2, -1.4, 'complex')}
+\pythcodef{m = gretl.Matrix(3, 2, 3.4)}\\
+\pythcodef{m = gretl.Matrix(3, 2, -1.4, 'complex')}
 \generaldesc{Constructs a $rows\times cols$ \pythcode{gretl.Matrix},
 	filled with \textit{fill}. For \pythcode{type = 'complex'},
 	the real parts are set to \textit{fill} and the imaginary
@@ -62,13 +62,13 @@ Example:\newline
 \gretlfpycmd{Matrix()}
 \estdesc{Creates a $rows\times cols$ random \pythcode{gretl.Matrix}.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix(rows: int, cols: int, dist: str) -> gretl.Matrix
+gretl.Matrix(rows: int, cols: int, dist: str) -> gretl.Matrix
 \end{lstlisting}
 \maptof{mnormal(.rows, .cols)}{matrix}
 \maptof{muniform(.rows, .cols)}{matrix}
 Example:\newline
-\pythcodef{m = ~gretl.Matrix(3, 2, 'normal')}\\
-\pythcodef{m = ~gretl.Matrix(3, 4, 'U')}
+\pythcodef{m = gretl.Matrix(3, 2, 'normal')}\\
+\pythcodef{m = gretl.Matrix(3, 4, 'U')}
 \generaldesc{Constructs a $rows\times cols$ random \pythcode{gretl.Matrix}.
 	Specify \textit{dist} explicitly to select this constructor
 	instead of the zero-filled dimensional constructor.
@@ -84,12 +84,12 @@ Example:\newline
 \estdesc{Creates a row vector containing a sequence of values
 	from \textit{a} to \textit{b}.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix(a: float, b: float[, k: float = 1.0]) -> gretl.Matrix
+gretl.Matrix(a: float, b: float[, k: float = 1.0]) -> gretl.Matrix
 \end{lstlisting}
 \maptof{seq(a, b, k)}{matrix}
 Example:\newline
-\pythcodef{m = ~gretl.Matrix(1.0, 5.0)}\\
-\pythcodef{m = ~gretl.Matrix(10.0, 4.0, 2.0)}
+\pythcodef{m = gretl.Matrix(1.0, 5.0)}\\
+\pythcodef{m = gretl.Matrix(10.0, 4.0, 2.0)}
 \generaldesc{Given two arguments, returns a row vector
 	containing values from \textit{a} to \textit{b} with
 	a step size of~1, or~$-1$ if \textit{a} is greater
@@ -107,22 +107,22 @@ Example:\newline
 \gretlfpycmd{Matrix()}
 \estdesc{Creates an identity matrix.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix(n: int) -> gretl.Matrix
+gretl.Matrix(n: int) -> gretl.Matrix
 \end{lstlisting}
 \maptof{I(n)}{matrix}
 Example:\newline
-\pythcodef{m = ~gretl.Matrix(3)}
+\pythcodef{m = gretl.Matrix(3)}
 \generaldesc{Constructs an $n\times n$ \pythcode{gretl.Matrix}
 	with ones on the main diagonal and zeros elsewhere.}
 
 \gretlfpycmd{Matrix()}
 \estdesc{Creates a \pythcode{gretl.Matrix} from a \pythcode{numpy.ndarray}.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix(array: numpy.ndarray) -> gretl.Matrix
+gretl.Matrix(array: numpy.ndarray) -> gretl.Matrix
 \end{lstlisting}
 Example:\newline
-\pythcodef{v = ~gretl.Matrix(np.array([1, 2, 3, 4]))}\\
-\pythcodef{m = ~gretl.Matrix(np.array([[1, 2], [3, 4]]))}
+\pythcodef{v = gretl.Matrix(np.array([1, 2, 3, 4]))}\\
+\pythcodef{m = gretl.Matrix(np.array([[1, 2], [3, 4]]))}
 \generaldesc{Constructs a \pythcode{gretl.Matrix} as a deep
 	copy of an existing one- or two-dimensional \pythcode{numpy.ndarray}.
 	If the input is one-dimensional, it is interpreted as a column
@@ -150,11 +150,11 @@ Example:\newline
 \gretlfpycmd{Matrix()}
 \estdesc{Creates a \pythcode{gretl.Matrix} from a Python \pythcode{Sequence}.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix(seq: Sequence) -> gretl.Matrix
+gretl.Matrix(seq: Sequence) -> gretl.Matrix
 \end{lstlisting}
 Example:\newline
-\pythcodef{v = ~gretl.Matrix([1, 2, 3, 4])}\\
-\pythcodef{m = ~gretl.Matrix([[1, 2], [3, 4]])}
+\pythcodef{v = gretl.Matrix([1, 2, 3, 4])}\\
+\pythcodef{m = gretl.Matrix([[1, 2], [3, 4]])}
 \generaldesc{Constructs a \pythcode{gretl.Matrix} from a
 	Python \pythcode{Sequence}. The input \pythcode{seq} must be a
 	Python sequence (e.g., a \pythcode{list} or \pythcode{tuple}).
@@ -183,7 +183,7 @@ assert Z.is_complex
 
 \subsubsection{\classpymatrixb operators}
 
-\paragraph{Indexing and slicing.}\mbox{}\par
+\paragraph{Indexing and slicing.}
 \gretlfpycmd{[]}
 \estdesc{Operator for accessing or assigning matrix elements and
 	extracting submatrices.}
@@ -283,8 +283,9 @@ Operator & Matrix operands & Scalar operand \\
 \end{center}
 Unary plus returns a copy and unary minus returns the negated
 matrix. Ordinary arithmetic operators return new matrix objects;
-they do not modify their operands. Matrix dimensions must conform to the corresponding \lgretl
-operation; NumPy's general broadcasting rules do not apply.
+they do not modify their operands. The required dimensional
+conformability is determined by the corresponding \lgretl
+operation, not by NumPy's general broadcasting rules.
 
 \textbf{Matrix division.} Unlike NumPy, the expression
 \pythcode{A / B} denotes right matrix division, not element-wise
@@ -449,10 +450,10 @@ The \classpymatrix class provides the following static methods:
 \estdesc{Creates a square \pythcode{gretl.Matrix} with
 	the main diagonal set to \textit{seq}.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix.diag(seq: Sequence) -> gretl.Matrix
+gretl.Matrix.diag(seq: Sequence) -> gretl.Matrix
 \end{lstlisting}
 Example:\newline
-\pythcodef{m = ~gretl.Matrix.diag([1, 2, 3])}
+\pythcodef{m = gretl.Matrix.diag([1, 2, 3])}
 \generaldesc{Constructs an $n\times n$ \pythcode{gretl.Matrix},
 	where \textit{n} is the length of \textit{seq}, with
 	the main diagonal set to the elements of \textit{seq}.
@@ -461,12 +462,12 @@ Example:\newline
 \gretlfpycmd{Matrix.eye()}
 \estdesc{Creates an identity matrix.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix.eye(n: int[, m: int]) -> gretl.Matrix
+gretl.Matrix.eye(n: int[, m: int]) -> gretl.Matrix
 \end{lstlisting}
 \maptof{I(n, m)}{matrix}
 Example:\newline
-\pythcodef{m = ~gretl.Matrix.eye(3)}\\
-\pythcodef{m = ~gretl.Matrix.eye(3, 4)}
+\pythcodef{m = gretl.Matrix.eye(3)}\\
+\pythcodef{m = gretl.Matrix.eye(3, 4)}
 \generaldesc{Constructs an $n\times n$ or $n\times m$
 	\pythcode{gretl.Matrix} with ones on the main diagonal
 	and zeros elsewhere.}
@@ -474,22 +475,22 @@ Example:\newline
 \gretlfpycmd{Matrix.ones()}
 \estdesc{Creates a matrix filled with~1.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix.ones(rows: int, cols: int) -> gretl.Matrix
+gretl.Matrix.ones(rows: int, cols: int) -> gretl.Matrix
 \end{lstlisting}
 \maptof{ones(.rows, .cols)}{matrix}
 Example:\newline
-\pythcodef{m = ~gretl.Matrix.ones(3, 4)}
+\pythcodef{m = gretl.Matrix.ones(3, 4)}
 \generaldesc{Constructs a \textit{rows}$\times$\textit{cols}
 	\pythcode{gretl.Matrix} with all elements set to one.}
 
 \gretlfpycmd{Matrix.zeros()}
 \estdesc{Creates a matrix filled with~0.}
 \begin{lstlisting}[style=pythonstylefoot]
-~gretl.Matrix.zeros(rows: int, cols: int) -> gretl.Matrix
+gretl.Matrix.zeros(rows: int, cols: int) -> gretl.Matrix
 \end{lstlisting}
 \maptof{zeros(.rows, .cols)}{matrix}
 Example:\newline
-\pythcodef{m = ~gretl.Matrix.zeros(3, 4)}
+\pythcodef{m = gretl.Matrix.zeros(3, 4)}
 \generaldesc{Constructs a \textit{rows}$\times$\textit{cols}
 	\pythcode{gretl.Matrix} with all elements set to zero.}
 
@@ -515,10 +516,10 @@ if fig is not None:
 \gretlfpycmd{boxplot()}\label{met:gretlmatrix::boxplot}
 \estdesc{Generates boxplots for matrix columns using \lgretl and Matplotlib.}
 \begin{lstlisting}[style=pythonstylefoot]
-.boxplot(cols: str | list = ""[, OPTS]) -> matplotlib.figure.Figure .| None
+.boxplot(cols: str | list = ""[, OPTS]) -> matplotlib.figure.Figure | None
 \end{lstlisting}
 \mapto[None]{boxplot --matrix=M}
-\mapto{boxplot .cols --matrix=M}
+\mapto{boxplot cols --matrix=M}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{notches=True}{--notches}{show a 90 percent confidence interval for the median}
 	\item[]\maptoopt{output="filename"}{--output=filename}{send output to the specified file}
