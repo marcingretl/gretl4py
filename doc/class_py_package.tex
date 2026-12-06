@@ -1,92 +1,187 @@
 \subsection[gretl.Package class]{\classpypackageb}\label{sec:classpypackage}
-The primary purpose of \gretl function packages is to extend
-\gretl's repertoire of built-in procedures by adding new
-estimators, hypothesis tests, or other analytical tools.
-Although function packages may also serve other purposes
-(e.g. pedagogy or replication exercises), those made available
-via the \gretl server are expected to enhance \gretl's
-functionality in non-trivial ways. More comprehensive information
-is available at
+The primary purpose of \gretl function packages is to extend the repertoire
+of built-in procedures by adding estimators, hypothesis tests and other
+analytical tools. A \pythcode{gretl.Package} represents a loaded native
+function package, including its metadata and the functions made available
+through Python. For more information about the package format, see
 \url{https://gretl.sourceforge.net/function_packages.html}.
-For information on how to use function packages with \gretlpy,
-please refer to Section~\ref{sec:gretl_contributed_packages}.
+Installation and practical usage are discussed in
+Section~\ref{sec:gretl_contributed_packages}.
 
-\subsubsection{\classpypackageb attributes}
-The \classpypackage provides the following public attributes:
-
-\gretlfpycmd{version}
-\estdesc{Returns the package version (numeric).}
+\subsubsection{Loading a package}
+\modelapi{gretl.include()}
 \begin{lstlisting}[style=pythonstylefoot]
-.version -> float
+gretl.include(filename: str) -> gretl.Package
+\end{lstlisting}
+Load an installed function package and register its exported functions as
+callables in the \pythcode{gretl} module. There is no public constructor for
+\pythcode{gretl.Package}; obtain an instance via \pythcode{gretl.include()}.
+\modelparameters{\textit{filename}: package name, optionally with its
+\texttt{.gfn} suffix. The package is located by the native package search
+mechanism. This operation is distinct from installing a package via
+\pythcode{gretl.pkg()}.}
+\modelreturns{The loaded \pythcode{gretl.Package} instance.}
+\modelmapto{include gig.gfn}
+\begin{lstlisting}[style=pythonstyle]
+import gretl
+
+pkg = gretl.include("gig")
+print(pkg.get_name())
+print(pkg.version_long)
+print(pkg.get_functions())
+pkg.show_signatures()
+\end{lstlisting}
+\modelnotes{The package registry is keyed by package name and retains
+loaded package instances. Repeated calls to \pythcode{include()} reuse the
+registered native package. Deleting a local Python reference to a package
+does not unload it. The exported functions are attributes of the module
+\pythcode{gretl}, not methods of the returned package instance. A subsequent
+registration of the same function name can replace a module attribute.}
+
+\subsubsection{Package metadata}
+\modelapi{version}
+\begin{lstlisting}[style=pythonstylefoot]
+version -> float
+\end{lstlisting}
+Read-only numerical version of the package as reported by \lgretl.
+Use \pythcode{version_long} when the original version string is required.
+
+\modelapi{version\_long}
+\begin{lstlisting}[style=pythonstylefoot]
+version_long -> str
+\end{lstlisting}
+Read-only version string, which can include development suffixes such as
+\texttt{-svn} or \texttt{-git}.
+
+\modelapi{get\_name()}
+\begin{lstlisting}[style=pythonstylefoot]
+get_name() -> str
+\end{lstlisting}
+Return the native package name.
+
+\modelapi{str(pkg) and repr(pkg)}
+\begin{lstlisting}[style=pythonstylefoot]
+str(pkg) -> str
+repr(pkg) -> str
+\end{lstlisting}
+Return the native textual package information. In an interactive session,
+evaluating the package object displays this information.
+
+\subsubsection{Discovering package functions}
+\modelapi{get\_functions()}\label{met:gretlpackage::get_functions}
+\begin{lstlisting}[style=pythonstylefoot]
+get_functions() -> list[str]
+\end{lstlisting}
+Return the names of the functions exported to the Python interface. These
+are drawn from the public functions in the package, with certain graphical
+user interface roles excluded. A special fallback permits the main GUI
+function to be registered when no other eligible function is available.
+Plot-related functions are not excluded as a class.
+\modelnotes{The list describes the functions registered by this package,
+not all functions installed in the native runtime or available in the
+\pythcode{gretl} module. Private functions are not part of this interface.}
+
+\modelapi{show\_functions()}\label{met:gretlpackage::show_functions}
+\begin{lstlisting}[style=pythonstylefoot]
+show_functions(name: str = "") -> None
+\end{lstlisting}
+Print the names, native return types and parameter information for exported
+functions. The display includes optional-parameter markers and supported
+integer and Boolean default values.
+\modelparameters{\textit{name}: an empty string selects all exported
+functions; otherwise supply one function name or a space-separated list of
+names. An unrecognized name raises \pythcode{ValueError}.}
+\modelnotes{The displayed types are native \hansl types, not Python type
+annotations. For complete native signatures and default specifications, use
+\pythcode{show_signatures()}.}
+
+\modelapi{show\_signatures()}\label{met:gretlpackage::show_signatures}
+\begin{lstlisting}[style=pythonstylefoot]
+show_signatures(name: str = "") -> None
+\end{lstlisting}
+Print the signatures of the selected functions using the native
+\lgretl signature printer. The selection rules are the same as for
+\pythcode{show_functions()}. This is useful for inspecting reference
+parameters and native default values before calling a function from Python.
+\begin{lstlisting}[style=pythonstyle]
+pkg.show_functions("gig_setup gig_estimate")
+pkg.show_signatures("gig_setup gig_estimate")
 \end{lstlisting}
 
-\gretlfpycmd{version\_long}
-\estdesc{Returns the package ``long'' version (string).}
+\subsubsection{Calling exported functions}
+Once the package is loaded, use its exported functions through the
+\pythcode{gretl} module. Positional arguments follow the native parameter
+order; keyword arguments use the native parameter names. The two forms can
+be combined, but a parameter must not be assigned more than once. Keyword
+arguments may be supplied in any order.
+
 \begin{lstlisting}[style=pythonstylefoot]
-.version_long -> str
+gretl.function_name(*args, **kwargs) -> object
 \end{lstlisting}
-\generaldesc{Used mainly in packages under development, where the
-	version string may contain additional elements (such as
-	\texttt{x.yz-svn} or \texttt{x.yz-git}).}
+This is the general calling convention, not a literal function named
+\pythcode{function_name}. In addition to function-specific parameters,
+the wrapper recognizes the following control keywords:
+\begin{description}
+    \item[\pythcode{data}] A \pythcode{gretl.Dataset} to use for the call.
+    Otherwise the default dataset is used, if available.
+    \item[\pythcode{quiet}, \pythcode{silent}] If set to the Python Boolean
+    \pythcode{True}, suppress printing the function's captured native
+    output. They do not suppress plot generation or change the function's
+    return value.
+\end{description}
+These names are reserved by the wrapper; they are not forwarded as native
+function parameters. Some packages require a dataset, while others can be
+used without one. A series argument is normally supplied by its name in
+the selected dataset, and native list arguments can be supplied using a
+Python list or a string identifying the required variables.
 
+Native matrix and bundle arguments can be passed as \pythcode{gretl.Matrix}
+and \pythcode{gretl.Bundle} objects. For a native reference parameter,
+such as \gretlcmd{bundle*}, the corresponding wrapper is passed directly
+and may be modified by the function. A native matrix reference requires a
+\pythcode{gretl.Matrix}, not a NumPy array.
 
-\subsubsection{\classpypackageb methods}
-The \classpypackage class provides the following public methods:
+\begin{lstlisting}[style=pythonstyle]
+import gretl
 
-\gretlfpycmd{get\_name()}
-\estdesc{Returns package name.}
+pkg = gretl.include("gig")
+d = gretl.get_data("djclose.gdt")
+d.new_series("rr = 100*ldiff(djclose)")
+
+spec = gretl.gig_setup(y="rr", data=d)
+gretl.gig_estimate(model=spec, data=d)
+\end{lstlisting}
+Here the first call constructs a bundle describing the GARCH model, while
+the second passes that bundle to the estimation function. See
+Section~\ref{sec:gretl_contributed_packages} for the package example in
+more detail.
+
+\modelreturns{The native result converted to a Python object, depending on
+the declared and actual return type: for example, a scalar, string,
+\pythcode{gretl.Matrix}, \pythcode{gretl.Bundle}, or Python list. A native
+series return is converted to a matrix, and a void return becomes
+\pythcode{None}. Generated figures are handled by the plotting subsystem;
+the package wrapper does not add a figure to the function's return value.}
+
+\subsubsection{Help and sample scripts}
+\modelapi{get\_help()}\label{met:gretlpackage::get_help}
 \begin{lstlisting}[style=pythonstylefoot]
-.get_name() -> str
+get_help() -> None
 \end{lstlisting}
+Display the package documentation. If PDF documentation is specified, the
+Python wrapper attempts to open it using the system's default handler;
+otherwise it prints the native text help. A missing PDF file raises
+\pythcode{FileNotFoundError}. In a headless environment, the external viewer
+may not be available.
 
-\gretlfpycmd{get\_functions()}\label{met:gretlpackage::get_functions}
-\estdesc{Returns the names of all public functions provided by the package.}
+\modelapi{run\_sample()}\label{met:gretlpackage::run_sample}
 \begin{lstlisting}[style=pythonstylefoot]
-.get_functions() -> list
+run_sample() -> None
 \end{lstlisting}
-\generaldesc{Note: all these functions are automatically bound
-	to the user space once the \classpypackage\ instance is created.}
-
-%\gretlfpycmd{set\_main()}
-%\estdesc{XXX}
-%\begin{lstlisting}[style=pythonstyle]
-%.set_main(name=str)
-%\end{lstlisting}
-%\generaldesc{XXX}
-
-\gretlfpycmd{get\_help()}\label{met:gretlpackage::get_help}
-\estdesc{Opens the package PDF (if it exists) or prints text help.}
-\begin{lstlisting}[style=pythonstylefoot]
-.get_help()
-\end{lstlisting}
-
-\gretlfpycmd{run\_sample()}\label{met:gretlpackage::run_sample}
-\estdesc{Runs the package sample script, if available.}
-\begin{lstlisting}[style=pythonstylefoot]
-.run_sample()
-\end{lstlisting}
-\mapto[none]{pkg run-sample package_name}
-\generaldesc{Runs the sample script included with the package,
-	if such a script is provided.}
-
-\gretlfpycmd{show\_functions()}\label{met:gretlpackage::show_functions}
-\estdesc{Prints the signatures of the public functions provided by the package.}
-\begin{lstlisting}[style=pythonstylefoot]
-.show_functions(name: str = "")
-\end{lstlisting}
-\generaldesc{This method allows the user to inspect a \gretl
-	package and retrieve detailed information about the
-	functions it provides, including their names, arguments
-	(with default values), and return types.\newline
-	If \textit{name} is empty, the signatures of all functions
-	are displayed; otherwise, only the signatures of the
-	specified \textit{name} is shown (space separated).}
-
-\gretlfpycmd{show\_signatures()}\label{met:gretlpackage::show_signatures}
-\estdesc{Prints the signatures of the public functions provided
-	by the package\newline
-	in a \lgretl style.}
-\begin{lstlisting}[style=pythonstylefoot]
-.show_signatures(name: str = "")
-\end{lstlisting}
-\generaldesc{This method prints functions signatures in a \lgretl style.}
+Execute the installed sample script associated with the package. The
+implementation looks for \texttt{examples/<package>\_sample.inp} relative to
+the package directory. If this file is absent, execution raises an error.
+\modelmapto{pkg run-sample gig}
+\modelnotes{This executes \hansl code, rather than merely displaying the
+sample. The script may create variables, load data, run estimators or
+produce plots, according to its contents.}

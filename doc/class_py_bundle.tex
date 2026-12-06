@@ -1,91 +1,191 @@
 \subsection[gretl.Bundle class]{\classpybundle}\label{sec:classpybundle}
-A \gretlcmd{bundle} is a container or wrapper for various
-sorts of objects---primarily scalars, matrices, strings, arrays
-and bundles. (Yes, a \gretlcmd{bundle} can contain other bundles).\newline
-Secondarily, series and lists can be placed in bundles as well,
-but with some caveats. (Please refer to \cite{gretl_manual}.)
-A \gretlcmd{bundle} takes the form of a hash table or associative
-array: each item placed in the \gretlcmd{bundle} is associated
-with a key which can used to retrieve it subsequently.
+A \pythcode{gretl.Bundle} wraps a native \gretl bundle: a collection of
+named objects of potentially different types. It is analogous to a Python
+\pythcode{dict} with string keys, but its storage and supported value types
+are governed by \lgretl. In particular, a bundle can contain matrices and
+other bundles. Bundles are used extensively for returning estimation and
+diagnostic results, passing options to contributed packages, and exchanging
+structured data with \hansl (see \cite{gretl_manual}).
 
+Unlike a Python dictionary, a bundle does not expose the full mapping
+interface. Use subscripting to access its members, \pythcode{keys()} to
+inspect its contents, or \pythcode{to_dict()} to obtain a Python dictionary.
 
-\subsubsection{\classpybundleb constructors}
-The \classpybundle provides the following constructors:
-
-\gretlfpycmd{Bundle()}
-\estdesc{Default constructor.}
-\begin{lstlisting}[style=pythonstylefoot]
-gretl.Bundle -> gretl.Bundle
-\end{lstlisting}
-
-\gretlfpycmd{Bundle()}
-\estdesc{On-the-fly constructor.}
+\subsubsection{Construction and supported types}
+\modelapi{Bundle()}
 \begin{lstlisting}[style=pythonstylefoot]
 gretl.Bundle(**kwargs) -> gretl.Bundle
 \end{lstlisting}
-\maptof{\_(**kwargs)}{bundle}
-Example:\newline
-\pythcodef{b = gretl.Bundle(x=10, name="foo", mat=numpy.array([[1,2],[3,4]]))}
-\generaldesc{Construct a \gretlcmd{bundle} optionally initialized
-	with keyword arguments. Each keyword becomes a key in the
-	\gretlcmd{bundle}, with its value stored according to type
-	(\pythcode{bool}, \pythcode{int}, \pythcode{float}, \pythcode{str},
-	\pythcode{numpy.ndarray}, \pythcode{gretl.Matrix} or another \pythcode{gretl.Bundle}).}
+Construct an empty bundle or initialize it with named values. Each keyword
+becomes a bundle key. A dictionary of initial values can be expanded using
+Python's keyword unpacking syntax.
+\modelparameters{\pythcode{**kwargs}: initial bundle members. Keys are strings;
+values must belong to one of the supported input types listed below.}
+\modelreturns{A new \pythcode{gretl.Bundle} instance.}
+\modelmapto{bundle b = _(x=10, name="foo")}
 
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\hline
+Python input & Representation on retrieval \\
+\hline
+\pythcode{bool}, \pythcode{int} & \pythcode{int} \\
+\pythcode{float} & \pythcode{float} \\
+\pythcode{str} & \pythcode{str} \\
+\pythcode{numpy.ndarray} & \pythcode{gretl.Matrix} \\
+\pythcode{gretl.Matrix} & \pythcode{gretl.Matrix} \\
+\pythcode{gretl.Bundle} & \pythcode{gretl.Bundle} \\
+\hline
+\end{tabular}
+\end{center}
 
-\subsubsection{\classpybundleb operators}
-The \classpybundle class provides the following operators:
+Boolean inputs are stored as native integers, so retrieving them does not
+necessarily reproduce the original Python type. Integers must fit in the
+native C++ integer type. Direct NumPy input supports one- and two-dimensional
+real numeric arrays of supported dtypes (\pythcode{float64},
+\pythcode{float32}, \pythcode{int32} and \pythcode{int64}); a one-dimensional
+array becomes a column matrix. For complex data, construct a complex
+\pythcode{gretl.Matrix} first rather than passing a complex NumPy array
+directly to a bundle.
 
-\gretlfpycmd{[]}
-\estdesc{Operator for accessing, assigning, or deleting a
-	\pythcode{gretl.Bundle} element stored under a given \textit{key}.}
+\begin{lstlisting}[style=pythonstyle]
+import gretl
+import numpy as np
+
+b = gretl.Bundle()
+b = gretl.Bundle(x=10, name="foo",
+                 mat=np.array([[1.0, 2.0], [3.0, 4.0]]))
+options = {"reps": 999, "quiet": True}
+b["options"] = gretl.Bundle(**options)
+print(b["mat"])
+\end{lstlisting}
+
+\modelnotes{The table describes values that can be supplied through the
+public Python constructor and assignment operator. A bundle returned by
+\lgretl or a contributed package can contain additional native types.
+Native arrays and lists are converted to Python lists where supported.
+Native series members require particular care; they are not covered by
+the input-type table above.
+The constructor is not a general recursive dictionary-to-bundle converter:
+construct nested bundles explicitly.}
+
+\subsubsection{Accessing and modifying members}
+\modelapi{[]}
 \begin{lstlisting}[style=pythonstylefoot]
 b[key] -> object
-b[key] = object
+b[key] = value
 del b[key]
 \end{lstlisting}
-\generaldesc{This operator retrieves, assigns, or deletes the
-	\pythcode{object} associated with \textit{key} in a
-	\pythcode{gretl.Bundle}. The \pythcode{object} may be one of
-	the following types:
-	\pythcode{bool}, \pythcode{int}, \pythcode{float},
-	\pythcode{str}, \pythcode{numpy.ndarray},
-	\pythcode{gretl.Matrix}, or another \pythcode{gretl.Bundle}.}
+Retrieve, insert, replace or delete a member using its string key.
+\modelparameters{\textit{key}: a string identifying the member;
+\textit{value}: an object of a supported input type.}
+\modelreturns{Retrieval returns the converted Python object. Assignment
+and deletion modify the bundle in place.}
+\modelnotes{Matrix and bundle values are copied when retrieved, rather than
+returned as writable views into the original bundle. To persist changes to a
+retrieved matrix or nested bundle, assign the modified object back to its key.
+Missing keys are reported through the native error mechanism; do not assume
+the exception is necessarily a Python \pythcode{KeyError}.}
 
+\begin{lstlisting}[style=pythonstyle]
+import gretl
 
-\subsubsection{\classpybundleb public methods}
-The \classpybundle class provides the following public methods:
-
-\gretlfpycmd{keys()}
-\estdesc{Returns the names of all elements stored in the bundle.}
-\begin{lstlisting}[style=pythonstylefoot]
-.keys() -> list
-\end{lstlisting}
-\maptof{getkeys(b)}{strings}
-\generaldesc{If the bundle is empty, an empty list is returned.}
-
-\gretlfpycmd{pop()}
-\estdesc{Removes and returns the data item stored under \textit{key},
-	if such an item is present.}
-\begin{lstlisting}[style=pythonstylefoot]
-.pop(key: str) -> object
+b = gretl.Bundle(count=10, inner=gretl.Bundle(x=1))
+b["count"] = 20
+b["label"] = "example"
+inner = b["inner"]
+inner["x"] = 2
+b["inner"] = inner
+del b["label"]
 \end{lstlisting}
 
-\gretlfpycmd{print()}\label{met:gretlbundle::print}
-\estdesc{Prints the contents of the \gretlcmd{bundle} in \gretl-style.}
+\modelapi{keys()}
 \begin{lstlisting}[style=pythonstylefoot]
-.print(tree: bool = False)
+keys() -> list[str]
 \end{lstlisting}
-\mapto[none]{print ~bundle~}
-\mapto[none]{print ~bundle~ --tree}
-\generaldesc{If \pythcode{tree=True}, the contents of nested bundles
-	are also listed. Otherwise only the top-level members of the bundle
-	are listed.}
+Return the keys of the bundle as a Python list. An empty bundle returns an
+empty list. No particular ordering is promised.
+\modelmapto{getkeys(b)}
+Use this method to iterate over the members or test whether a key exists:
+\begin{lstlisting}[style=pythonstyle]
+for key in b.keys():
+    print(key, b[key])
 
-\gretlfpycmd{to\_dict()}
-\estdesc{Converts the \gretlcmd{bundle} to a \python{} \pythcode{dict}.}
-\begin{lstlisting}[style=pythonstylefoot]
-.to_dict() -> dict
+if "count" in b.keys():
+    print(b["count"])
 \end{lstlisting}
-\generaldesc{Nested \pythcode{gretl.Bundle} objects are recursively
-	converted to \pythcode{dict} objects.}
+
+\modelapi{pop()}
+\begin{lstlisting}[style=pythonstylefoot]
+pop(key: str) -> object
+\end{lstlisting}
+Retrieve the member identified by \textit{key}, then remove it from the
+bundle. Unlike \pythcode{dict.pop()}, this method has no optional default
+argument. The returned object remains usable after removal.
+
+\subsubsection{Copying and conversion}
+\modelapi{copy.copy(b) and copy.deepcopy(b)}
+\begin{lstlisting}[style=pythonstylefoot]
+copy.copy(b) -> gretl.Bundle
+copy.deepcopy(b) -> gretl.Bundle
+\end{lstlisting}
+Both functions from Python's \pythcode{copy} module invoke the native bundle
+copy constructor and create an independently owned copy of the native
+bundle contents. Simple assignment, in contrast, creates another reference
+to the same Python object.
+
+\begin{lstlisting}[style=pythonstyle]
+import copy
+import gretl
+
+b = gretl.Bundle(x=10)
+alias = b
+alias["x"] = 20
+assert b["x"] == 20
+
+other = copy.copy(b)
+other["x"] = 30
+assert b["x"] == 20
+\end{lstlisting}
+\modelnotes{The copy protocol covers the native bundle contents; arbitrary
+Python attributes attached to the wrapper are not copied by these methods.}
+
+\modelapi{to\_dict()}
+\begin{lstlisting}[style=pythonstylefoot]
+to_dict() -> dict
+\end{lstlisting}
+Convert the bundle into a Python dictionary, with nested bundle members
+converted recursively to dictionaries.
+\modelreturns{A new \pythcode{dict}. Matrix members remain
+\pythcode{gretl.Matrix} objects; this is not a conversion to NumPy arrays or
+a JSON serialization operation. Bundle objects inside lists are not
+recursively converted by this method.}
+\begin{lstlisting}[style=pythonstyle]
+import gretl
+
+b = gretl.Bundle(x=10, nested=gretl.Bundle(y=2.5))
+d = b.to_dict()
+assert d["nested"]["y"] == 2.5
+\end{lstlisting}
+
+\subsubsection{Displaying bundle contents}
+\modelapi{print()}\label{met:gretlbundle::print}
+\begin{lstlisting}[style=pythonstylefoot]
+print(tree: bool = False) -> None
+\end{lstlisting}
+Print the contents of the bundle using the native \gretl printer.
+\modelparameters{\textit{tree}: if \pythcode{True}, include the contents of
+nested bundles in a tree representation; otherwise display the ordinary
+bundle listing.}
+\modelmapto{print b}
+\modelmapto{print b --tree}
+
+\modelapi{str(b) and repr(b)}
+\begin{lstlisting}[style=pythonstylefoot]
+str(b) -> str
+repr(b) -> str
+\end{lstlisting}
+Return the textual representation of the bundle. This is a human-readable
+listing, not a Python expression intended to recreate the object. In an
+interactive Python session, evaluating a bundle displays its representation.
