@@ -61,6 +61,9 @@ GretlMatrix::GretlMatrix (int rows, int cols, double fill, const std::string &ty
     //
     // we allocate matrix which may be filled with @fill
     //
+    // Reject negative dimensions before calling libgretl.
+    if (rows < 0 || cols < 0) handle_gretl_error(E_INVARG, "Matrix dimensions must be non-negative");
+
     enum GretlMatrixType { Real, Complex };
     GretlMatrixType dtype;
     const auto ltype = gretl4py_to_lower(type);
@@ -90,6 +93,9 @@ GretlMatrix::GretlMatrix (int rows, int cols, const std::string &dist)
     // creates a new matrix and fills it with pseudo-random
     // values from either the uniform or the standard normal distribution
     //
+    // Reject negative dimensions before calling libgretl.
+    if (rows < 0 || cols < 0) handle_gretl_error(E_INVARG, "Matrix dimensions must be non-negative");
+
     auto dist_code = dist_code_from_string(dist.substr(0, 1).c_str());
 
     if (dist_code != D_UNIFORM && dist_code != D_NORMAL) throw std::invalid_argument("unknown distribution code: '" + dist + "'");
@@ -108,11 +114,14 @@ GretlMatrix::GretlMatrix (double start, double end, double step)
     if (err) handle_gretl_error(err);
 }
 
-GretlMatrix::GretlMatrix (int n) : m_(gretl_identity_matrix_new(n))
+GretlMatrix::GretlMatrix (int n)
 {
     //
     // identity matrix
     //
+    // Validate before allocating the identity matrix.
+    if (n < 0) handle_gretl_error(E_INVARG, "Matrix dimensions must be non-negative");
+    m_ = gretl_identity_matrix_new(n);
     if (!m_) handle_gretl_error(E_ALLOC);
 }
 
@@ -181,7 +190,8 @@ GretlMatrixPtr GretlMatrix::identity (int n, std::optional<int> m)
     //
     // method which mimics I(n,m) gretl function
     //
-    //
+    // Validate the row dimension even for a zero-column result.
+    if (n < 0) handle_gretl_error(E_INVARG, "Matrix dimensions must be non-negative");
     if (!m) return std::make_shared<GretlMatrix>(n);
     int cols = *m;
 
@@ -283,9 +293,12 @@ gretl_matrix_ptr GretlMatrix::exec_slice_ (const std::string &slice_str) const
     err = private_matrix_add_as_shell(m_, tmp.c_str());
     if (err) handle_gretl_error(err);
     res.reset(generate_matrix(expr.c_str(), nullptr, &err));
-    err = user_var_delete_by_name(tmp.c_str(), nullptr);
+
+    // Remove the temporary shell without overwriting the slicing error.
+    const int cleanup_err = user_var_delete_by_name(tmp.c_str(), nullptr);
     if (err) handle_gretl_error(err);
-    if (err) handle_gretl_error(err);
+    if (cleanup_err) handle_gretl_error(cleanup_err);
+    if (!res) handle_gretl_error(E_ALLOC);
 
     return res;
 }

@@ -13,7 +13,8 @@ while the native hansl cases are an independent libgretl check.
 
 | Area | Files | Main purpose |
 | --- | --- | --- |
-| Matrix indexing and ownership | `test_matrix.py`, `test_matrix_properties.py` | Bounds, copies, slicing, NumPy conversion, property-based cases |
+| Matrix indexing and ownership | `test_matrix.py`, `test_matrix_properties.py`, `test_matrix_examples.py` | Bounds, copies, slicing, NumPy conversion, property-based cases |
+| Matrix arithmetic and interoperability campaigns | `test_matrix_arithmetic.py`, `test_matrix_interop.py`, `test_matrix_campaigns.py` | 204 arithmetic cases and 285 interop contract cases collected by pytest; 14 additional standalone probes |
 | Bundle ownership and API | `test_bundle.py` | Nested bundles, copies, value lifetime, element handling |
 | Dataset operations | `test_dataset_audit.py` | Dataset API contracts: transforms, sample, correlation, PCA, k-means |
 | Dataset test dispatch | `test_dataset_test.py` | Bounds checks and econometric tests such as `corrgm` and `runs` |
@@ -74,6 +75,45 @@ existing `run_in_subprocess()` helper and test the shared C++ state guards
 before fitting, after successful fitting and at process teardown. They
 also test several specialized estimator fit implementations. These are
 state/lifetime checks, not a proof of absence of memory leaks.
+
+### Matrix arithmetic and interoperability campaigns (December 2026)
+
+The standalone arithmetic runner contains 204 cases covering ordinary,
+reflected and in-place arithmetic, real/complex operands, matrix right
+division, numerical agreement with NumPy, and storage/identity invariants.
+All 204 passed in the December 5 Linux validation following the fix for
+real scalar in-place operations on complex matrices.
+
+The interop runner adds 299 cases: 285 contract checks (pending validation)
+and 14 exploratory probes. The latter report observed behavior rather than
+assert an established contract and are intentionally excluded from pytest.
+The contract checks cover constructors, indexing, slicing, NumPy 2's array
+protocol, ownership, labels and pandas. Some cases overlap with the original
+regression tests; those original tests are retained, including the RSS check
+and Hypothesis tests.
+
+`test_matrix_campaigns.py` adapts both standalone case registries to pytest,
+without duplicating their assertions. Native edge cases flagged for isolation
+use the installed-package subprocess guard in `conftest.py`. The standalone
+interop runner also offers an `--isolate-all` option. The interop expectations
+must be validated locally before interpreting failures as implementation bugs.
+
+```bash
+# From the repository root: collect and run the two campaigns.
+python -m pytest tests/test_matrix_campaigns.py --collect-only -q
+python -m pytest tests/test_matrix_campaigns.py -v
+
+# Run just the existing, validated arithmetic campaign.
+python -m pytest tests/test_matrix_campaigns.py -k arithmetic -v
+
+# Run the exploratory interop probes as well as the contract checks.
+python tests/test_matrix_interop.py --isolate-all
+```
+
+The interop runner requires NumPy 2; pandas checks are optional. The pytest
+adapter skips the NumPy protocol group on NumPy 1 and skips the pandas group
+if pandas is unavailable. The 489 parameterized pytest cases are in addition
+to the existing matrix test modules, not 489 distinct underlying bugs.
 
 ### Outputs versus source fixtures
 
@@ -249,8 +289,8 @@ absence of leaks. Use Valgrind/ASan for that.
 
 ### Requirements and limitations
 
-- `gretl` must be built and loadable from the repository root/build as
-  configured in `conftest.py`.
+- The installed `gretl` package must be loadable in the active Python environment,
+  as enforced by `conftest.py`.
 - The real `denmark` sample dataset must be available through
   `gretl.get_data("denmark", quiet=True)`.
 - `test_matrix_properties.py` requires the optional `hypothesis` package.
