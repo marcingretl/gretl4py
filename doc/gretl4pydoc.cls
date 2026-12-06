@@ -312,7 +312,7 @@
 		void, bundles, null, const, strings},
 	morekeywords=[4]{\$nobs, \$stopwatch, \$sysinfo, \$now, \$model, \$result,
 		\$uhat, \$yhat, \$version, \$workdir, \$h, \$ahat, \$ec, \$gretldir,
-		\$fcast, \$fcse},
+		\$fcast, \$fcse, \$system},
 	%   alsoletter={-},
 	sensitive=false,
 	morecomment=[l]{\#},
@@ -389,13 +389,25 @@
 	{~equation}{equation }9
 }
 \def\inline{\lstinline[basicstyle={\normalsize\ttfamily}]}
+
 % Colors
 % \definecolor{hanslgreen}{cmyk}{.67,0,.37,.45}
-\definecolor{hanslgreen}{cmyk}{.87,0,.91,.45}
-\definecolor{hanslred}{cmyk}{0,.75,.75,.35}
-\definecolor{hanslblue}{cmyk}{1,1,0,0} % {rgb}{0,0,1}
-\definecolor{hanslteal}{cmyk}{1,0,.45,0} %{.01,0,.45,1}
-\definecolor{hanslmagenta}{cmyk}{0,.96,0,0}
-\definecolor{hanslblack}{cmyk}{0,0,0,1}
-\definecolor{pythgreen}{cmyk}{.65,0,.65,.35}
-\definecolor{pythtype}{cmyk}{.25,.45,0,0}
+%\definecolor{hanslgreen}{cmyk}{.87,0,.91,.45}
+%\definecolor{hanslred}{cmyk}{0,.75,.75,.35}
+%\definecolor{hanslblue}{cmyk}{1,1,0,0} % {rgb}{0,0,1}
+%\definecolor{hanslteal}{cmyk}{1,0,.45,0} %{.01,0,.45,1}
+%\definecolor{hanslmagenta}{cmyk}{0,.96,0,0}
+%\definecolor{hanslblack}{cmyk}{0,0,0,1}
+%\definecolor{pythgreen}{cmyk}{.65,0,.65,.35}
+%\definecolor{pythtype}{cmyk}{.25,.45,0,0}
+%\definecolor{apiblue}{cmyk}{.65,.35,0,.60}
+% \definecolor{hanslgreen}{HTML}{008C2E}
+\definecolor{hanslgreen}{HTML}{008C00}
+\definecolor{hanslred}{HTML}{A60000}
+\definecolor{hanslblue}{HTML}{0000FF}
+\definecolor{hanslteal}{HTML}{00FF8C}
+\definecolor{hanslmagenta}{HTML}{FF0AFF}
+\definecolor{hanslblack}{HTML}{000000}
+\definecolor{pythgreen}{HTML}{00A600}
+\definecolor{pythtype}{HTML}{BF8CFF}
+\definecolor{apiblue}{HTML}{24476B}

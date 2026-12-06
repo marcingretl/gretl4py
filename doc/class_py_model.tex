@@ -13,114 +13,135 @@ Note that \classpymodel cannot be instantiated directly.
 Instead, users must create model instances using dedicated
 factory functions (see Section~\ref{sec:estimators_python}).
 
-An important distinction is that, while methods in \gretlpy
-are defined statically, most model-specific attributes are
-made available dynamically through the \gretlcmd{\$model}
-accessor. In particular, post-estimation results exposed by
-\gretl through \gretlcmd{\$model} can be accessed as attributes
-of the corresponding \classpymodel instance in \gretlpy.
-The Python class hierarchy is illustrated in Figure~\ref{fig:model_class_hierarchy}.
+The public factories, such as \pythcode{gretl.ols()} and
+\pythcode{gretl.var()}, construct model objects. Estimation is a separate
+step, performed by \pythcode{fit()}. The same Python object is returned
+by \pythcode{fit()}, so construction and estimation can be chained.
+The model retains its associated dataset.
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+# Load data and construct a model without estimating it.
+data = gretl.get_data("denmark.gdt")
+m = gretl.ols("LRM 0 LRY IBO IDE", data=data)
+assert not m.estimated
+assert m.fit() is m
+assert m.estimated
+print(m)
+coefficients = m.coeff
+\end{lstlisting}
+
+Methods and properties are supplied by the native bindings or by
+Python wrappers. Most estimation results are registered dynamically
+as attributes when estimation succeeds; they originate from the
+\gretlcmd{\$model} (or, for systems of equations, \gretlcmd{\$system})
+bundle. Their availability depends on the estimator and specification.
+Use \pythcode{dir(m)}, \pythcode{m.attrs()} or the bundle returned by
+\pythcode{m.get_bundle()} to inspect the available results.
+
+The signatures below use Python notation, including \pythcode{**options}
+for additional keyword options. The name \pythcode{Figure} denotes
+\pythcode{matplotlib.figure.Figure}; \pythcode{Self} denotes the same
+model instance in methods that return it. Hansl equivalents are included
+for reference, not as Python calling syntax.
 
 \input{gretlmodel_hierarchy}
 
 \subsubsection{\classpymodelb attributes}
 
-The \classpymodel class provides the following public attributes. Note that some attributes are available only for specific estimators.
+The properties \pythcode{dataset} and \pythcode{estimated} are native,
+read-only properties of the base class. The following list also includes
+commonly encountered result attributes. The latter are not a fixed schema:
+not every fitted model exposes every entry.
 
-\gretlfpycmd{adj\_rsq}
+\modelapi{adj\_rsq}
 \estdesc{Returns adjusted R-squared.}
 \begin{lstlisting}[style=pythonstylefoot]
 .adj_rsq -> float
 \end{lstlisting}
 
-\gretlfpycmd{aic}
+\modelapi{aic}
 \estdesc{Holds value of Akaike criterion.}
 \begin{lstlisting}[style=pythonstylefoot]
 .aic -> float
 \end{lstlisting}
 
-\gretlfpycmd{args}
-\estdesc{Options passed as \pythcode{*args}.}
-\begin{lstlisting}[style=pythonstylefoot]
-.args -> tuple
-\end{lstlisting}
-
-\gretlfpycmd{bic}
-\estdesc{Holds value of Schwartz criterion.}
+\modelapi{bic}
+\estdesc{Holds value of Schwarz information criterion.}
 \begin{lstlisting}[style=pythonstylefoot]
 .bic -> float
 \end{lstlisting}
 
-\gretlfpycmd{computed}
-\estdesc{Indicates if the model was estimated.}
-\begin{lstlisting}[style=pythonstylefoot]
-.computed -> bool
-\end{lstlisting}
+\modelapi{args and computed}
+These names occur in older documentation. They are not native properties
+of the base class. Use \pythcode{estimated} for the estimation state and
+\pythcode{get_formula()} for the model specification where supported.
 
-\gretlfpycmd{coeff}
+\modelapi{coeff}
 \estdesc{Holds coefficient estimates.}
 \begin{lstlisting}[style=pythonstylefoot]
 .coeff -> gretl.Matrix
 \end{lstlisting}
 
-\gretlfpycmd{dataset}
+\modelapi{dataset}
 \estdesc{Returns the \classpydataset instance associated with the model.}
 \begin{lstlisting}[style=pythonstylefoot]
 .dataset -> gretl.Dataset
 \end{lstlisting}
 
-\gretlfpycmd{estimated}
+\modelapi{estimated}
 \estdesc{Indicates whether the model has been estimated.}
 \begin{lstlisting}[style=pythonstylefoot]
 .estimated -> bool
 \end{lstlisting}
 
-\gretlfpycmd{hqc}
+\modelapi{hqc}
 \estdesc{Holds value of Hannan-Quinn criterion.}
 \begin{lstlisting}[style=pythonstylefoot]
 .hqc -> float
 \end{lstlisting}
 
-\gretlfpycmd{lnl}
+\modelapi{lnl}
 \estdesc{Holds the log-likelihood for the last estimated model.}
 \begin{lstlisting}[style=pythonstylefoot]
 .lnl -> float
 \end{lstlisting}
 
-\gretlfpycmd{oddsratios}
-\estdesc{Holds oddsratios for logit model (if available).}
+\modelapi{oddsratios}
+\estdesc{Odds ratios for logit models, when available.}
 \begin{lstlisting}[style=pythonstylefoot]
 .oddsratios -> list
 \end{lstlisting}
 
-\gretlfpycmd{parnames}
+\modelapi{parnames}
 \estdesc{Holds names of coefficients.}
 \begin{lstlisting}[style=pythonstylefoot]
 .parnames -> list
 \end{lstlisting}
 
-\gretlfpycmd{rsq}
+\modelapi{rsq}
 \estdesc{Holds R-squared.}
 \begin{lstlisting}[style=pythonstylefoot]
 .rsq -> float
 \end{lstlisting}
 
-\gretlfpycmd{sigma}
-\estdesc{Holds standard errors of residuals.}
+\modelapi{sigma}
+\estdesc{Estimated residual standard deviation (estimator-dependent).}
 \begin{lstlisting}[style=pythonstylefoot]
 .sigma -> float
 \end{lstlisting}
 
-\gretlfpycmd{stderr}
+\modelapi{stderr}
 \estdesc{Holds standard errors of coefficient estimates.}
 \begin{lstlisting}[style=pythonstylefoot]
 .stderr -> gretl.Matrix
 \end{lstlisting}
 
-\gretlfpycmd{tests}\label{attr:gretlmodel::tests}
+\modelapi{tests}\label{attr:gretlmodel::tests}
 \estdesc{\deprecatedv{0.70}}
 
-\gretlfpycmd{uhat}
+\modelapi{uhat}
 \estdesc{Holds model residuals.}
 \begin{lstlisting}[style=pythonstylefoot]
 .uhat -> gretl.Matrix
@@ -128,7 +149,7 @@ The \classpymodel class provides the following public attributes. Note that some
 \generaldesc{Note: in case of \gretlcmd{biprobit}\index{biprobit()},
 	\texttt{bp\_uhat} entry of \gretlcmd{\$model} bundle is returned.}
 
-\gretlfpycmd{yhat}
+\modelapi{yhat}
 \estdesc{Holds fitted values.}
 \begin{lstlisting}[style=pythonstylefoot]
 .yhat -> gretl.Matrix
@@ -138,9 +159,9 @@ The \classpymodel class provides the following public attributes. Note that some
 
 
 \subsubsection{\classpymodelb methods}
-The \classpymodel provides the following public methods:
+The following methods are available on the base model class.
 
-\gretlfpycmd{attrs()}
+\modelapi{attrs()}
 \estdesc{Prints a listing of the attributes of a model.}
 \begin{lstlisting}[style=pythonstylefoot]
 .attrs()
@@ -148,15 +169,15 @@ The \classpymodel provides the following public methods:
 \generaldesc{For scalars and short strings the values of the attributes
 	are printed, otherwise the Python type is shown.}
 
-\gretlfpycmd{fcast()}\label{met:gretlmodel::fcast}
+\modelapi{fcast()}\label{met:gretlmodel::fcast}
 \estdesc{Generate forecasts based on the estimated model,
 	optionally including standard errors, confidence intervals,
 	evaluation statistics, and graphical output.}
 \begin{lstlisting}[style=pythonstylefoot]
-.fcast(*args[, OPTS]) -> tuple[gretl.Bundle .| gretl.Matrix, matplotlib.figure.Figure .| None]
+.fcast(*args, **options) -> tuple[gretl.Bundle | gretl.Matrix, Figure | None]
 \end{lstlisting}
-\mapto[none]{fcast [startobs endobs] [vname]}
-\mapto{fcast [startobs endobs] steps-ahead [vname] --recursive}
+\modelmapto[none]{fcast [startobs endobs] [vname]}
+\modelmapto{fcast [startobs endobs] steps-ahead [vname] --recursive}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{dynamic=True}{--dynamic}{generate dynamic forecasts}
 	\item[]\maptoopt{static=True}{--static}{generate static forecasts}
@@ -292,8 +313,9 @@ Examples:\newline
 	
 	\textbf{Graphical output.}
 	
-	The \pythcode{plot} option accepts a filename or
-	\pythcode{"display"} to request graphical output.
+	The \pythcode{plot} option accepts \pythcode{"none"} to suppress
+	plotting, \pythcode{"display"} to request graphical output, or a filename
+	for the generated gnuplot script and its Python translation.
 	For multivariate models, a forecast plot can be
 	generated only when a single endogenous variable
 	is selected using \textit{vname}.
@@ -319,14 +341,32 @@ Examples:\newline
 	Forecast standard errors are not currently available
 	for nonlinear models.}
 
-\gretlfpycmd{fit()}
-\estdesc{Executes the underlying implementation of the
-	specified estimator in \gretlpy.}
+\modelapi{fit()}
+\estdesc{Estimate the model using its current specification.}
 \begin{lstlisting}[style=pythonstylefoot]
-.fit() -> self
+.fit() -> Self
 \end{lstlisting}
+\modelreturns{The same model object, with estimation results attached.}
+\modelnotes{A model that has already been estimated cannot be fitted
+again; create a new model instance to change the specification or
+re-estimate. Calling \pythcode{fit()} again raises \pythcode{RuntimeError}.
+Before estimation, methods that require results also raise an exception.}
 
-\gretlfpycmd{get\_accessor()}\label{met:gretlmodel::get_accessor}
+\modelapi{str(m) and repr(m)}
+\estdesc{Access the textual model representation.}
+\begin{lstlisting}[style=pythonstylefoot]
+str(m) -> str
+repr(m) -> str
+\end{lstlisting}
+Before estimation, both return \pythcode{"<Model: not fitted>"}.
+After estimation, \pythcode{str(m)} and \pythcode{print(m)} provide the
+stored estimation summary. The interactive representation is normally the
+same summary. For estimators other than VAR and VECM, the factory option
+\pythcode{quiet=True} suppresses this representation but does not suppress
+an explicit \pythcode{print(m)}. VAR and VECM use libgretl's own quiet
+option. Diagnostic and forecasting options of the same name are separate.
+
+\modelapi{get\_accessor()}\label{met:gretlmodel::get_accessor}
 \estdesc{This method retrieves \lgretl['s] ``dollar accessors''.}
 \begin{lstlisting}[style=pythonstylefoot]
 .get_accessor(name: str) -> object
@@ -335,59 +375,110 @@ Examples:\newline
 	to the \classpymodel instance or to general \lgretl accessors
 	(such as \gretlcmd{\$version}).}
 
-\gretlfpycmd{get\_bundle()}
+\modelapi{get\_bundle()}
 \estdesc{Returns the \lgretl \gretlcmd{\$model} bundle.}
 \begin{lstlisting}[style=pythonstylefoot]
-.get_bundle() -> gretl.Bundle
+.get_bundle() -> gretl.Bundle | None
 \end{lstlisting}
+\modelreturns{The model's result bundle, or \pythcode{None} before
+estimation. The bundle is the object retained by the model, not a
+newly computed result on each call.}
 
-\gretlfpycmd{get\_formula()}
+\modelapi{get\_formula()}
 \estdesc{Returns the model specification.}
 \begin{lstlisting}[style=pythonstylefoot]
 .get_formula() -> str
 \end{lstlisting}
+\modelnotes{The returned syntax is estimator-dependent. The system-of-equations
+implementation is currently incomplete.}
 
-\gretlfpycmd{plot()}
-\estdesc{Generates plots based on the results of the
-	\pythcode{gretl.Model} object.}
+\subsubsection{Model plotting interface}\label{sec:model-plot-api}
+
+Plotting is exposed through the \pythcode{plot} property on single-equation,
+VAR and VECM models. It is a namespace of named methods, not a callable
+method accepting a plot-type string. The following signatures describe the
+public Python API; names starting with an underscore are internal.
+
+\modelapi{Single-equation plots}
 \begin{lstlisting}[style=pythonstylefoot]
-.plot(kind: str, eqn: int = 0, multiple: bool = False, against: str = None, backend: str = None)
+.plot.residuals(xvar: str = "") -> Figure | None
+.plot.fitted_actual(xvar: str = "") -> Figure | None
+.plot.correlogram(order: int | None = None) -> Figure | None
+.plot.periodogram(bartlett: bool = False,
+    width: int | None = None, log: bool = False) -> Figure | None
+.plot.qqplot() -> Figure | None
+.plot.confidence_ellipse(first: int | str, second: int | str,
+    alpha: float = 0.05) -> Figure | None
 \end{lstlisting}
-\where{%
-	\begin{description}
-		\item[\texttt{kind}] specifies the type of plot to generate.
-			Supported values are \textit{fitted} and \textit{residuals}.
-		\item[\texttt{eqn}] specifies the equation to plot.
-			A value of \pythcode{0} (default) plots all equations or
-			dependent variables.
-		\item[\texttt{multiple}] controls whether multiple plots are
-			displayed separately or as subplots. If \pythcode{False}
-			(default), a separate figure is produced for each variable.
-			If \pythcode{True}, all plots are arranged as subplots in a single figure.
-		\item[\texttt{against}] specifies the name of a variable in the
-			dataset against which the results are plotted, instead of
-			the default time or observation index. If provided, the
-			data are sorted by this variable before plotting.
-		\item[\texttt{backend}] specifies the \texttt{matplotlib}
-			backend to use, such as \textit{TkAgg}, \textit{QtAgg}, or
-		\textit{Agg}. If \pythcode{None}, the default backend
-			selection logic is used.
-	\end{description}%
-}
-\generaldesc{The method provides a convenient way
-	to visualize fitted values or regression residuals produced by
-	the model. For models containing multiple equations or dependent
-	variables, the \pythcode{eqn} and \pythcode{multiple} arguments
-	control which equations are plotted and how the resulting figures
-	are arranged. The \pythcode{against} argument can be used to
-	replace the default observation ordering with a user-specified
-	dataset variable.}
+\modelparameters{\textit{xvar} selects an optional dataset variable for
+residual or observed-versus-fitted plots. \textit{order} is the maximum
+correlogram lag. For the periodogram, \textit{bartlett} selects Bartlett
+smoothing, \textit{width} is the optional lag-window width (requiring
+\pythcode{bartlett=True}), and \textit{log} selects a logarithmic scale.
+For the joint confidence ellipse, \textit{first} and \textit{second}
+are coefficient names or zero-based indices, and \textit{alpha} is the
+non-coverage probability.}
+\modelreturns{A Matplotlib Figure if generated, otherwise \pythcode{None}.}
 
+\begin{lstlisting}[style=pythonstylefoot]
+gretl.set_plot_auto_show(False)
+fig = m.plot.residuals()
+if fig is not None:
+    fig.savefig("residuals.png", dpi=150)
+\end{lstlisting}
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% ----------------------------------------------------------------------
-% Model_NSE methods
-% ----------------------------------------------------------------------
+\modelapi{VAR and VECM plots}
+\begin{lstlisting}[style=pythonstylefoot]
+.plot.residuals(mode: str | int = "combined",
+    equation: int = 0) -> Figure | None
+.plot.inverse_roots() -> Figure | None
+.plot.irf(targ: int | str, shock: int | str,
+    periods: int | None = None, alpha: float = 0.0,
+    error_bars: bool = False,
+    cholesky_order: str | list | None = None) -> Figure | None
+.plot.irf_combined(periods: int | None = None,
+    alpha: float = 0.0, error_bars: bool = False,
+    cholesky_order: str | list | None = None) -> Figure | None
+.plot.fevd(targ: int | str, periods: int | None = None,
+    histogram: bool = True,
+    cholesky_order: str | list | None = None) -> Figure | None
+\end{lstlisting}
+\modelparameters{For residuals, \textit{mode} selects \pythcode{"combined"}
+(or \pythcode{"c"}), \pythcode{"multiple"} (or \pythcode{"m"}), or a
+positive, one-based equation number. The separate \textit{equation}
+argument is one-based, with zero selecting all equations; it cannot be
+nonzero in multiple mode or when an equation is specified positionally.
+For IRF and FEVD plots, \textit{targ} and \textit{shock} are endogenous
+variable names or zero-based positions within the system. \textit{periods}
+selects the horizon, with \pythcode{None} using the libgretl default.
+A positive \textit{alpha} requests bootstrap confidence intervals for IRFs;
+zero omits them. \textit{error\_bars} selects error bars rather than shaded
+intervals. \textit{histogram} selects stacked bars rather than lines for FEVD.
+A non-\pythcode{None} \textit{cholesky\_order} changes the model's retained
+ordering; an empty list or string resets it.}
+\modelnotes{The indexing conventions differ: residual equation numbers
+are one-based, whereas IRF and FEVD plot positions are zero-based. Prefer
+variable names for the latter. The numerical \pythcode{m.irf()} method
+returns a matrix, not a Figure.}
+
+\begin{lstlisting}[style=pythonstylefoot]
+v = gretl.var(order=1, ylist="LRM LRY", data=data).fit()
+fig1 = v.plot.residuals("multiple")
+fig2 = v.plot.inverse_roots()
+fig3 = v.plot.irf("LRM", "LRY", periods=12)
+fig4 = v.plot.fevd("LRM", periods=12)
+\end{lstlisting}
+
+\modelapi{VECM-specific plots}
+\begin{lstlisting}[style=pythonstylefoot]
+.plot.ec_plot() -> Figure | None
+\end{lstlisting}
+Plot the estimated error-correction terms. A single term is plotted for
+rank one; higher ranks display all terms in one Figure.
+
+Automatic display is controlled independently by
+\pythcode{gretl.set\_plot\_auto\_show()}. Availability of a particular
+plot may depend on the dataset or the fitted model.
 
 \subsubsection{\pythcodeb{gretl.Model\_NSE} methods}
 The \pythcode{gretl.Model_NSE} class provides methods common to
@@ -396,7 +487,7 @@ methods are documented separately below. Their availability depends on
 the estimator class and, in some cases, on properties of the dataset or
 the fitted model.
 
-\gretlfpycmd{anova()}\label{met:gretlmodel_nse::anova}
+\modelapi{anova()}\label{met:gretlmodel_nse::anova}
 \estdesc{This method performs an analysis of variance (ANOVA)
 	for an estimated OLS model.}
 \begin{lstlisting}[style=pythonstylefoot]
@@ -411,37 +502,41 @@ the fitted model.
 	using ordinary least squares (\classpymodel OLS).
 	No value is returned.}
 
-\gretlfpycmd{bootstrap()}\label{met:gretlmodel_nse::bootstrap}
+\modelapi{bootstrap()}\label{met:gretlmodel_nse::bootstrap}
 \estdesc{This method performs bootstrap inference for a selected
 	coefficient of an\newline estimated single-equation model
 	via OLS or WLS only.}
 \begin{lstlisting}[style=pythonstylefoot]
-.bootstrap(coefficient: int | str, reps: int = 1000, alpha: float = 0.05,
+.bootstrap(coefficient: int | str, *, reps: int = 1000, alpha: float = 0.05,
 	statistic: str = "ci", method: str = "residuals", plot: bool = False,
-	save: str | None = None) -> matplotlib.figure.Figure .| None
+	save: str | None = None) -> Figure | None
 \end{lstlisting}
-\generaldesc{The method performs bootstrap inference using the
-	native \lgretl implementation. The \texttt{coefficient}
-	argument identifies the coefficient to be analyzed, either
-	by its numerical index or by its name.
-	
-	The \texttt{reps} argument specifies the number of bootstrap
-	replications, while \texttt{alpha} determines the significance
-	level. The \texttt{statistic} argument selects the type of
-	bootstrap inference, and \texttt{method} specifies the
-	resampling procedure.
-	
-	Bootstrap results are printed using the standard \lgretl
-	output mechanism. Setting \pythcode{plot=True} generates a
-	graphical representation of the bootstrap distribution
-	through \texttt{gptranslate} and the Matplotlib backend.
-	
-	If graphical output is requested, the method returns a
-	Matplotlib figure object. Otherwise, \texttt{None} is returned.
-	The optional \texttt{save} argument specifies a filename
-	for saving the generated plot.}
+\modelparameters{\textit{coefficient} is a zero-based coefficient index
+or an unambiguous parameter name. All remaining arguments are keyword-only.
+\textit{reps} must be positive and \textit{alpha} must lie strictly
+between zero and one.}
 
-\gretlfpycmd{confidence\_intervals()}\label{met:gretlmodel_nse::confidence_intervals}
+\begin{description}
+  \item[\pythcode{statistic}] \pythcode{"ci"} for percentile confidence
+  intervals, \pythcode{"studentized"} for studentized inference, or
+  \pythcode{"pvalue"} for a bootstrap p-value.
+  \item[\pythcode{method}] \pythcode{"residuals"}, \pythcode{"pairs"},
+  \pythcode{"wild"}, or \pythcode{"normal"} for the respective
+  resampling procedure.
+  \item[\pythcode{plot}] Request a kernel-density plot of the bootstrap
+  distribution.
+  \item[\pythcode{save}] Optional filename for saving the bootstrap
+  replication data (GDT), not the figure.
+\end{description}
+\modelreturns{The generated Figure, if available and requested;
+otherwise \pythcode{None}. The inference results are printed.}
+\begin{lstlisting}[style=pythonstylefoot]
+fig = m.bootstrap("IBO", reps=1999, plot=True)
+if fig is not None:
+    fig.savefig("bootstrap.png")
+\end{lstlisting}
+
+\modelapi{confidence\_intervals()}\label{met:gretlmodel_nse::confidence_intervals}
 \estdesc{This method computes and displays 95\% confidence intervals\newline
 	for the estimated model coefficients.}
 \begin{lstlisting}[style=pythonstylefoot]
@@ -453,12 +548,12 @@ the fitted model.
 	containing the confidence interval results for further analysis
 	in Python.}
 
-\gretlfpycmd{restrict()}
+\modelapi{restrict()}
 \estdesc{Imposes a set of (usually linear) restrictions on the model.}
 \begin{lstlisting}[style=pythonstylefoot]
-.restrict(impose: list[, OPTS]) -> gretl.Bundle
+.restrict(impose: list, **options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{restrict impose end restrict}
+\modelmapto{restrict impose end restrict}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print restricted estimates}
 	\item[]\maptoopt{silent=True}{--silent}{don't print anything}
@@ -471,49 +566,51 @@ the fitted model.
 	its p-value (\gretlcmd{pvalue}), and the printed output
 	(\gretlcmd{summary}).}
 
-\gretlfpycmd{save\_uhat()}
+\modelapi{save\_uhat()}
 \estdesc{Adds residuals to the dataset under the given name.}
 \begin{lstlisting}[style=pythonstylefoot]
 .save_uhat(name: str = '') -> str
 \end{lstlisting}
-\mapto[none]{name = \$uhat}
+\modelmapto[none]{name = \$uhat}
 \generaldesc{If \textit{name} is not provided, the generated series
 	is named according to the \lgretl naming convention. The
 	interpretation of the residuals depends on the estimator. For
 	example, for an ARMA model they are one-step-ahead forecast
 	errors, while for a probit model they are generalized residuals.}
 
-\gretlfpycmd{save\_uhat\_sq()}
+\modelapi{save\_uhat\_sq()}
 \estdesc{Adds squared residuals to the dataset under the given name.}
 \begin{lstlisting}[style=pythonstylefoot]
 .save_uhat_sq(name: str = '') -> str
 \end{lstlisting}
-\mapto[none]{name = \$uhat\^2}
+\modelmapto[none]{name = \$uhat\^2}
 \generaldesc{If \textit{name} is not provided, the generated series
-	is named according to the \lgretl naming convention.}
+	is named according to the \lgretl naming convention. The method
+	returns the name of the resulting series.}
 
-\gretlfpycmd{save\_yhat()}
+\modelapi{save\_yhat()}
 \estdesc{Adds fitted values to the dataset under the given name.}
 \begin{lstlisting}[style=pythonstylefoot]
 .save_yhat(name: str = '') -> str
 \end{lstlisting}
-\mapto[none]{name = \$yhat}
+\modelmapto[none]{name = \$yhat}
 \generaldesc{If \textit{name} is not provided, the generated series
-	is named according to the \lgretl naming convention.}
+	is named according to the \lgretl naming convention. The method
+	returns the name of the resulting series.}
 
-\gretlfpycmd{oddsratio()}
+\modelapi{oddsratio()}
 \estdesc{\deprecatedv{0.70}}
 \begin{lstlisting}[style=pythonstylefoot]
 .oddsratio()
 \end{lstlisting}
 
-\gretlfpycmd{test()}\label{met:gretlmodel::test}
+\modelapi{test()}\label{met:gretlmodel::test}
 \estdesc{\deprecatedv{0.70}}
 
 
 
-\subsubsection{\pythcodeb{gretl.Model\_VAR} methods}
-\gretlfpycmd{set\_cholesky\_order()}\label{met:gretlmodelvar::set_cholesky_order}
+\subsubsection{\pythcodeb{gretl.Model\_var} methods}
+\modelapi{set\_cholesky\_order()}\label{met:gretlmodelvar::set_cholesky_order}
 \estdesc{This method sets the Cholesky ordering of endogenous variables\newline
 	in an estimated VAR or VECM model.}
 \begin{lstlisting}[style=pythonstylefoot]
@@ -563,6 +660,22 @@ For example, \pythcode{xdepend()} is available for
 estimation using panel data. The requirement that the underlying
 dataset is actually panel data is checked at run time.
 
+\paragraph{Working with diagnostic results.}
+The named diagnostic methods return result bundles; use the returned
+object instead of relying on the historical \pythcode{tests} attribute.
+Common keys include \pythcode{"type"}, \pythcode{"options"},
+\pythcode{"summary"}, \pythcode{"test"} and \pythcode{"pvalue"};
+individual diagnostics may omit keys or provide additional results.
+Tests that generate figures can return a pair instead of a bare bundle.
+Automatic variable selection through \pythcode{add()} or \pythcode{omit()}
+returns a pair containing the diagnostic bundle and a newly fitted model.
+
+\begin{lstlisting}[style=pythonstylefoot]
+r = m.reset(silent=True)
+print(r["test"], r["pvalue"])
+result = m.cusum(plot="none")
+\end{lstlisting}
+
 Table~\ref{tab:model-method-availability} summarizes estimator-level
 availability. A check mark indicates that the method is exposed by the
 corresponding model class; it does not imply that all possible uses of
@@ -597,7 +710,7 @@ the method are valid for every fitted model of that class.
 			\pythcode{garch()}    & --         & --         & \checkmark & \checkmark & --         & --         & --         & --         & \checkmark \\
 			\pythcode{mpols()}    & \checkmark & --         & \checkmark & \checkmark & --         & \checkmark & \checkmark & \checkmark & \checkmark \\
 			\pythcode{panel()}    & \checkmark & \checkmark & \checkmark & \checkmark & --         & --         & \checkmark & \checkmark & \checkmark \\
-			\pythcode{ivreg()}    & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & --         & \checkmark & \checkmark & \checkmark \\
+			\pythcode{tsls()}    & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & --         & \checkmark & \checkmark & \checkmark \\
 			\pythcode{hsk()}      & \checkmark & --         & \checkmark & \checkmark & --         & \checkmark & \checkmark & \checkmark & \checkmark \\
 			\pythcode{intreg()}   & \checkmark & --         & \checkmark & \checkmark & --         & \checkmark & --         & --         & \checkmark \\
 			\pythcode{midasreg()} & --         & --         & \checkmark & \checkmark & --         & --         & --         & --         & -- \\
@@ -657,17 +770,21 @@ Several entries are subject to additional run-time conditions. In
 particular, panel-data diagnostics require a panel dataset, while some
 time-series diagnostics require time-series data or impose restrictions
 on the specification of the fitted model.
+The residual correlogram is available for the single-equation estimators
+in the general diagnostics table except panel, dynamic panel, MLE and GMM;
+it is not available for BIPROBIT or VAR/VECM. BIPROBIT is not included in
+the table because the generic diagnostic wrappers are not attached to it.
 
 
 % ----------------------------------------------------------------------
 % Individual diagnostic and specification methods
 % ----------------------------------------------------------------------
-\gretlfpycmd{add()}
+\modelapi{add()}
 \estdesc{Test or select variables for addition to the model.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add(varlist: str | list[, OPTS]) -> gretl.Bundle | tuple[gretl.Bundle, gretl.Model]
+.add(varlist: str | list, **options) -> gretl.Bundle | tuple[gretl.Bundle, gretl.Model]
 \end{lstlisting}
-\mapto{add ~varlist}
+\modelmapto{add ~varlist}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{lm=True}{--lm}{perform an LM test instead of estimating an augmented model}
 	\item[]\maptoopt{auto="AIC"}{--auto=AIC}{perform forward selection using AIC}
@@ -686,20 +803,18 @@ on the specification of the fitted model.
 	forward stepwise selection using AIC, BIC, HQC, or a significance
 	level as the selection criterion. The \pythcode{lm} and
 	\pythcode{auto} options are available for OLS models only and cannot
-	be combined. By default, the augmented model replaces the original
-	model as the current model; with \pythcode{lm=True}, the original
-	model is retained. When \pythcode{auto} is specified, the method
+	be combined. The default operation returns a diagnostic bundle; it is not a factory for a new Python model. With \pythcode{lm=True}, only the LM test is performed. When \pythcode{auto} is specified, the method
 	returns a tuple containing the test results as a
 	\pythcode{gretl.Bundle} and the selected model as a
 	\pythcode{gretl.Model}.}
 
-\gretlfpycmd{arch()}\label{met:gretlmodelnse::arch}
+\modelapi{arch()}\label{met:gretlmodelnse::arch}
 \estdesc{Tests the model residuals for autoregressive conditional
 	heteroskedasticity (ARCH).}
 \begin{lstlisting}[style=pythonstylefoot]
-.arch(order: int | None = None[, OPTS]) -> gretl.Bundle
+.arch(order: int | None = None, **options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{modtest [ order ] --arch}
+\modelmapto{modtest [ order ] --arch}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print details}
 	\item[]\maptoopt{silent=True}{--silent}{don't print anything}
@@ -708,12 +823,12 @@ on the specification of the fitted model.
 	no ARCH effects up to the specified lag order. If \textit{order} is
 	\pythcode{None}, the periodicity of the data is used.}
 
-\gretlfpycmd{autocorr()}\label{met:gretlmodelnse::autocorr}
+\modelapi{autocorr()}\label{met:gretlmodelnse::autocorr}
 \estdesc{Test for serial correlation.}
 \begin{lstlisting}[style=pythonstylefoot]
-.autocorr(order: int | None = None[, OPTS]) -> gretl.Bundle
+.autocorr(order: int | None = None, **options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{modtest [ order ] --autocorr}
+\modelmapto{modtest [ order ] --autocorr}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print details}
 	\item[]\maptoopt{silent=True}{--silent}{don't print anything}
@@ -724,12 +839,12 @@ on the specification of the fitted model.
 	used. For OLS models the LMF test is used; for models estimated by
 	two-stage least squares, Godfrey's test is used.}
 
-\gretlfpycmd{bkw()}
+\modelapi{bkw()}
 \estdesc{Belsley--Kuh--Welsch diagnostics for collinearity.}
 \begin{lstlisting}[style=pythonstylefoot]
-.bkw([OPTS]) -> gretl.Bundle
+.bkw(**options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{bkw}
+\modelmapto{bkw}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print anything}
 \end{itemize}
@@ -738,12 +853,12 @@ on the specification of the fitted model.
 	a more detailed analysis of collinearity than variance inflation
 	factors.}
 
-\gretlfpycmd{breusch\_pagan()}
+\modelapi{breusch\_pagan()}
 \estdesc{Breusch--Pagan test for heteroskedasticity.}
 \begin{lstlisting}[style=pythonstylefoot]
-.breusch_pagan(robust: bool = False[, OPTS]) -> gretl.Bundle
+.breusch_pagan(robust: bool = False, **options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{modtest --breusch-pagan}
+\modelmapto{modtest --breusch-pagan}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{robust=True}{--robust}{use the Koenker robust variance estimator}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print details}
@@ -754,12 +869,12 @@ on the specification of the fitted model.
 	Koenker (1981) is used, making the test less sensitive to the
 	assumption of normality.}
 
-\gretlfpycmd{chow()}
+\modelapi{chow()}
 \estdesc{Chow test for structural stability.}
 \begin{lstlisting}[style=pythonstylefoot]
-.chow(target: str[, OPTS]) -> gretl.Bundle
+.chow(target: str, **options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{chow}
+\modelmapto{chow}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{dummy=True}{--dummy}{interpret \pythcode{target} as the name of a dummy variable}
 	\item[]\maptoopt{quiet=True}{--quiet}{suppress estimates for the augmented model}
@@ -772,12 +887,12 @@ on the specification of the fitted model.
 	The \pythcode{limit_to} option restricts the test to a
 	specified subset of regressors.}
 
-\gretlfpycmd{coeffsum()}
+\modelapi{coeffsum()}
 \estdesc{Test the sum of selected model coefficients.}
 \begin{lstlisting}[style=pythonstylefoot]
-.coeffsum(varlist: str | list[, OPTS]) -> gretl.Bundle
+.coeffsum(varlist: str | list, **options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{coeffsum ~varlist}
+\modelmapto{coeffsum ~varlist}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{suppress printed output}
 \end{itemize}
@@ -788,12 +903,12 @@ on the specification of the fitted model.
 	which jointly tests whether the selected coefficients are all zero,
 	this test concerns their sum.}
 
-\gretlfpycmd{comfac()}
+\modelapi{comfac()}
 \estdesc{Test of the common factor restriction in $AR(1)$ models.}
 \begin{lstlisting}[style=pythonstylefoot]
-.comfac([OPTS]) -> gretl.Bundle
+.comfac(**options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{modtest --comfac}
+\modelmapto{modtest --comfac}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print details}
 	\item[]\maptoopt{silent=True}{--silent}{don't print anything}
@@ -803,12 +918,28 @@ on the specification of the fitted model.
 	the form of a relatively unrestricted dynamic model, which is used
 	to test the common factor restriction implicit in the $AR(1)$ specification.}
 
-\gretlfpycmd{cusum()}\label{met:gretlmodel::cusum}
+\modelapi{corrgm()}
+\estdesc{Compute the correlogram of the model residuals.}
+\begin{lstlisting}[style=pythonstylefoot]
+.corrgm(order: int = 0, **options) -> gretl.Bundle | tuple[gretl.Bundle, Figure]
+\end{lstlisting}
+\modelparameters{\textit{order} is the maximum lag; zero requests the
+libgretl default. Options include \pythcode{quiet}, \pythcode{acf\_only},
+\pythcode{bartlett}, and \pythcode{plot}.}
+\modelreturns{A bundle with the diagnostic results, or a pair containing
+that bundle and a Figure if a figure is generated. The Ljung--Box statistic
+for ARMA residuals adjusts the degrees of freedom for estimated ARMA
+coefficients. The model must be fitted on time-series data.}
+\begin{lstlisting}[style=pythonstylefoot]
+r = m.corrgm(12, plot="none")
+\end{lstlisting}
+
+\modelapi{cusum()}\label{met:gretlmodel::cusum}
 \estdesc{Perform the CUSUM or CUSUMSQ test for parameter stability.}
 \begin{lstlisting}[style=pythonstylefoot]
-.cusum([OPTS]) -> tuple[gretl.Bundle, matplotlib.figure.Figure .| None]
+.cusum(**options) -> gretl.Bundle | tuple[gretl.Bundle, Figure]
 \end{lstlisting}
-\mapto{cusum}
+\modelmapto{cusum}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{squares=True}{--squares}{perform the CUSUMSQ test}
 	\item[]\maptoopt{quiet=True}{--quiet}{print only the Harvey--Collier test}
@@ -817,7 +948,7 @@ on the specification of the fitted model.
 Examples:\newline
 \pythcodef{r1, fig1 = model.cusum(plot='display')}\\
 \pythcodef{r2, fig2 = model.cusum(squares=True, plot='display')}\\
-\pythcodef{r3, fig3 = model.cusum(quiet=True, plot='none')}
+\pythcodef{r3 = model.cusum(quiet=True, plot='none')}
 \generaldesc{Performs the cumulative sum (CUSUM) test for
 	parameter stability following the estimation of a model
 	by ordinary least squares (OLS). The test is based on
@@ -852,23 +983,20 @@ Examples:\newline
 	Graphical output is controlled by the \texttt{plot}
 	option. The supported values are \texttt{"none"}
 	(suppress the plot), \texttt{"display"} (request
-	graphical output), or a filename to which the plot
-	is saved. If the option is omitted, plotting follows
+	graphical output), or a filename for the gnuplot script and its Python translation. If the option is omitted, plotting follows
 	the current \lgretl execution mode. The automatic
 	display of generated Matplotlib figures is controlled
 	separately by \pythcode{gretl.set\_plot\_auto\_show()}.
 	
-	The method returns a tuple containing a \classpybundle
-	with the test results and an optional Matplotlib Figure.
-	If no figure is returned, the second element of the
-	tuple is \pythcode{None}.}
+	The method returns a \classpybundle alone if no Figure is generated; otherwise it returns a pair containing the bundle and the Figure.
+	}
 
-\gretlfpycmd{groupwise\_heteroskedasticity()}
+\modelapi{groupwise\_heteroskedasticity()}
 \estdesc{Test for groupwise heteroskedasticity in panel data.}
 \begin{lstlisting}[style=pythonstylefoot]
-.groupwise_heteroskedasticity([OPTS]) -> gretl.Bundle
+.groupwise_heteroskedasticity(**options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{modtest --panel}
+\modelmapto{modtest --panel}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print details}
 	\item[]\maptoopt{silent=True}{--silent}{don't print anything}
@@ -878,12 +1006,12 @@ Examples:\newline
 	heteroskedasticity. This test is available only for models estimated
 	on panel data.}
 
-\gretlfpycmd{leverage()}\label{met:gretlmodel::leverage}
+\modelapi{leverage()}\label{met:gretlmodel::leverage}
 \estdesc{Compute leverage and influence diagnostics for an OLS model.}
 \begin{lstlisting}[style=pythonstylefoot]
-.leverage([, OPTS]) -> tuple[gretl.Bundle, matplotlib.figure.Figure .| None]
+.leverage(**options) -> gretl.Bundle | tuple[gretl.Bundle, Figure]
 \end{lstlisting}
-\mapto{leverage}
+\modelmapto{leverage}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{save=True}{--save}{save leverage, influence, and DFFITS series}
 	\item[]\maptoopt{overwrite=True}{--overwrite}{overwrite existing series}
@@ -892,8 +1020,8 @@ Examples:\newline
 \end{itemize}
 Examples:\newline
 \pythcodef{r1, fig1 = model.leverage(plot='display')}\\
-\pythcodef{r2, fig2 = model.leverage(save=True, quiet=True)}\\
-\pythcodef{r3, fig3 = model.leverage(plot='none')}
+\pythcodef{r2, fig2 = model.leverage(save=True, quiet=True, plot="display")}\\
+\pythcodef{r3 = model.leverage(plot='none')}
 \generaldesc{Computes leverage and influence diagnostics following
 	the estimation of an ordinary least squares (OLS) model.
 	For each observation in the estimation sample, the method
@@ -941,24 +1069,20 @@ Examples:\newline
 	
 	Graphical output is controlled by the \pythcode{plot} option.
 	The supported values are \texttt{"none"} (suppress the plot),
-	\texttt{"display"} (request graphical output), or a filename
-	to which the plot is saved. If the option is omitted,
+	\texttt{"display"} (request graphical output), or a filename for the gnuplot script and its Python translation. If the option is omitted,
 	plotting follows the current \lgretl execution mode.
 	The automatic display of generated Matplotlib figures is
 	controlled separately by \pythcode{gretl.set\_plot\_auto\_show()}.
 	
-	The method returns a tuple containing the \classpybundle
-	with diagnostic results and an optional Matplotlib Figure.
-	If no figure is returned, the second element is
-	\pythcode{None}.}
+	The method returns a \classpybundle alone if no Figure is generated; otherwise it returns a pair containing the bundle and the Figure.}
 
-\gretlfpycmd{nonlinearity()}
+\modelapi{nonlinearity()}
 \estdesc{LM test for nonlinearity of the model.}
 \begin{lstlisting}[style=pythonstylefoot]
-.nonlinearity(mode: str[, OPTS]) -> gretl.Bundle
+.nonlinearity(mode: str, **options) -> gretl.Bundle
 \end{lstlisting}
-\mapto[none]{modtest --logs}
-\mapto[]{modtest --squares}
+\modelmapto[none]{modtest --logs}
+\modelmapto[]{modtest --squares}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print details}
 	\item[]\maptoopt{silent=True}{--silent}{don't print anything}
@@ -969,12 +1093,12 @@ Examples:\newline
 	auxiliary regression. The test is generally available for models
 	estimated by OLS.}
 
-\gretlfpycmd{normality()}\label{met:gretlmodelnse::normality}
+\modelapi{normality()}\label{met:gretlmodelnse::normality}
 \estdesc{Test for normality of residuals.}
 \begin{lstlisting}[style=pythonstylefoot]
-.normality([OPTS]) -> gretl.Bundle
+.normality(**options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{modtest --normality}
+\modelmapto{modtest --normality}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print details}
 	\item[]\maptoopt{silent=True}{--silent}{don't print anything}
@@ -984,14 +1108,14 @@ Examples:\newline
 	The test statistic and its p-value are recorded on successful
 	completion.}
 
-\gretlfpycmd{omit()}
+\modelapi{omit()}
 \estdesc{Test or select variables for omission from the model.}
 \begin{lstlisting}[style=pythonstylefoot]
-.omit(varlist: str | list[, OPTS]) -> gretl.Bundle | tuple[gretl.Bundle, gretl.Model]
+.omit(varlist: str | list | None = None, **options) -> gretl.Bundle | tuple[gretl.Bundle, gretl.Model]
 \end{lstlisting}
-\mapto[none]{omit ~varlist}
-\mapto[none]{omit --auto=BIC}
-\mapto{omit --auto=0.05}
+\modelmapto[none]{omit ~varlist}
+\modelmapto[none]{omit --auto=BIC}
+\modelmapto{omit --auto=0.05}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{test_only=True}{--test-only}{perform the test without replacing the current model}
 	\item[]\maptoopt{chi_square=True}{--chi-square}{use the chi-square rather than F form of the Wald test}
@@ -1006,8 +1130,7 @@ Examples:\newline
 \generaldesc{By default, a joint Wald test of the null hypothesis that
 	the coefficients on the variables specified in \pythcode{varlist}
 	are zero is performed and the corresponding reduced model is
-	estimated. With \pythcode{test_only=True}, the original model is
-	retained. Alternatively, \pythcode{auto} invokes backward stepwise
+	estimated. With \pythcode{test_only=True}, only the test is requested. The ordinary test returns a bundle, not a new Python model. Alternatively, \pythcode{auto} invokes backward stepwise
 	selection, eliminating variables sequentially until no further
 	improvement according to AIC, BIC, HQC, or a specified significance
 	level is possible. If no selection criterion is specified, a
@@ -1016,12 +1139,12 @@ Examples:\newline
 	as a \pythcode{gretl.Bundle} and the selected model as a
 	\pythcode{gretl.Model}.}
 
-\gretlfpycmd{panspec()}
+\modelapi{panspec()}
 \estdesc{Performs panel specification tests.}
 \begin{lstlisting}[style=pythonstylefoot]
-.panspec([OPTS]) -> gretl.Bundle
+.panspec(**options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{panspec}
+\modelmapto{panspec}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{nerlove=True}{--nerlove}{use Nerlove method for random effects}
 	\item[]\maptoopt{matrix\_diff=True}{--matrix_diff}{use matrix-difference method for Hausman test}
@@ -1037,12 +1160,12 @@ Examples:\newline
 	Wald, Breusch--Pagan, and Hausman tests.}
 
 
-\gretlfpycmd{qlrtest()}\label{met:gretlmodel::qlrtest}
+\modelapi{qlrtest()}\label{met:gretlmodel::qlrtest}
 \estdesc{Perform the Quandt likelihood ratio (QLR) test for a structural break.}
 \begin{lstlisting}[style=pythonstylefoot]
-	.qlrtest([, OPTS]) -> tuple[gretl.Bundle, matplotlib.figure.Figure | None]
+	.qlrtest(**options) -> gretl.Bundle | tuple[gretl.Bundle, Figure]
 \end{lstlisting}
-\mapto{qlrtest}
+\modelmapto{qlrtest}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{limit\_to=list}{--limit-to=list}{limit the test to a subset of regressors}
 	\item[]\maptoopt{plot=mode-or-filename}{--plot}{control graphical output}
@@ -1051,7 +1174,7 @@ Examples:\newline
 Examples:\newline
 \pythcodef{r1, fig1 = model.qlrtest(plot='display')}\\
 \pythcodef{r2, fig2 = model.qlrtest(limit\_to='L', plot='display')}\\
-\pythcodef{r3, fig3 = model.qlrtest(quiet=True, plot='none')}
+\pythcodef{r3 = model.qlrtest(quiet=True, plot='none')}
 \generaldesc{Performs the Quandt likelihood ratio (QLR) test for
 	a structural break at an unknown point in time, following
 	the estimation of an ordinary least squares (OLS) model
@@ -1084,29 +1207,26 @@ Examples:\newline
 	Graphical output is controlled by the \pythcode{plot}
 	option. The supported values are \pythcode{"none"}
 	(suppress the plot), \pythcode{"display"} (request
-	graphical output), or a filename to which the plot
-	is saved. If the option is omitted, plotting follows
+	graphical output), or a filename for the gnuplot script and its Python translation. If the option is omitted, plotting follows
 	the current \lgretl execution mode. The automatic
 	display of generated Matplotlib figures is controlled
 	separately by \pythcode{gretl.set\_plot\_auto\_show()}.
 	
-	The method returns a tuple containing a \classpybundle
-	with the test results and an optional Matplotlib Figure.
+	The method returns a \classpybundle alone if no Figure is generated; otherwise it returns a pair containing the bundle and the Figure.
 	The \classpybundle includes the QLR statistic under
 	the key \pythcode{"test"}, its asymptotic p-value under
 	\pythcode{"pvalue"}, and the observation index at which
 	the statistic is maximized under \pythcode{"qlrbreak"}.
 	The printed results are available under \pythcode{"summary"}.
 	
-	If no figure is returned, the second element of the
-	tuple is \pythcode{None}.}
+	}
 
-\gretlfpycmd{reset()}
+\modelapi{reset()}
 \estdesc{Ramsey RESET (regression equation specification error test).}
 \begin{lstlisting}[style=pythonstylefoot]
-.reset([OPTS]) -> gretl.Bundle
+.reset(**options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{reset}
+\modelmapto{reset}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print the auxiliary regression}
 	\item[]\maptoopt{silent=True}{--silent}{don't print anything}
@@ -1122,12 +1242,12 @@ Examples:\newline
 	standard errors are used automatically if the original model was
 	estimated with robust standard errors.}
 
-\gretlfpycmd{vif()}
+\modelapi{vif()}
 \estdesc{Variance inflation factors for the model regressors.}
 \begin{lstlisting}[style=pythonstylefoot]
-.vif([OPTS]) -> gretl.Bundle
+.vif(**options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{vif}
+\modelmapto{vif}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print anything}
 \end{itemize}
@@ -1138,13 +1258,13 @@ Examples:\newline
 	greater than 10 is sometimes used as a diagnostic threshold. The
 	resulting VIFs are also available as a column vector.}
 
-\gretlfpycmd{white()}
+\modelapi{white()}
 \estdesc{White's test for heteroskedasticity.}
 \begin{lstlisting}[style=pythonstylefoot]
-.white(white_nocross: bool = False[, OPTS]) -> gretl.Bundle
+.white(white_nocross: bool = False, **options) -> gretl.Bundle
 \end{lstlisting}
-\mapto[none]{modtest --white}
-\mapto[]{modtest --white-nocross}
+\modelmapto[none]{modtest --white}
+\modelmapto[]{modtest --white-nocross}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print the auxiliary regression}
 	\item[]\maptoopt{silent=True}{--silent}{don't print anything}
@@ -1156,12 +1276,12 @@ Examples:\newline
 	estimated by two-stage least squares, the standard White test is
 	replaced by the HET1 test of Pesaran and Taylor (1999).}
 
-\gretlfpycmd{xdepend()}
+\modelapi{xdepend()}
 \estdesc{Test for cross-sectional dependence in panel data.}
 \begin{lstlisting}[style=pythonstylefoot]
-.xdepend([OPTS]) -> gretl.Bundle
+.xdepend(**options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{modtest --xdepend}
+\modelmapto{modtest --xdepend}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print details}
 	\item[]\maptoopt{silent=True}{--silent}{don't print anything}
@@ -1181,27 +1301,29 @@ are therefore documented separately below.
 
 
 \subsubsection{\pythcodeb{gretl.Model_panel}}
-\gretlfpycmd{save\_ahat()}
+\modelapi{save\_ahat()}
 \estdesc{Adds the estimates of the individual effects to the dataset
 	(fixed-effects or random-effects panel data model only).}
 \begin{lstlisting}[style=pythonstylefoot]
 .save_ahat(name: str = '') -> str
 \end{lstlisting}
-\mapto[none]{name = \$ahat}
+\modelmapto[none]{name = \$ahat}
 \generaldesc{If \textit{name} is not provided, the generated series
-	is named according to the \lgretl naming convention.}
+	is named according to the \lgretl naming convention. The method
+	returns the name of the resulting series.}
 
 
 \subsubsection{\pythcodeb{gretl.Model_garch}}
-\gretlfpycmd{save\_h()}
+\modelapi{save\_h()}
 \estdesc{Adds the estimated conditional variance to the dataset
 	under the given name (GARCH model only).}
 \begin{lstlisting}[style=pythonstylefoot]
 .save_h(name: str = '') -> str
 \end{lstlisting}
-\mapto[none]{name = \$h}
+\modelmapto[none]{name = \$h}
 \generaldesc{If \textit{name} is not provided, the generated series
-	is named according to the \lgretl naming convention.}
+	is named according to the \lgretl naming convention. The method
+	returns the name of the resulting series.}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 
@@ -1210,44 +1332,44 @@ are therefore documented separately below.
 \begin{quote}\Large\centering Note: this class is \experimental\end{quote}
 The \pythcode{gretl.Model\_nls} class provides the following public methods:
 
-\gretlfpycmd{add\_deriv()}
+\modelapi{add\_deriv()}
 \estdesc{Adds an analytical derivative of the regression function
 	with respect to a model parameter.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_deriv(line: str) -> self
+.add_deriv(line: str) -> Self
 \end{lstlisting}
-\mapto[none]{deriv line}
+\modelmapto[none]{deriv line}
 \generaldesc{The \textit{line} argument specifies a parameter followed
 	by an equals sign and an expression for the derivative. This method
 	may be called repeatedly to specify derivatives with respect to
 	successive model parameters.}
 
-\gretlfpycmd{add\_initval()}
+\modelapi{add\_initval()}
 \estdesc{Sets an initial value for a parameter of the nonlinear
 	least-squares model.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_initval(name: str, value: float) -> self
+.add_initval(varname: str, value: float) -> Self
 \end{lstlisting}
 \generaldesc{The specified value is used as the starting value of the
 	parameter in nonlinear least-squares estimation.}
 
-\gretlfpycmd{add\_params()}
+\modelapi{add\_params()}
 \estdesc{Specifies the parameters to be estimated in a nonlinear
 	least-squares model.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_params(line: str) -> self
+.add_params(line: str) -> Self
 \end{lstlisting}
-\mapto[none]{params line}
+\modelmapto[none]{params line}
 \generaldesc{This method is used when analytical derivatives are not
 	supplied. In this case the Jacobian is computed numerically.
 	Parameter names in \textit{line} may be separated by spaces or commas.}
 
-\gretlfpycmd{add\_param\_names()}\label{met:gretlmodelnls::test}
+\modelapi{add\_param\_names()}\label{met:gretlmodelnls::test}
 \estdesc{Specifies informative names for the model parameters.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_param_names(line: str) -> self
+.add_param_names(line: str) -> Self
 \end{lstlisting}
-\mapto[none]{param\_names "line"}
+\modelmapto[none]{param\_names "line"}
 \generaldesc{The names specified in \textit{line} are used when
 	displaying estimation results and do not affect the parameter names
 	used in the model specification.}
@@ -1257,52 +1379,52 @@ The \pythcode{gretl.Model\_nls} class provides the following public methods:
 \begin{quote}\Large\centering Note: this class is \experimental\end{quote}
 The \pythcode{gretl.Model\_mle} class provides the following public methods:
 
-\gretlfpycmd{add\_deriv()}
+\modelapi{add\_deriv()}
 \estdesc{Adds an analytical derivative of the log-likelihood function
 	with respect to a model parameter.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_deriv(line: str) -> self
+.add_deriv(line: str) -> Self
 \end{lstlisting}
-\mapto[none]{deriv line}
+\modelmapto[none]{deriv line}
 \generaldesc{The \textit{line} argument specifies a parameter followed
 	by an equals sign and an expression for the derivative. This method
 	may be called repeatedly to specify derivatives with respect to
 	successive model parameters.}
 
-\gretlfpycmd{add\_initval()}
+\modelapi{add\_initval()}
 \estdesc{Sets an initial value for a parameter of the maximum
 	likelihood model.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_initval(name: str, value: float) -> self
+.add_initval(varname: str, value: float) -> Self
 \end{lstlisting}
 \generaldesc{The specified value is used as the starting value of the
 	parameter in maximum likelihood estimation.}
 
-\gretlfpycmd{add\_params()}
+\modelapi{add\_params()}
 \estdesc{Specifies the parameters to be estimated in a maximum
 	likelihood model.}
 \begin{lstlisting}[style=pythonstylefoot]
-	.add_params(line: str) -> self
+	.add_params(line: str) -> Self
 \end{lstlisting}
-\mapto[none]{params line}
+\modelmapto[none]{params line}
 \generaldesc{This method is used when analytical derivatives are not
 	supplied, in which case they are computed numerically. The parameters
 	listed in \textit{line} may be scalars, vectors, or a combination
 	of the two.}
 
-\gretlfpycmd{add\_param\_names()}
+\modelapi{add\_param\_names()}
 \estdesc{Specifies informative names for the model parameters.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_param_names(line: str) -> self
+.add_param_names(line: str) -> Self
 \end{lstlisting}
 \generaldesc{See description on \pageref{met:gretlmodelnls::test}.}
 
-\gretlfpycmd{add\_statements()}
+\modelapi{add\_statements()}
 \estdesc{Adds a statement to the maximum likelihood specification.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_statements(line: str) -> self
+.add_statements(line: str) -> Self
 \end{lstlisting}
-\mapto[none]{line}
+\modelmapto[none]{line}
 \generaldesc{The statement specified by \textit{line} may be used to
 	compute auxiliary quantities required for evaluating the
 	log-likelihood function. This method may be called repeatedly
@@ -1313,56 +1435,56 @@ The \pythcode{gretl.Model\_mle} class provides the following public methods:
 \begin{quote}\Large\centering Note: this class is \experimental\end{quote}
 The \pythcode{gretl.Model\_gmm} class provides the following public methods:
 
-\gretlfpycmd{add\_initval()}
+\modelapi{add\_initval()}
 \estdesc{Sets an initial value for a parameter of the GMM model.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_initval(name: str, value: float) -> self
+.add_initval(varname: str, value: float) -> Self
 \end{lstlisting}
 \generaldesc{The specified value is used as the starting value of the
 	parameter in GMM estimation.}
 
-\gretlfpycmd{add\_orthog()}
+\modelapi{add\_orthog()}
 \estdesc{Adds a set of orthogonality conditions for GMM estimation.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_orthog(line: str) -> self
+.add_orthog(line: str) -> Self
 \end{lstlisting}
-\mapto[none]{orthog line}
+\modelmapto[none]{orthog line}
 \generaldesc{The \textit{line} argument specifies the residual or error
 	term followed by a semicolon and the associated instruments. This
 	method may be called repeatedly to add successive sets of
 	orthogonality conditions.}
 
-\gretlfpycmd{add\_params()}
+\modelapi{add\_params()}
 \estdesc{Specifies the parameters to be estimated in a GMM model.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_params(line: str) -> self
+.add_params(line: str) -> Self
 \end{lstlisting}
-\mapto{params line}
+\modelmapto{params line}
 
-\gretlfpycmd{add\_param\_names()}
+\modelapi{add\_param\_names()}
 \estdesc{Specifies informative names for the model parameters.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_param_names(line: str) -> self
+.add_param_names(line: str) -> Self
 \end{lstlisting}
 \generaldesc{See description on \pageref{met:gretlmodelnls::test}.}
 
-\gretlfpycmd{add\_statements()}
+\modelapi{add\_statements()}
 \estdesc{Adds a statement to the GMM specification.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_statements(line: str) -> self
+.add_statements(line: str) -> Self
 \end{lstlisting}
-\mapto[none]{line}
+\modelmapto[none]{line}
 \generaldesc{The statement specified by \textit{line} may be used to
 	update quantities required for evaluating the orthogonality
 	conditions. This method may be called repeatedly to add successive
 	statements.}
 
-\gretlfpycmd{add\_weights()}
+\modelapi{add\_weights()}
 \estdesc{Specifies the initial weighting matrix for GMM estimation.}
 \begin{lstlisting}[style=pythonstylefoot]
-.add_weights(line: str) -> self
+.add_weights(line: str) -> Self
 \end{lstlisting}
-\mapto[none]{weights line}
+\modelmapto[none]{weights line}
 \generaldesc{The \textit{line} argument specifies the matrix containing
 	the initial weights used in GMM estimation.}
 
@@ -1370,7 +1492,7 @@ The \pythcode{gretl.Model\_gmm} class provides the following public methods:
 \subsubsection{\pythcodeb{gretl.Model\_var} attributes}
 The \pythcode{gretl.Model\_var} class provides the following public attributes:
 
-\gretlfpycmd{irfs}
+\modelapi{irfs}
 \estdesc{\deprecatedv{0.62}}
 
 
@@ -1380,28 +1502,28 @@ following diagnostic methods. They are also available
 for \pythcode{gretl.Model\_vecm}, which inherits from
 \pythcode{gretl.Model\_var}.
 
-\gretlfpycmd{arch()}
+\modelapi{arch()}
 \estdesc{Tests the model residuals for autoregressive conditional
 	heteroskedasticity (ARCH).}
 \begin{lstlisting}[style=pythonstylefoot]
-.arch(order: int | None = None[, OPTS]) -> gretl.Bundle
+.arch(order: int | None = None, **options) -> gretl.Bundle
 \end{lstlisting}
-\mapto[none]{modtest [ order ] --arch}
+\modelmapto[none]{modtest [ order ] --arch}
 \generaldesc{For details, see the documentation of the
 	\pythcode{::arch()} method on
 	page~\pageref{met:gretlmodelnse::arch}.}
 
-\gretlfpycmd{autocorr()}
+\modelapi{autocorr()}
 \estdesc{Test for serial correlation in the model residuals.}
 \begin{lstlisting}[style=pythonstylefoot]
-.autocorr(order: int | None = None[, OPTS]) -> gretl.Bundle
+.autocorr(order: int | None = None, **options) -> gretl.Bundle
 \end{lstlisting}
-\mapto[none]{modtest [ order ] --autocorr}
+\modelmapto[none]{modtest [ order ] --autocorr}
 \generaldesc{For details, see the documentation of the
 	\pythcode{::autocorr()} method on
 	page~\pageref{met:gretlmodelnse::autocorr}.}
 
-\gretlfpycmd{irf()}\label{met:gretlmodel::irf}
+\modelapi{irf()}\label{met:gretlmodel::irf}
 \estdesc{Computes impulse response functions (IRFs) for a VAR or VECM,
 	traced out over the default forecast horizon.}
 \begin{lstlisting}[style=pythonstylefoot]
@@ -1409,31 +1531,31 @@ for \pythcode{gretl.Model\_vecm}, which inherits from
 \end{lstlisting}
 \maptof{irf(target, shock, alpha)}{matrix}
 \generaldesc{The \textit{target} and \textit{shock} arguments may be
-	specified either as variable names or as 1-based indices of the
-	endogenous variables in the system. A value of \texttt{0} denotes
-	``all'' variables. The responses (expressed in the units of the
+	specified as endogenous variable names or zero-based indices within the
+	system. For example, zero selects the first endogenous variable, not
+	all variables. Variable names are recommended. The responses (expressed in the units of the
 	target variable) correspond to a one-standard-deviation innovation
 	in the shock variable. If \textit{alpha} is given a suitable
 	positive value, the estimates include a $1-\alpha$ confidence
 	interval (for example, \texttt{alpha=0.1} yields a 90\% interval).}
 
-\gretlfpycmd{normality()}
+\modelapi{normality()}
 \estdesc{Test for normality of the model residuals.}
 \begin{lstlisting}[style=pythonstylefoot]
-.normality([OPTS]) -> gretl.Bundle
+.normality(**options) -> gretl.Bundle
 \end{lstlisting}
-\mapto[none]{modtest --normality}
+\modelmapto[none]{modtest --normality}
 \generaldesc{For details, see the documentation of the
 	\pythcode{::normality()} method on
 	page~\pageref{met:gretlmodelnse::normality}.}
 
-\gretlfpycmd{save\_uhat()}
+\modelapi{save\_uhat()}
 \estdesc{Adds residuals from the specified equation to the dataset
 	under the given name.}
 \begin{lstlisting}[style=pythonstylefoot]
 .save_uhat(eqn: int, name: str = '') -> str
 \end{lstlisting}
-\mapto[none]{series name = \$uhat[, eqn]}
+\modelmapto[none]{series name = \$uhat[, eqn]}
 \generaldesc{The \textit{eqn} argument is the 1-based equation number.
 	If \textit{name} is not provided, the generated series is named
 	according to the \lgretl naming convention.}
@@ -1442,13 +1564,23 @@ for \pythcode{gretl.Model\_vecm}, which inherits from
 \subsubsection{\pythcodeb{gretl.Model\_vecm} methods}
 The \pythcode{gretl.Model\_vecm} class provides the following public methods:
 
-\gretlfpycmd{save\_ec\_term()}
-\estdesc{Adds the error-correction term from the specified equation
+\modelapi{restrict()}
+\estdesc{Impose restrictions on an estimated VECM.}
+\begin{lstlisting}[style=pythonstylefoot]
+.restrict(impose: list, **options) -> gretl.Bundle
+\end{lstlisting}
+\modelparameters{\textit{impose} contains the restriction statements in
+Hansl syntax. The accepted restrictions and options are checked by
+libgretl for the VECM specification.}
+\modelreturns{The restriction-test results bundle.}
+
+\modelapi{save\_ec\_term()}
+\estdesc{Adds the specified error-correction term
 	to the dataset under the given name.}
 \begin{lstlisting}[style=pythonstylefoot]
 .save_ec_term(nr: int, name: str = '') -> str
 \end{lstlisting}
-\mapto[none]{series name = \$ec[, nr]}
+\modelmapto[none]{series name = \$ec[, nr]}
 \generaldesc{The \textit{nr} argument is the 1-based number of the
 	error-correction term to retrieve. If \textit{name} is not provided,
 	the generated series is named according to the pattern
@@ -1456,15 +1588,15 @@ The \pythcode{gretl.Model\_vecm} class provides the following public methods:
 	identifier and \textit{nr} is the error-correction term number.}
 
 
-\subsubsection{\pythcodeb{gretl.Model\_NME} methods}
-The \pythcode{gretl.Model\_NME} class provides the following public methods:
+\subsubsection{\pythcodeb{gretl.System} methods}
+The \pythcode{gretl.System} class provides the following public methods:
 
-\gretlfpycmd{restrict()}
+\modelapi{restrict()}
 \estdesc{Imposes a set of (usually linear) restrictions on the system of equations.}
 \begin{lstlisting}[style=pythonstylefoot]
-.restrict(impose: list[, OPTS]) -> gretl.Bundle
+.restrict(impose: list, **options) -> gretl.Bundle
 \end{lstlisting}
-\mapto{restrict impose end restrict}
+\modelmapto{restrict impose end restrict}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{quiet=True}{--quiet}{don't print restricted estimates}
 	\item[]\maptoopt{silent=True}{--silent}{don't print anything}
@@ -1478,13 +1610,13 @@ The \pythcode{gretl.Model\_NME} class provides the following public methods:
 	(\gretlcmd{test}), its p-value (\gretlcmd{pvalue}), and the
 	printed output (\gretlcmd{summary}).}
 
-\gretlfpycmd{save\_uhat()}
+\modelapi{save\_uhat()}
 \estdesc{Adds residuals from the specified equation to the dataset
 	under the given name.}
 \begin{lstlisting}[style=pythonstylefoot]
 .save_uhat(eqn: int, name: str = '') -> str
 \end{lstlisting}
-\mapto[none]{series name = \$uhat[, eqn]}
+\modelmapto[none]{series name = \$uhat[, eqn]}
 \generaldesc{The \textit{eqn} argument is the 1-based equation number.
 	If \textit{name} is not provided, the generated series is named
 	according to the pattern \texttt{m\_ID\_uhat}, where \texttt{ID}

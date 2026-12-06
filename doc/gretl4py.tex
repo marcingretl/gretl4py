@@ -143,6 +143,17 @@
 % fonts definitions
 \newcommand{\bftt}[1]{\texttt{\textbf{#1}}}
 
+% Model API reference style; keep the rest of the manual unchanged.
+\newcommand{\modelapi}[1]{%
+	\par\addvspace{10pt}\noindent
+	{\color{apiblue}\ttfamily\bfseries\small #1}%
+	\index{#1}\par\nopagebreak[3]}
+\providecommand{\modelmapto}[2][]{%
+	\par\noindent{\footnotesize Hansl equivalent: }\gretlcmdf{#2}\par}
+\providecommand{\modelreturns}[1]{\par\smallskip\noindent\textbf{Returns.} #1\par}
+\providecommand{\modelparameters}[1]{\par\smallskip\noindent\textbf{Parameters.} #1\par}
+\providecommand{\modelnotes}[1]{\par\smallskip\noindent\textbf{Notes.} #1\par}
+
 \makeatletter
 \@mparswitchfalse%
 \hypersetup{pdfauthor={Marcin Błażejowski}}%
