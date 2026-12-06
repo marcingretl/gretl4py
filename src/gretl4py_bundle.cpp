@@ -24,6 +24,7 @@
 #include "gretl4py_bundle.h"
 #include "gretl4py_utils.h"
 extern "C" {
+    #include <gretl/gretl_bundle.h>
     #include <gretl/var.h>
     #include <gretl/system.h>
 }
@@ -287,10 +288,30 @@ T GretlBundle::get_element (const std::string &key)
     //
     GretlType gtype = GRETL_TYPE_NONE;
     int err = 0;
-    void *data = gretl_bundle_get_data(b_, key.c_str(), &gtype, &err);
+    int is_virtual = 0;
+    void *data = gretl_bundle_get_data_full(b_, key.c_str(), &gtype, &is_virtual, &err);
 
     if (err) handle_gretl_error(err);
-    auto val = convert_GretlType_to_GretlTypes(gtype == GRETL_TYPE_SERIES ? GRETL_TYPE_MATRIX : gtype, data, 0, err);
+    GretlTypesPtr val;
+
+    if (is_virtual) {
+        // Virtual members store an expression, not a matrix pointer.
+        // Evaluate it in the bundle namespace without an external dataset.
+        if (!data) handle_gretl_error(E_NODATA);
+        gretl_matrix_ptr mat(bundle_get_virtual_object(b_, gtype, static_cast<const char*>(data), nullptr, &err));
+
+        // Even on error, libgretl may return an allocated matrix.
+        if (err) handle_gretl_error(err);
+        if (!mat) handle_gretl_error(E_NODATA);
+
+        // Transfer the newly allocated result to the wrapper without copying.
+        auto obj = std::make_shared<GretlMatrix>(mat.get(), false);
+        mat.release();
+        val = std::make_unique<GretlTypes>(std::move(obj));
+    } else {
+        // Materialized series members are stored as column matrices.
+        val = convert_GretlType_to_GretlTypes(gtype == GRETL_TYPE_SERIES ? GRETL_TYPE_MATRIX : gtype, data, 0, err);
+    }
 
     if (err) handle_gretl_error(err);
     if constexpr (std::is_same_v<T, py::object>) {
