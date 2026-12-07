@@ -32,7 +32,7 @@ Python input & Representation on retrieval \\
 \hline
 \pythcode{bool}, \pythcode{int} & \pythcode{int} \\
 \pythcode{float} & \pythcode{float} \\
-\pythcode{str} & \pythcode{str} \\
+\pythcode{str} & \pythcode{str} (ordinary strings) \\
 \pythcode{numpy.ndarray} & \pythcode{gretl.Matrix} \\
 \pythcode{gretl.Matrix} & \pythcode{gretl.Matrix} \\
 \pythcode{gretl.Bundle} & \pythcode{gretl.Bundle} \\
@@ -65,8 +65,9 @@ print(b["mat"])
 public Python constructor and assignment operator. A bundle returned by
 \lgretl or a contributed package can contain additional native types.
 Native arrays and lists are converted to Python lists where supported.
-Native series members require particular care; they are not covered by
-the input-type table above.
+Native series members are internally stored by \lgretl as column matrices
+and are returned as \pythcode{gretl.Matrix} objects. Strings specifying
+virtual members are a special case, described below.
 The constructor is not a general recursive dictionary-to-bundle converter:
 construct nested bundles explicitly.}
 
@@ -122,7 +123,8 @@ pop(key: str) -> object
 \end{lstlisting}
 Retrieve the member identified by \textit{key}, then remove it from the
 bundle. Unlike \pythcode{dict.pop()}, this method has no optional default
-argument. The returned object remains usable after removal.
+argument. The returned object remains usable after removal. For a virtual
+member, the expression is evaluated before the member is removed.
 
 \subsubsection{Copying and conversion}
 \modelapi{copy.copy(b) and copy.deepcopy(b)}
@@ -149,7 +151,8 @@ other["x"] = 30
 assert b["x"] == 20
 \end{lstlisting}
 \modelnotes{The copy protocol covers the native bundle contents; arbitrary
-Python attributes attached to the wrapper are not copied by these methods.}
+Python attributes attached to the wrapper are not copied by these methods.
+Virtual members retain their defining expressions when copied.}
 
 \modelapi{to\_dict()}
 \begin{lstlisting}[style=pythonstylefoot]
@@ -160,7 +163,8 @@ converted recursively to dictionaries.
 \modelreturns{A new \pythcode{dict}. Matrix members remain
 \pythcode{gretl.Matrix} objects; this is not a conversion to NumPy arrays or
 a JSON serialization operation. Bundle objects inside lists are not
-recursively converted by this method.}
+recursively converted by this method. Virtual members are evaluated when
+converted to the dictionary.}
 \begin{lstlisting}[style=pythonstyle]
 import gretl
 
@@ -168,6 +172,76 @@ b = gretl.Bundle(x=10, nested=gretl.Bundle(y=2.5))
 d = b.to_dict()
 assert d["nested"]["y"] == 2.5
 \end{lstlisting}
+
+
+\subsubsection{Virtual members and lazy evaluation}\label{sec:bundle_virtual_members}
+A bundle can contain virtual matrices and virtual series. Unlike ordinary
+members, these store a \hansl expression rather than its numerical result.
+The expression is evaluated each time the member is retrieved, using the
+current values of the referenced bundle members.
+
+To define a virtual member, assign a string beginning with
+\pythcode{"virtual_matrix:"} or \pythcode{"virtual_series:"}, followed by a
+\hansl expression. The same syntax is accepted by the bundle constructor.
+Refer to ordinary matrix members by their keys, without a bundle-name prefix.
+The expression is interpreted by \lgretl, not by the Python interpreter.
+
+\begin{lstlisting}[style=pythonstyle]
+import gretl
+
+b = gretl.Bundle(X=gretl.Matrix([[1, 2], [3, 4], [5, 6]]),
+                 XX="virtual_matrix:X'X")
+M1 = b["XX"]
+b["X"] = 2 * b["X"]
+M2 = b["XX"]
+print(M1)
+print(M2)
+\end{lstlisting}
+The first retrieval yields
+\[
+  M_1 = \begin{pmatrix}35 & 44\\44 & 56\end{pmatrix},
+\]
+whereas the second yields $M_2=4M_1$. Changing the underlying matrix does
+not alter a previously returned result.
+
+A virtual series is also returned as a \pythcode{gretl.Matrix}, in this case
+with one column. No external dataset is required for expressions operating
+on ordinary matrix members of the bundle.
+
+\begin{lstlisting}[style=pythonstyle]
+b = gretl.Bundle(x=gretl.Matrix([[1], [2], [3]]),
+                 y="virtual_series:2*x")
+v = b["y"]                 # column matrix: 2, 4, 6
+b["x"] = 3 * b["x"]
+w = b["y"]                 # column matrix: 6, 12, 18
+\end{lstlisting}
+
+\modelnotes{The result of each retrieval is independently owned. The
+bundle retains the defining expression, not a cached numerical result.
+Both \pythcode{copy.copy()} and \pythcode{copy.deepcopy()} preserve virtual
+expressions, including those in nested bundles. In contrast,
+\pythcode{to_dict()} returns the evaluated values, and \pythcode{pop()}
+returns the evaluated value while removing the definition.}
+
+Direct dependencies on other virtual members of the same bundle, including
+self-references, are not supported. An invalid expression or a virtual
+series expression returning a matrix with more than one column raises an
+exception when evaluated. For example, the following definition is not a
+supported dependency:
+\begin{lstlisting}[style=pythonstyle]
+b = gretl.Bundle(X=gretl.Matrix([[1, 2], [3, 4]]))
+b["Y"] = "virtual_matrix:2*X"
+b["Z"] = "virtual_matrix:Y'Y"
+# Accessing b["Z"] raises an exception.
+\end{lstlisting}
+Use the underlying ordinary members directly in the expression, or store
+an evaluated intermediate result as an ordinary matrix. In this example,
+\pythcode{b["Z"] = "virtual_matrix:4*X'X"} avoids the virtual dependency.
+
+The Python binding evaluates virtual expressions without passing an external
+\gretl dataset; expressions requiring an external dataset are therefore
+outside the scope of this interface. The restrictions on virtual dependencies
+are inherited from \lgretl.
 
 \subsubsection{Displaying bundle contents}
 \modelapi{print()}\label{met:gretlbundle::print}
@@ -187,5 +261,6 @@ str(b) -> str
 repr(b) -> str
 \end{lstlisting}
 Return the textual representation of the bundle. This is a human-readable
-listing, not a Python expression intended to recreate the object. In an
+listing, not a Python expression intended to recreate the object. Virtual
+members are displayed with their defining expressions, without evaluation. In an
 interactive Python session, evaluating a bundle displays its representation.

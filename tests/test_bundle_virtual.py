@@ -1,5 +1,8 @@
 """Regression tests for materialization of virtual Bundle members."""
 import copy
+import subprocess
+import sys
+import textwrap
 
 import numpy as np
 import pytest
@@ -79,3 +82,73 @@ def test_invalid_virtual_series_releases_matrix():
             _ = b["bad"]
     b["XX"] = "virtual_matrix:X'X"
     np.testing.assert_array_equal(b["XX"].numpy_view, [[35, 44], [44, 56]])
+
+
+@pytest.mark.parametrize("copier", [copy.copy, copy.deepcopy])
+def test_virtual_series_copy_preserves_expression(copier):
+    b = gretl.Bundle(x=gretl.Matrix([[1], [2], [3], [4], [5]]),
+                     y="virtual_series:2*x")
+    c = copier(b)
+    c["x"] = 3 * c["x"]
+    np.testing.assert_array_equal(c["y"].numpy_view, [6, 12, 18, 24, 30])
+    np.testing.assert_array_equal(b["y"].numpy_view, [2, 4, 6, 8, 10])
+
+
+@pytest.mark.parametrize("copier", [copy.copy, copy.deepcopy])
+def test_nested_bundle_virtual_members(copier):
+    inner = make_bundle()
+    inner["XX"] = "virtual_matrix:X'X"
+    inner["x"] = gretl.Matrix([[1], [2], [3], [4], [5]])
+    inner["y"] = "virtual_series:2*x"
+    a = gretl.Bundle(inner=inner)
+    b = copier(a)
+    c = b["inner"]
+    c["X"] = 2 * c["X"]
+    c["x"] = 3 * c["x"]
+    b["inner"] = c
+    np.testing.assert_array_equal(b["inner"]["XX"].numpy_view,
+                                  [[140, 176], [176, 224]])
+    np.testing.assert_array_equal(b["inner"]["y"].numpy_view,
+                                  [6, 12, 18, 24, 30])
+    for original in (inner, a["inner"]):
+        np.testing.assert_array_equal(original["XX"].numpy_view,
+                                      [[35, 44], [44, 56]])
+        np.testing.assert_array_equal(original["y"].numpy_view,
+                                      [2, 4, 6, 8, 10])
+    np.testing.assert_array_equal(b.to_dict()["inner"]["y"].numpy_view,
+                                  [6, 12, 18, 24, 30])
+
+
+@pytest.mark.parametrize("dependency, expression", [
+    ("virtual_matrix:2*x", "virtual_matrix:Y'Y"),
+    ("virtual_series:2*x", "virtual_series:3*Y"),
+    ("virtual_matrix:2*x", "virtual_matrix:2*Z"),
+], ids=["matrix-dependency", "series-dependency", "self-reference"])
+def test_virtual_dependency_is_rejected(dependency, expression):
+    # Run in a fresh process: older libgretl versions may segfault here.
+    script = textwrap.dedent(f"""\
+        import gretl
+        import numpy as np
+
+        b = gretl.Bundle(x=gretl.Matrix([[1], [2], [3]]))
+        b["Y"] = {dependency!r}
+        b["Z"] = {expression!r}
+        np.testing.assert_array_equal(b["Y"].numpy_view, [2, 4, 6])
+        for _ in range(2):
+            try:
+                _ = b["Z"]
+            except (ValueError, RuntimeError) as exc:
+                assert "virtual" in str(exc).lower(), str(exc)
+            else:
+                raise AssertionError("Virtual dependency was not rejected")
+            # A failed evaluation must not corrupt subsequent evaluations.
+            np.testing.assert_array_equal(b["Y"].numpy_view, [2, 4, 6])
+        b["Z"] = "virtual_matrix:3*x"
+        np.testing.assert_array_equal(b["Z"].numpy_view, [3, 6, 9])
+        """)
+    result = subprocess.run([sys.executable, "-c", script],
+                            capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, (
+        f"Child exit code: {result.returncode}\n"
+        f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    )
