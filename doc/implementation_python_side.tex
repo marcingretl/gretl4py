@@ -54,7 +54,7 @@ gretl.gretldir -> str
 \gretlfpycmd{set\_mpi\_launcher()}\label{func:set_mpi_launcher}
 \estdesc{Sets the path to the MPI launcher executable.}
 \begin{lstlisting}[style=pythonstylefoot]
-gretl.set_mpi_launcher(path: os.PathLike .| str .| bytes) -> None
+gretl.set_mpi_launcher(path: os.PathLike | str | bytes) -> None
 \end{lstlisting}
 \generaldesc{By default, \gretlpy automatically detects an MPI
 	launcher at startup. This function allows the user to override
@@ -149,7 +149,7 @@ follows:
 \estdesc{Computes a (Pearson) correlation matrix treating each
 	column of \textit{X} as a variable.}
 \begin{lstlisting}[style=pythonstylefoot]
-gretl.corr(X: numpy.ndarray~ | gretl.Matrix) -> gretl.Matrix
+gretl.corr(X: numpy.ndarray | gretl.Matrix) -> gretl.Matrix
 \end{lstlisting}
 \maptof{mcorr(X)}{matrix}
 
@@ -157,7 +157,7 @@ gretl.corr(X: numpy.ndarray~ | gretl.Matrix) -> gretl.Matrix
 \estdesc{Computes a covariance matrix treating each
 	column of \textit{X} as a variable.}
 \begin{lstlisting}[style=pythonstylefoot]
-gretl.cov(X: numpy.ndarray~ | gretl.Matrix[, dfcorr: int]) -> gretl.Matrix
+gretl.cov(X: numpy.ndarray | gretl.Matrix[, dfcorr: int]) -> gretl.Matrix
 \end{lstlisting}
 \maptof{mcov(X)}{matrix}
 \maptof{mcov(X, dfcorr)}{matrix}
@@ -212,7 +212,7 @@ gretl.delete(varname: str)
 Examples:\newline
 \pythcodef{.delete(varlist)}\\
 \pythcodef{.delete(varname)}\\
-\pythcodef{.delete(.type='type-name')}
+\pythcodef{.delete(type='type-name')}
 \generaldesc{In the first form above, varlist is a list of series,
 	given by name or ID number. Note that when you delete series
 	any series with higher ID numbers than those on the deletion
@@ -465,7 +465,7 @@ Examples:\newline
 \gretlfpycmd{print()}\label{func:gretl.print}
 \estdesc{General \gretlpy printer.}
 \begin{lstlisting}[style=pythonstylefoot]
-gretl..print(varlist: str = ''[, OPTS])
+gretl.print(varlist: str = ''[, OPTS])
 \end{lstlisting}
 \mapto[none]{print ~varlist}
 \mapto[]{print}
@@ -480,10 +480,10 @@ gretl..print(varlist: str = ''[, OPTS])
 	\hspace*{10pt}{\footnotesize\pythcode{gretl.print()} works with the specified dataset}
 \end{itemize}
 Examples:\newline
-\pythcodef{.print('y x', byobs=True)}\\
-\pythcodef{.print('my\_matrix')}\\
-\pythcodef{.print('my\_array', .range='3:6')}\\
-\pythcodef{.print('hflist', midas=True)}
+\pythcodef{gretl.print('y x', byobs=True)}\\
+\pythcodef{gretl.print('my\_matrix')}\\
+\pythcodef{gretl.print('my\_array', range='3:6')}\\
+\pythcodef{gretl.print('hflist', midas=True)}
 \generaldesc{The \pythcode{gretl.print()} function can be used to
 	print series from a dataset as well as user-defined \gretl objects,
 	including scalars, matrices, strings, bundles and arrays.\newline
@@ -492,7 +492,7 @@ Examples:\newline
 	If no argument is given, all series in the current dataset are
 	printed. By default, the default dataset is used; another dataset
 	may be selected via the \pythcode{data} option.\newline
-	The \pythcode{.range}, \pythcode{head} and \pythcode{tail} options
+	The \pythcode{range}, \pythcode{head} and \pythcode{tail} options
 	can be used to restrict the amount of output. For series and lists
 	they refer to observations, for matrices to rows, for arrays to
 	elements, and for strings to lines. The \pythcode{head} and
@@ -540,7 +540,7 @@ for variables from different datasets, please refer to \ref{met:gretldataset::pv
 \gretlfpycmd{print\_module\_source()}\label{func:print_module_source}
 \estdesc{Prints the contents of a specified module.}
 \begin{lstlisting}[style=pythonstylefoot]
-gretl..print_module_source(module: str) -> None
+gretl.print_module_source(module: str) -> None
 \end{lstlisting}
 \generaldesc{This function is primarily used to display
 	the contents of scripts located in the \texttt{gretl/examples}
@@ -572,7 +572,7 @@ gretl.run_hansl(code: str) -> None
 \gretlfpycmd{run\_script()}\label{func:run_script}
 \estdesc{Executes a \hansl script from a file.}
 \begin{lstlisting}[style=pythonstylefoot]
-gretl.run_script(filename: os.PathLike .| str .| bytes) -> None
+gretl.run_script(filename: os.PathLike | str | bytes) -> None
 \end{lstlisting}
 \mapto[none]{run filename}
 \generaldesc{Executes any valid \hansl script stored in the
@@ -598,9 +598,9 @@ gretl.series2dict(Y : pandas.core.series.Series[, pd: int = 1, varname: str = 'y
 	map variant shown below, where it is used to set the value
 	of a selected \lgretl parameter.}
 \begin{lstlisting}[style=pythonstylefoot]
-gretl..set()
-gretl..set(variable: str = ''[, value: str = '', OPTS])
-gretl..set(variable: str, value: int[, OPTS])
+gretl.set()
+gretl.set(variable: str = ''[, value: str = '', OPTS])
+gretl.set(variable: str, value: int[, OPTS])
 \end{lstlisting}
 \mapto[none]{set variable value}
 \mapto[none]{set --to-file=filename}
@@ -637,8 +637,8 @@ gretl.show_data_status()
 \estdesc{Computes summary statistics for dataset variables or for
 	the columns of a matrix.}
 \begin{lstlisting}[style=pythonstylefoot]
-gretl.summary(varlist: str = ''[, OPTS]) -> gretl.Matrix~ | None
-gretl.summary(varlist: list = [][, OPTS]) -> gretl.Matrix~ | None
+gretl.summary(varlist: str = ''[, OPTS]) -> gretl.Matrix | None
+gretl.summary(varlist: list = [][, OPTS]) -> gretl.Matrix | None
 \end{lstlisting}
 \mapto[none]{summary [ ~varlist ]}
 \mapto{summary --matrix=matname}
@@ -680,7 +680,7 @@ Examples:\newline
 \gretlfpycmd{varlist()}
 \estdesc{Prints a listing of the series in the default dataset (if any).}
 \begin{lstlisting}[style=pythonstylefoot]
-gretl.varlist([.type: str])
+gretl.varlist([type: str])
 \end{lstlisting}
 \mapto{varlist}
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}

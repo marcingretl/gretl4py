@@ -45,22 +45,51 @@
 %		\label{fig:model_class_hierarchy}
 %	\end{figure}
 %\end{landscape}
-Figure~\ref{fig:model_class_hierarchy} depicts the Python
-class hierarchy, which comprises three main branches:
-\texttt{Model\_NSE}, \texttt{Model\_var}, and \texttt{System}.
-The \texttt{Model\_NSE} branch represents single-equation
-models, whereas \texttt{Model\_vecm} is derived from
-\texttt{Model\_var}. The shaded area highlights the subclasses
-of \texttt{Model\_NSE}, all of which inherit directly from
-this class, with two exceptions: \texttt{Model\_ols\_add}
-and \texttt{Model\_ols\_omit}, both of which inherit from
-\texttt{Model\_ols}.
+\subsubsection{Model class hierarchy}
+\label{sec:classpymodel_hierarchy}
+
+Figure~\ref{fig:model_class_hierarchy} shows the Python inheritance
+hierarchy exposed by the native bindings. The common base class,
+\pythcode{gretl.Model}, has three main branches: \texttt{Model\_NSE}
+(single-equation models), \texttt{Model\_var} (VAR and VECM models),
+and \texttt{System} (other systems of equations).
+The VECM class inherits from the VAR class. The shaded area groups the
+single-equation classes, which inherit directly from \texttt{Model\_NSE},
+except for \texttt{Model\_ols\_add} and \texttt{Model\_ols\_omit},
+which inherit from \texttt{Model\_ols}.
+
+The class names in the diagram describe the runtime types; they are
+not additional estimator factories or necessarily public attributes of
+\pythcode{gretl}. Construct models using the public factories, such as
+\pythcode{gretl.ols()}, \pythcode{gretl.tsls()} and \pythcode{gretl.var()}.
+For instance, \pythcode{gretl.tsls()} returns an instance of
+\texttt{Model\_ivreg}. The public base class \pythcode{gretl.Model}
+can be used for type annotations and \pythcode{isinstance()} checks.
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+d = gretl.get_data("denmark.gdt")
+m = gretl.ols("LRM 0 LRY IBO IDE", data=d)
+assert isinstance(m, gretl.Model)
+print(type(m).__name__)  # Model_ols
+print([cls.__name__ for cls in type(m).__mro__])
+\end{lstlisting}
+
+In addition to the methods inherited from the native base classes,
+Python wrappers attach diagnostic methods to the estimator classes
+for which the corresponding procedure is potentially available.
+The named plotting interface is inherited from the relevant model
+branch, with a VECM-specific extension. The presence of a method does
+not guarantee that it is applicable to every specification or dataset;
+these restrictions are checked at run time.
 
 \begin{landscape}
 	\begin{figure}
 		\centering
 		\begin{tikzpicture}[
 			font=\small,
+			scale=0.94, transform shape,
 			model/.style={
 				rectangle,
 				draw,

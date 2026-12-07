@@ -80,8 +80,8 @@ gretl.run_hansl(script)
 # to the hansl/libgretl environment.
 gretl.genr(name="mat", value=gretl.Matrix.ones(2, 2))
 gretl.genr(name="fac", value=4.5)
-gretl.varlist(.type="matrix")
-gretl.varlist(.type="scalar")
+gretl.varlist(type="matrix")
+gretl.varlist(type="scalar")
 
 # Execute the hansl function on the user-defined variables.
 gretl.run_hansl("foo(&mat, fac)")

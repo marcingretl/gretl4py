@@ -1,17 +1,49 @@
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesClass{gretl4pydoc}
+% Use native Unicode/OpenType fonts; Pagella is an optional alternative.
+\newif\ifgretlpagella
+\DeclareOption{pagella}{\gretlpagellatrue}
 \DeclareOption*{
 	\PassOptionsToClass{\CurrentOption}{report}}
 \ProcessOptions
 \LoadClass[a4paper,11pt,twoside]{report}
-\RequirePackage[utf8]{inputenc}
-\RequirePackage[pdftex]{xcolor}
-\RequirePackage[]{graphicx}
+\RequirePackage{iftex}
+\RequireLuaTeX
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
 
-\RequirePackage{dirtree,xargs,xspace,url,pifont,makeidx,ifthen,caption,subcaption,fancyvrb,tikz,pdflscape,catchfile,amsmath,amssymb,xstring}
+\RequirePackage{dirtree,xargs,xspace,url,pifont,makeidx,ifthen,caption,subcaption,fancyvrb,tikz,pdflscape,catchfile,amsmath,xstring}
 \RequirePackage[toc,title]{appendix}
 \RequirePackage[final]{listings}
-\usepackage{gretlwp}
+\RequirePackage{gretlwp}
+
+% Font selection is centralized here rather than in gretlwp.sty.
+\RequirePackage{fontspec}
+\RequirePackage{unicode-math}
+\ifgretlpagella
+    \setmainfont{TeX Gyre Pagella}
+    \setsansfont{TeX Gyre Heros}[Scale=MatchLowercase]
+    \setmathfont{TeX Gyre Pagella Math}
+\else
+    \setmainfont{Libertinus Serif}
+    \setsansfont{Libertinus Sans}[Scale=MatchLowercase]
+    \setmathfont{Libertinus Math}
+\fi
+% Latin Modern Mono has a separate bold family: select it explicitly.
+\setmonofont{lmmono10-regular.otf}[
+    ItalicFont=lmmono10-italic.otf,
+    BoldFont=lmmonolt10-bold.otf,
+    BoldItalicFont=lmmonolt10-boldoblique.otf,
+    SlantedFont=lmmonoslant10-regular.otf,
+    BoldSlantedFont=lmmonolt10-boldoblique.otf,
+    Scale=0.95,
+    Ligatures=NoCommon
+]
+% The availability tables use a check mark in text mode. Libertinus does
+% not provide U+2713, so use a dedicated OpenType symbol glyph.
+\newfontface\gretlcheckfont{STIXTwoMath-Regular.otf}
+\AtBeginDocument{\def\checkmark{\mbox{\gretlcheckfont\symbol{"2713}}}}
+\RequirePackage{microtype}
 
 \usepackage[colorlinks,pdfusetitle]{hyperref}
 \hypersetup{citecolor=magenta}
@@ -20,7 +52,7 @@
 \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
 
 \newcommand{\proglang}[1]{\texttt{#1}}
-\newcommand{\pkg}[1]{{\fontseries{b}\selectfont #1}}
+\newcommand{\pkg}[1]{\textbf{#1}}
 % \newcommand{\code}{\bgroup\@makeother\_\@makeother\~\@makeother\$\@codex}
 \newcommand{\E}{\mathsf{E}}
 \newcommand{\VAR}{\mathsf{VAR}}
@@ -64,24 +96,64 @@
 	tabsize=2                     % Tab size
 }
 
+% All Python styles share one lexical definition. Do not rewrite source code:
+% qualified names are highlighted as keywords, not via literate substitutions.
 \lstdefinestyle{pythonstyle}{
 	language=Python,
 	basicstyle=\ttfamily\small,
+	% Reset the global Hansl literate substitutions for Python.
+	literate={},
+	alsoletter={.},
 	morekeywords={self,True,False,None},
 	keywordstyle=\color{blue},
-	morekeywords=[2]{
-		int,
-		float,
-		complex,
-		bool,
-		str,
-		bytes,
-		list,
-		tuple,
-		set,
-		dict,
-		object,
-		Sequence
+	keywords=[2]{
+		int, float, complex, bool, str, bytes, list, tuple, set, dict,
+		object, Sequence, Self, Figure,
+		gretl.Bundle,
+		gretl.Dataset,
+		gretl.Matrix,
+		gretl.Model,
+		gretl.Model_NME,
+		gretl.Model_NSE,
+		gretl.Model_NSE_nl,
+		gretl.Model_ar,
+		gretl.Model_ar1,
+		gretl.Model_arima,
+		gretl.Model_biprobit,
+		gretl.Model_dpanel,
+		gretl.Model_duration,
+		gretl.Model_garch,
+		gretl.Model_gmm,
+		gretl.Model_heckit,
+		gretl.Model_hsk,
+		gretl.Model_intreg,
+		gretl.Model_lad,
+		gretl.Model_logistic,
+		gretl.Model_logit,
+		gretl.Model_midasreg,
+		gretl.Model_mle,
+		gretl.Model_mpols,
+		gretl.Model_negbin,
+		gretl.Model_nls,
+		gretl.Model_ols,
+		gretl.Model_panel,
+		gretl.Model_poisson,
+		gretl.Model_probit,
+		gretl.Model_quantreg,
+		gretl.Model_tobit,
+		gretl.Model_tsls,
+		gretl.Model_var,
+		gretl.Model_vecm,
+		gretl.Model_wls,
+		gretl.Package,
+		matplotlib.figure.Figure,
+		numpy.array,
+		numpy.complex128,
+		numpy.ndarray,
+		os.PathLike,
+		pandas.DataFrame,
+		pandas.core.frame.DataFrame,
+		pandas.core.series.Series
 	},
 	keywordstyle=[2]\color{pythtype},
 	%emph={MyClass,__init__},      % Custom highlighting
@@ -89,149 +161,20 @@
 	stringstyle=\color{pythgreen},
 	frame=tb,                      % Any extra options here
 	showstringspaces=false,
-	literate={{~}{$\sim$}2
-		{ x1}{$x_1$}3
-		{ x2}{ $x_2$}3
-		{ x3}{ $x_3$}3
-		{xk}{$x_k$}2
-		{.set}{.set}{3}
-		{.type}{type}{4}
-		{.range}{range}{5}
-		{gretl.Model}{{\textcolor{pythtype}{gretl.Model}}}{11}
-		{gretl.Matrix}{{\textcolor{pythtype}{gretl.Matrix}}}{12}
-		{gretl.Bundle}{{\textcolor{pythtype}{gretl.Bundle}}}{12}
-		{gretl.Dataset}{{\textcolor{pythtype}{gretl.Dataset}}}{13}
-		{gretl.Package}{{\textcolor{pythtype}{gretl.Package}}}{13}
-		{numpy.ndarray}{{\textcolor{pythtype}{numpy.ndarray}}}{13}
-		{gretl.Model\_var}{{\textcolor{pythtype}{gretl.Model\_var}}}{16}
-		{gretl.Model\_nls}{{\textcolor{pythtype}{gretl.Model\_nls}}}{16}
-		{gretl.Model\_mle}{{\textcolor{pythtype}{gretl.Model\_mle}}}{16}
-		{gretl.Model\_gmm}{{\textcolor{pythtype}{gretl.Model\_gmm}}}{16}
-		{gretl.Model\_NSE}{{\textcolor{pythtype}{gretl.Model\_NSE}}}{16}
-		{gretl.Model\_NME}{{\textcolor{pythtype}{gretl.Model\_NME}}}{16}
-		{pandas.DataFrame}{{\textcolor{pythtype}{pandas.DataFrame}}}{16}
-		{gretl.Model\_vecm}{{\textcolor{pythtype}{gretl.Model\_vecm}}}{17}
-		{gretl.Model\_NSE\_nl}{{\textcolor{pythtype}{gretl.Model\_NSE\_nl}}}{20}
-		{pandas.core.series.Series}{{\textcolor{pythtype}{pandas.core.series.Series}}}{25}
-		}
+	showspaces=false,
+	keepspaces=true,
+	breaklines=true
 }
 
+% Font variants inherit the same lexical rules and colors.
 \lstdefinestyle{pythonstylebold}{
-	language=Python,
-	basicstyle=\bf\small,
-	morekeywords={self,True,False},
-	keywordstyle=\color{blue},
-	%emph={MyClass,__init__},      % Custom highlighting
-	emphstyle=\color{red},     % Custom highlighting style
-	stringstyle=\color{pythgreen},
-	frame=tb,                      % Any extra options here
-	showstringspaces=false,
-	literate={{~}{$\sim$}2
-		{ x1}{$x_1$}3
-		{ x2}{ $x_2$}3
-		{ x3}{ $x_3$}3
-		{.type}{{\textcolor{black}{type}}}{4}
-		{gretl.Matrix}{{\textcolor{pythtype}{gretl.Matrix}}}{12}
-		{gretl.Bundle}{{\textcolor{pythtype}{gretl.Bundle}}}{12}
-		{gretl.Dataset}{{\textcolor{pythtype}{gretl.Dataset}}}{13}
-		{gretl.Package}{{\textcolor{pythtype}{gretl.Package}}}{13}
-		{pandas.core.series.Series}{{\textcolor{pythtype}{pandas.core.series.Series}}}{25}
-		{numpy.ndarray}{{\textcolor{pythtype}{numpy.ndarray}}}{13}}
+	style=pythonstyle,
+	basicstyle=\ttfamily\bfseries\small
 }
 
 \lstdefinestyle{pythonstylefoot}{
-	language=Python,
-	basicstyle=\ttfamily\footnotesize,
-	morekeywords={self,True,False,None},
-	keywordstyle=\color{blue},
-	morekeywords=[2]{
-		int,
-		float,
-		complex,
-		bool,
-		str,
-		bytes,
-		list,
-		tuple,
-		set,
-		dict,
-		object,
-		Sequence
-	},
-	keywordstyle=[2]\color{pythtype},
-	%emph={MyClass,__init__},      % Custom highlighting
-	emphstyle=\color{red},     % Custom highlighting style
-	stringstyle=\color{pythgreen},
-	frame=tb,                      % Any extra options here
-	showstringspaces=false,
-	literate={
-		{~}{$\sim$}1
-		{xk}{$x_k$}2
-		{.|}{ | }2
-		{ x1}{$x_1$}3
-		{ x2}{ $x_2$}3
-		{ x3}{ $x_3$}3
-		{.if}{if }3
-		{.id}{.id }3
-		{.or}{or}3
-		{.set}{set}{3}
-		{.min}{min}{3}
-		{.type}{type}{4}
-		{.vars}{vars}{4}
-		{.iter}{iter}{4}
-		{-sum}{-sum}{4}
-		{all=}{all=}{4}
-		{.list}{list }5
-		{.print}{print}{5}
-		{.range}{range}{5}
-		{complex128}{complex128}{10}
-		{numpy.array}{{\textcolor{pythtype}{numpy.array}}}{11}
-		{gretl.Model}{\textcolor{pythtype}{gretl.Model}}{11}
-		{os.PathLike}{\textcolor{pythtype}{os.PathLike}}{11}
-		{gretl.Matrix}{{\textcolor{pythtype}{gretl.Matrix}}}{12}
-		{gretl.Bundle}{{\textcolor{pythtype}{gretl.Bundle}}}{12}
-		{~gretl.Model}{gretl.Model}{12}
-		{~gretl.Bundle}{gretl.Bundle}{13}
-		{~gretl.Matrix}{gretl.Matrix}{13}
-		{gretl.Matrix~}{\textcolor{pythtype}{gretl.Matrix} }{13}
-		{gretl.Dataset}{{\textcolor{pythtype}{gretl.Dataset}}}{13}
-		{numpy.ndarray}{{\textcolor{pythtype}{numpy.ndarray}}}{13}
-		{gretl.Package}{{\textcolor{pythtype}{gretl.Package}}}{13}
-		{numpy.ndarray~}{{\textcolor{pythtype}{numpy.ndarray} }}{14}
-		{gretl.Model\_ar}{{\textcolor{pythtype}{gretl.Model\_ar}}}{15}
-		{gretl.Model\_ar1}{{\textcolor{pythtype}{gretl.Model\_ar1}}}{16}
-		{gretl.Model\_hsk}{{\textcolor{pythtype}{gretl.Model\_hsk}}}{16}
-		{gretl.Model\_lad}{{\textcolor{pythtype}{gretl.Model\_lad}}}{16}
-		{gretl.Model\_nls}{{\textcolor{pythtype}{gretl.Model\_nls}}}{16}
-		{gretl.Model\_ols}{{\textcolor{pythtype}{gretl.Model\_ols}}}{16}
-		{gretl.Model\_wls}{{\textcolor{pythtype}{gretl.Model\_wls}}}{16}
-		{gretl.Model\_var}{{\textcolor{pythtype}{gretl.Model\_var}}}{16}
-		{gretl.Model\_NME}{{\textcolor{pythtype}{gretl.Model\_NME}}}{16}
-		{numpy.complex128}{{\textcolor{pythtype}{numpy.complex128}}}{16}
-		{pandas.DataFrame}{{\textcolor{pythtype}{pandas.DataFrame}}}{16}
-		{gretl.Model\_tsls}{{\textcolor{pythtype}{gretl.Model\_tsls}}}{17}
-		{gretl.Model\_vecm}{{\textcolor{pythtype}{gretl.Model\_vecm}}}{17}
-		{gretl.Model\_garch}{{\textcolor{pythtype}{gretl.Model\_garch}}}{18}
-		{gretl.Model\_arima}{{\textcolor{pythtype}{gretl.Model\_arima}}}{18}
-		{gretl.Model\_mpols}{{\textcolor{pythtype}{gretl.Model\_mpols}}}{18}
-		{gretl.Model\_logit}{{\textcolor{pythtype}{gretl.Model\_logit}}}{18}
-		{gretl.Model\_panel}{{\textcolor{pythtype}{gretl.Model\_panel}}}{18}
-		{gretl.Model\_tobit}{{\textcolor{pythtype}{gretl.Model\_tobit}}}{18}
-		{gretl.Model\_heckit}{{\textcolor{pythtype}{gretl.Model\_heckit}}}{19}
-		{gretl.Model\_dpanel}{{\textcolor{pythtype}{gretl.Model\_dpanel}}}{19}
-		{gretl.Model\_intreg}{{\textcolor{pythtype}{gretl.Model\_intreg}}}{19}
-		{gretl.Model\_negbin}{{\textcolor{pythtype}{gretl.Model\_negbin}}}{19}
-		{gretl.Model\_probit}{{\textcolor{pythtype}{gretl.Model\_probit}}}{19}
-		{gretl.Model\_poisson}{{\textcolor{pythtype}{gretl.Model\_poisson}}}{20}
-		{gretl.Model\_duration}{{\textcolor{pythtype}{gretl.Model\_duration}}}{21}
-		{gretl.Model\_biprobit}{{\textcolor{pythtype}{gretl.Model\_biprobit}}}{21}
-		{gretl.Model\_logistic}{{\textcolor{pythtype}{gretl.Model\_logistic}}}{21}
-		{gretl.Model\_midasreg}{{\textcolor{pythtype}{gretl.Model\_midasreg}}}{21}
-		{gretl.Model\_quantreg}{{\textcolor{pythtype}{gretl.Model\_quantreg}}}{21}
-		{matplotlib.figure.Figure}{{\textcolor{pythtype}{matplotlib.figure.Figure}}}{24}
-		{pandas.core.series.Series}{{\textcolor{pythtype}{pandas.core.series.Series}}}{25}
-		{pandas.core.frame.DataFrame}{{\textcolor{pythtype}{pandas.core.frame.DataFrame}}}{27}
-		}
+	style=pythonstyle,
+	basicstyle=\ttfamily\footnotesize
 }
 
 %% Hansl syntax highlight
@@ -277,7 +220,7 @@
 		void, bundles, null, const, strings},
 	morekeywords=[4]{\$nobs, \$stopwatch, \$sysinfo, \$now, \$model, \$result,
 		\$uhat, \$yhat, \$version, \$workdir, \$h, \$ahat, \$ec, \$gretldir,
-		\$fcast, \$fcse},
+		\$fcast, \$fcse, \$system},
 	%   alsoletter={-},
 	sensitive=false,
 	morecomment=[l]{\#},
@@ -332,7 +275,8 @@
 }
 \lstset{
 	columns=fullflexible,
-	escapechar=@,
+	% Do not interpret code as TeX: @ is a Python operator.
+	escapechar=,
 	style=hansl,
 	literate=
 	{ +i }{+i }{4}
@@ -353,6 +297,7 @@
 	{~equation}{equation }9
 }
 \def\inline{\lstinline[basicstyle={\normalsize\ttfamily}]}
+
 % Colors
 % \definecolor{hanslgreen}{cmyk}{.67,0,.37,.45}
 \definecolor{hanslgreen}{cmyk}{.87,0,.91,.45}
@@ -363,3 +308,15 @@
 \definecolor{hanslblack}{cmyk}{0,0,0,1}
 \definecolor{pythgreen}{cmyk}{.65,0,.65,.35}
 \definecolor{pythtype}{cmyk}{.25,.45,0,0}
+%\definecolor{apiblue}{cmyk}{.65,.35,0,.60}
+%HTML
+% \definecolor{hanslgreen}{HTML}{008C2E}
+%\definecolor{hanslgreen}{HTML}{008C00}
+%\definecolor{hanslred}{HTML}{A60000}
+%\definecolor{hanslblue}{HTML}{0000FF}
+%\definecolor{hanslteal}{HTML}{00FF8C}
+%\definecolor{hanslmagenta}{HTML}{FF0AFF}
+%\definecolor{hanslblack}{HTML}{000000}
+%\definecolor{pythgreen}{HTML}{00A600}
+%\definecolor{pythtype}{HTML}{BF8CFF}
+\definecolor{apiblue}{HTML}{24476B}

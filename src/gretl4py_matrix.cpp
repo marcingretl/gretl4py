@@ -51,20 +51,17 @@ MatrixSliceRange normalize_matrix_slice (const py::handle &item, int length)
 
         // CPython handles omitted bounds, negative indices and clipping,
         // including integers larger than the native index type.
-        if (PySlice_GetIndicesEx(item.ptr(), length, &start, &stop, &step, &count) < 0) {
-            throw py::error_already_set();
-        }
+        if (PySlice_GetIndicesEx(item.ptr(), length, &start, &stop, &step, &count) < 0) throw py::error_already_set();
         if (step != 1) handle_gretl_error(E_INVARG, "slice steps other than 1 are not supported");
-
         return {static_cast<int>(start), static_cast<int>(count)};
     }
     if (is_pyint(item)) {
         // Unlike slice endpoints, individual indices must be in bounds.
         Py_ssize_t index = PyNumber_AsSsize_t(item.ptr(), PyExc_IndexError);
+
         if (PyErr_Occurred()) throw py::error_already_set();
         if (index < -static_cast<Py_ssize_t>(length) || index >= length) handle_gretl_error(E_BOUNDS, "matrix index out of range");
         if (index < 0) index += length;
-
         return {static_cast<int>(index), 1};
     }
     handle_gretl_error(E_INVARG, "bad slicer passed");
