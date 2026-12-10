@@ -311,9 +311,9 @@ T GretlBundle::get_element (const std::string &key)
     } else {
         // Materialized series members are stored as column matrices.
         val = convert_GretlType_to_GretlTypes(gtype == GRETL_TYPE_SERIES ? GRETL_TYPE_MATRIX : gtype, data, 0, err);
+        if (err) handle_gretl_error(err);
     }
 
-    if (err) handle_gretl_error(err);
     if constexpr (std::is_same_v<T, py::object>) {
         return variant_to_pyobject(std::move(*val));
     } else if constexpr (std::is_same_v<T, GretlTypesPtr>) {
