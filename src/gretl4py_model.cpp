@@ -1499,6 +1499,69 @@ void GretlModel_NSE_arima::fit (void)
     save_model_<MODEL>(model_);
 }
 
+namespace {
+// AR and GARCH have numeric parameters before LISTSEP; MPOLS has
+// optional powers after it. Other model lists contain series IDs.
+template <GretlCmdIndex CI>
+constexpr int numeric_model_segment (void)
+{
+    if constexpr (CI == AR || CI == GARCH) return 0;
+    if constexpr (CI == MPOLS) return 1;
+    return -1;
+}
+
+// Preserve the dataset list converter's grouping convention, but leave
+// integer parameters in the numeric segment as literal numeric tokens.
+py::list normalize_model_list (const py::list &list, int numeric_segment, int &segment)
+{
+    py::list res;
+    int list_size = list.size();
+    for (int i=0; i<list_size; ++i) {
+        py::handle el = list[i];
+        if (is_pylist(el)) {
+            res.append(normalize_model_list(el.cast<py::list>(), numeric_segment, segment));
+            if (i != list_size-1) ++segment;
+        } else if (is_pyint(el) && segment == numeric_segment) {
+            res.append(py::str(std::to_string(el.cast<int>())));
+        } else {
+            res.append(el);
+            if (is_pystr(el)) {
+                auto str = el.cast<std::string>();
+                segment += std::count(str.begin(), str.end(), ';');
+            }
+        }
+    }
+    return res;
+}
+
+// Parse a plain integer parameter segment independently of the dataset.
+// Keep the existing formula parser for other textual specifications.
+gretl_list_ptr model_gretllist (GretlDataset &dataset, const std::string &formula, int numeric_segment)
+{
+    auto sep = formula.find(';');
+    if (numeric_segment < 0 || sep == std::string::npos || formula.find(';', sep+1) != std::string::npos) {
+        return dataset.gretllist(formula);
+    }
+    auto left = formula.substr(0, sep);
+    auto right = formula.substr(sep+1);
+    const auto &params = numeric_segment == 0 ? left : right;
+    static const std::regex integers(R"(\s*[+-]?[0-9]+(\s+[+-]?[0-9]+)*\s*)");
+    if (!std::regex_match(params, integers)) return dataset.gretllist(formula);
+
+    int err = 0;
+    gretl_list_ptr numbers(gretl_list_from_string(params.c_str(), &err));
+    if (err) handle_gretl_error(err);
+    if (!numbers) handle_gretl_error(E_ALLOC);
+    auto vars = dataset.gretllist(numeric_segment == 0 ? right : left);
+    if (!vars) handle_gretl_error(E_DATA);
+    gretl_list_ptr result(numeric_segment == 0 ?
+        gretl_lists_join_with_separator(numbers.get(), vars.get()) :
+        gretl_lists_join_with_separator(vars.get(), numbers.get()));
+    if (!result) handle_gretl_error(E_ALLOC);
+    return result;
+}
+}
+
 //
 // NSE via dedicated Driver
 //
@@ -1517,7 +1580,7 @@ GretlModel_NSE_Driver<F, CI>::GretlModel_NSE_Driver (const std::string &formula,
         regexp_extract_<MIDASREG>(formula_, formula_left, formula_right_);
         var_list_ = dataset_->gretllist(formula_left);
     } else {
-        var_list_ = dataset_->gretllist(formula_);
+        var_list_ = model_gretllist(*dataset_, formula_, numeric_model_segment<CI>());
     }
 }
 
@@ -1529,7 +1592,13 @@ GretlModel_NSE_Driver<F, CI>::GretlModel_NSE_Driver (const py::list &varlist, co
     if constexpr (CI == DPANEL) return;
 
     // we construct libgretl list of variables
-    var_list_ = dataset_->gretllist(varlist);
+    if constexpr (numeric_model_segment<CI>() >= 0) {
+        int segment = 0;
+        auto normalized = normalize_model_list(varlist, numeric_model_segment<CI>(), segment);
+        var_list_ = model_gretllist(*dataset_, dataset_->python_list_to_formula(normalized), numeric_model_segment<CI>());
+    } else {
+        var_list_ = dataset_->gretllist(varlist);
+    }
     var_list_from_list_ = true;
 }
 
@@ -1539,10 +1608,14 @@ std::string GretlModel_NSE_Driver<F, CI>::get_formula (void) const
     if (var_list_from_list_) {
         std::string formula_tmp;
         auto var_list_tmp = var_list_.get();
+        int segment = 0;
 
         for (int i=1; i<=var_list_tmp[0]; ++i) {
             if (var_list_tmp[i] == LISTSEP) {
                 formula_tmp += ";";
+                ++segment;
+            } else if (segment == numeric_model_segment<CI>()) {
+                formula_tmp += std::to_string(var_list_tmp[i]);
             } else {
                 formula_tmp += dataset_->dset->varname[var_list_tmp[i]];
             }
