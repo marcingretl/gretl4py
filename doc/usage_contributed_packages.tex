@@ -1,271 +1,410 @@
-\section{\gretl contributed packages}\label{sec:gretl_contributed_packages}
-There\footnote{This section is based on \cite{gretl_function_package_guide}.}
-are two types of function packages in \gretl: those
-contributed and maintained by users, and those developed by
-the \gretl team. The latter are more tightly integrated with
-the \gretl program than standard user-contributed packages.
-This second type is referred to as \textit{add-ons} and is
-automatically bundled with each \gretl distribution
-(as is also the case for \gretlpy). Users can browse
-automatically updated listings of \gretl \textit{add-ons}
-at \url{https://gretl.sourceforge.net/addons-data/addons.xml}
-and of contributed function packages at
-\url{https://gretl.sourceforge.net/cgi-bin/gretldata.cgi}.
-In both cases, documentation for the packages is available.
+\section{\gretl function packages}\label{sec:gretl_contributed_packages}
 
-The core component of a \gretl function package---in simpler
-cases, the sole component---is a \texttt{gfn} file. This is an
-XML file conforming to the Document Type Definition
-\texttt{gretlfunc.dtd}, which is supplied with the \gretl
-distribution; the latest version is always available online.
-Such files contain
-\begin{itemize}
-	\item \texttt{hansl} \cite[see][]{gretl_hansl} code for at least one function;
-	\item metadata such as author, version, and release date;
-	\item help text for the function(s), or a reference to
-		documentation in PDF format;
-	\item a sample script illustrating calls to the packaged function(s).
-\end{itemize}
+The native estimators and statistical tests described in the preceding
+sections constitute only part of the functionality accessible through
+\gretlpy. The other major component is the ecosystem of \gretl function
+packages: reusable implementations of econometric methods in \hansl.
+The Python interface makes their exported functions directly callable,
+without translating the econometric algorithms into Python. Package
+functions may use the same datasets, matrices and bundles as native
+\gretlpy operations, and their graphical output can be rendered by
+Matplotlib. The package object itself is documented in
+Section~\ref{sec:classpypackage}.
 
-An alternative to a simple package is what we refer to as a
-``zip package''. Such packages take the form of a \texttt{PKZIP}
-archive containing a \texttt{gfn} file along with additional
-materials. These may include PDF documentation (in place of
-plain-text help), data required by the package for internal
-use (for example, tables of critical values for a test statistic),
-and/or supplementary data files or scripts intended to complement
-the mandatory sample script. The list of \textit{add-ons} is as follows:
-\begin{itemize}
-	\item \textbf{dbnomics}: Obtain data via DBnomics, written by
-		Riccardo ``Jack'' Lucchetti and Allin Cottrell, JEL codes: C81.\newline
-		Documentation: \url{https://sourceforge.net/projects/gretl/files/addons/doc/dbnomics.pdf}.	
-	\item \textbf{extra}: Extra functions for \texttt{hansl} scripting,
-		written by the \gretl team, JEL codes: C88.\newline
-		Documentation: \url{https://sourceforge.net/projects/gretl/files/addons/doc/extra.pdf}.	
-	\item \textbf{geoplot}: Geospatial plotting utilities,
-		written by Allin Cottrell and Riccardo ``Jack'' Lucchetti,
-		JEL codes: C81, C88.\newline
-		Documentation: \url{https://sourceforge.net/projects/gretl/files/addons/doc/geoplot.pdf}.	
-	\item \textbf{gig}: An assortment of univariate GARCH models,
-		written by Riccardo ``Jack'' Lucchetti and Stefano Balietti,
-		JEL codes: C22.\newline
-		Documentation: \url{https://sourceforge.net/projects/gretl/files/addons/doc/gig.pdf}.	
-	\item \textbf{HIP}: Heteroskedastic IV Probit models,
-		written by Riccardo ``Jack'' Lucchetti and Claudia Pigini,
-		JEL codes: C25, C26\newline
-		Documentation: \url{https://sourceforge.net/projects/gretl/files/addons/doc/HIP.pdf}.	
-	\item \textbf{ivpanel}: Within- and between-panel TSLS models,
-		plus G2SLS, written by Allin Cottrell, JEL codes: C23, C26.\newline
-		Documentation: \url{https://sourceforge.net/projects/gretl/files/addons/doc/ivpanel.pdf}.	
-	\item \textbf{KFgui}: Graphical user interface for Kalman filter
-		models, written by Riccardo ``Jack'' Lucchetti, JEL codes: C32.\newline
-		Documentation: \url{https://sourceforge.net/projects/gretl/files/addons/doc/KFgui.txt}.	
-	\item \textbf{logging}: Structured logging for script execution,
-		written by Artur Tarassow, JEL codes: C81.\newline
-		Documentation: \url{https://sourceforge.net/projects/gretl/files/addons/doc/logging.pdf}.	
-	\item \textbf{regls}: Regularized least-squares estimation
-		methods, written by Allin Cottrell, JEL codes: C20, C52.\newline
-		Documentation: \url{https://sourceforge.net/projects/gretl/files/addons/doc/regls.pdf}.	
-	\item \textbf{SVAR}: Structural vector autoregression models,
-		written by Riccardo ``Jack'' Lucchetti and Sven Schreiber,
-		JEL codes: C32.\newline
-		Documentation: \url{https://sourceforge.net/projects/gretl/files/addons/doc/SVAR.pdf}.
-\end{itemize}
+\subsection{The package ecosystem}\label{sec:package_ecosystem}
 
+There are two categories of function packages: add-ons developed or
+maintained by the \gretl team and user-contributed packages. Add-ons are
+more tightly integrated with \gretl and are distributed with it. The
+package format, including its metadata and rules for public and private
+functions, is described in \cite{gretl_function_package_guide}.
 
-\subsection{Package installation}
-To install a user-contributed package, the user should call the
-\pythcode{pkg()} function (see \ref{func:gretl.pkg}). Basically,
-there are two sources (and thus two ways) of installing such packages:
-\begin{itemize}
-	\item the SourceForge server: a full list of packages is available
-		at \url{https://gretl.sourceforge.net/cgi-bin/gretldata.cgi};
-	\item a local file.
-\end{itemize}
-To install a package, the user should call either
-\pythcode{pkg('install', 'package_name')}
-or, in the case of a local installation,
-\pythcode{pkg('install', '/path/to/package_name', local=True)}.
+The official \href{https://packages.gretlconference.org/}{\gretl function-package catalog}
+provides a searchable index of add-ons and contributed packages,
+organized by methodological area, with links to package downloads and
+documentation.
 
-We've talked about installing packages, but what exactly does it mean
-for a package to be installed? Basically, it means that the package
-file(s) are placed in a standard location—the \texttt{functions}
-subdirectory—where \lgretl should always be able to find them
-automatically. In each case, we're talking about a subdirectory
-named \texttt{functions}, the actual path to which
-differs by platform (and, on MS Windows, by national language):
-\begin{itemize}
-	\item On an English-language Windows installation, a typical value is:\newline
-		\begin{itemize}
-			\item x86-64 machines:\newline
-				{\footnotesize\verb|C:\Users\<username>\AppData\Roaming\Python\PythonXY\site-packages\|}
-			\item arm64 machines:\newline
-				{\footnotesize\verb|C:\Users\<username>\AppData\Roaming\Python\PythonXY-arm64\site-packages\|}
-		\end{itemize}
-		%\verb|C:\Users\login\AppData\Roaming\gretl\functions|\newline
-	\item On Linux, it is likely to be:\newline
-		{\footnotesize\verb|$HOME/.local/lib/pythonX.Y/site-packages/gretl/functions/|}
-		%\verb|$HOME/.gretl/functions|.
-	\item On macOS:\newline
-		%\verb|$HOME/Library/Application Support/gretl/functions|.
-		\begin{itemize}
-			\item for the official Python from \url{python.org} or MacPorts,
-				user installs\linebreak
-				(\verb|pip install --user|) typically go to:\newline
-				{\footnotesize\verb|$HOME/Library/Python/X.Y/lib/python/site-packages/gretl/functions/|}
-			\item if installed using the \verb|--local| option (Linux-style), the path is:\newline
-				{\footnotesize\verb|$HOME/.local/lib/pythonX.Y/site-packages/gretl/functions/|}
-			\item for conda environments, packages are installed inside the environment directory, e.g.:\newline
-				{\footnotesize\verb|~/miniconda3/envs/<env-name>/lib/pythonX.Y/site-packages/gretl/functions/|}\newline
-				or in the base environment:\newline
-				\verb|~/miniconda3/lib/pythonX.Y/site-packages/gretl/functions/|
-		\end{itemize}
-\end{itemize}
-Here \verb|$HOME| denotes your ``home'' directory, which is
-always defined on Linux and macOS.
+The core of a function package is its \texttt{.gfn} file. This is an XML
+document conforming to \texttt{gretlfunc.dtd}. It contains the \hansl functions,
+metadata (including author, version and release date), help or a reference
+to external documentation, and a sample script. More elaborate packages
+are distributed as ZIP archives, with supplementary documentation,
+example datasets, scripts or files required by their algorithms.
 
-However, you don't need to guess at these locations: in the \python
-console you can call \pythcode{gretl.get_accessor('\$gretldir')}
-to get the respective base directory on your system: append
-``\texttt{functions}'' and you'll have the canonical package paths.
+The current \gretlpy build manifest includes all twelve official
+\gretl add-ons (Table~\ref{tab:package_addons}), together with the
+bundled \texttt{criteria.gfn} utility for computing information criteria.
+All thirteen packages are therefore supplied with the distribution.
+Other function packages can be installed as required. Availability of a
+package does not imply that all of its GUI-specific functions are
+exported to Python.
 
-Having installed a package, \gretlpy (and thus \lgretl) will automatically
-find it in these places. Well, there's one possible catch to look out for.
-The \texttt{gfn} file for a package may be placed in the \texttt{functions}
-directory itself, or in a subdirectory with the same name as the package;
-that is, on one or other of the following patterns:
+\begin{table}[htbp]
+\centering
+\caption{Add-ons and their principal areas of application.}
+\label{tab:package_addons}
+\begin{tabular}{@{}ll@{}}
+\hline
+Add-on & Area of application \\
+\hline
+\texttt{dbnomics} & Data retrieval via DBnomics \\
+\texttt{extra}    & Additional \hansl functions \\
+\texttt{geoplot}  & Geospatial plotting \\
+\texttt{gig}      & Univariate GARCH models \\
+\texttt{HIP}      & Heteroskedastic IV probit \\
+\texttt{ivpanel}  & Panel instrumental-variable estimation \\
+\texttt{KFgui}    & Kalman-filter GUI tools \\
+\texttt{kmeans}   & K-means clustering \\
+\texttt{logging}  & Structured logging \\
+\texttt{PairPlot} & Scatterplot matrix with factor separation \\
+\texttt{regls}    & Regularized least squares \\
+\texttt{SVAR}     & Structural vector autoregressions \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Installing and loading packages}\label{sec:package_installation}
+
+Installing a package and loading it into the current Python session are
+distinct operations. Use \pythcode{gretl.pkg()} for installation or
+queries, and \pythcode{gretl.include()} for loading and registration of
+functions. An add-on already supplied with \gretlpy does not need to be
+installed again.
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+# Install a contributed package from the package server.
+gretl.pkg("install", "BMA")
+
+# Load it and publish its exported functions.
+bma = gretl.include("BMA")
+print(bma.version_long)
+\end{lstlisting}
+
+For a local installation, supply the path to the downloaded
+\texttt{.gfn} or \texttt{.zip} file:
+
+\begin{lstlisting}[style=pythonstylefoot]
+gretl.pkg("install", "/path/to/mypkg.gfn", local=True)
+\end{lstlisting}
+
+ZIP archives are unpacked by the installer. Missing declared package
+dependencies are also installed via the package server, so even a local
+installation can require network access. The destination directory must
+be writable. A query on an installed package prints its information,
+whereas \pythcode{include()} additionally registers its exported functions
+in the Python module. See also the reference for \pythcode{gretl.pkg()}
+(page~\pageref{func:gretl.pkg}).
+
+The following pattern is useful in scripts that should install a missing
+package, but otherwise reuse the existing installation:
+
+\begin{lstlisting}[style=pythonstylefoot]
+try:
+    bma = gretl.include("BMA")
+except FileNotFoundError:
+    gretl.pkg("install", "BMA")
+    bma = gretl.include("BMA")
+\end{lstlisting}
+
+For reproducible analyses, record both the version of \gretlpy and the
+versions of the function packages used. Automatic installation retrieves
+the available package rather than pinning a specific historical version.
+A local archive can be retained together with the replication materials.
+After replacing an installed package, start a fresh Python session before
+using the new version: an existing package object is retained in the
+native registry and repeated inclusion reuses it.
+
+\subsubsection{Location of installed files}
+
+Package installation targets the \texttt{functions} subdirectory of the
+active \gretlpy runtime. Rather than guessing the platform-specific path,
+inspect it using the actual installation:
+
+\begin{lstlisting}[style=pythonstylefoot]
+from pathlib import Path
+
+functions_dir = Path(gretl.gretldir) / "functions"
+print(functions_dir)
+\end{lstlisting}
+
+This works with user installations, virtual environments and other
+installation layouts. A standalone \texttt{.gfn} file may reside directly
+in \texttt{functions}; a package with auxiliary files has its own
+subdirectory. For example:
 \begin{verbatim}
 functions/mypkg.gfn
 functions/mypkg/mypkg.gfn
 \end{verbatim}
-Why the difference? If a package includes PDF documentation, or any
-other files besides the \texttt{gfn}, \textit{it must be in its own
-	subdirectory} (the second pattern). But if the package consists of
-a \texttt{gfn} file only, then it should go directly into the \texttt{functions}
-directory (the first pattern). Gretl should get this right when
-installing a package for you but if you install a package by hand,
-copying it to the \texttt{functions} directory yourself, you should
-pay attention to this point.
+Use the installer instead of copying individual files whenever possible,
+so that the archive layout and dependencies are handled correctly.
+A package installed in a separate desktop \gretl installation should not
+be assumed to be installed in the \gretlpy environment.
 
+\subsection{Discovering and calling functions}\label{sec:package_calls}
 
-\subsection{Calling functions from packages}
-Each \gretl package must provide at least one public function and may define
-an arbitrary number of so-called private functions. By definition, end users
-may call only the public functions, while private functions are intended
-for internal package use only. 
+\pythcode{gretl.include()} returns a \pythcode{gretl.Package} object.
+The object supplies metadata and introspection methods; the actual
+exported functions are registered as attributes of the \pythcode{gretl}
+module, not as methods of the package object. Private functions and
+certain GUI roles are not exported. Plot-related functions are not
+excluded as a class.
 
-In the case of \gretlpy, some public functions may not be available to the
-user, and this behavior is intentional. Functions related to the graphical
-user interface or plotting capabilities, for example, are excluded from the
-\gretlpy user space. All other public functions provided by a package are
-bound to the user space under the same signature as they exist within the
-package.
-
-To list all package functions available to the user, one may call the
-\pythcode{get_functions()} method, as described in
-\ref{met:gretlpackage::get_functions}. To obtain full information on function
-signatures—including arguments (together with default values) and return
-types—the \pythcode{show_functions()} method should be used (see again
-\ref{met:gretlpackage::get_functions}).
-Figures~\ref{fig:gig_get_functions}–\ref{fig:gig_show_functions} present the
-results of calling these methods for the \texttt{gig} add-on. To open the
-\texttt{gig} manual, the user should call the \pythcode{get_help()} method
-(see \ref{met:gretlpackage::get_help}).
-
-\begin{figure}
-	\centering
-	\includegraphics[width=1.0\columnwidth,keepaspectratio]{gig_get_functions}
-	\caption{The \texttt{gig}: list of all available functions}
-	\label{fig:gig_get_functions}
-\end{figure}\index{get\_functions()}
-
-\begin{figure}[h!]
-	\centering
-	\includegraphics[width=1.0\columnwidth,keepaspectratio]{gig_show_functions}
-	\caption{The \texttt{gig}: signatures of all available functions}
-	\label{fig:gig_show_functions}
-\end{figure}\index{show\_functions()}
-
-In the case of \texttt{gig}, and according to its manual, the user should
-start with the following two functions:
-\begin{itemize}
-	\item \gretlcmd{bundle gig_setup (scalar ARlags, list X, list Y, int type[1], series y)}
-	\item \gretlcmd{scalar gig_estimate (bundle* model, int verbose[1])}.
-\end{itemize}
-
-In short, \gretlcmd{gig_setup()} constructs a \gretlcmd{bundle}
-that specifies the type of GARCH analysis to be performed later by
-\gretlcmd{gig_estimate()}.
-
-These two functions are bound to the user space with the following Python
-signatures:
-\begin{itemize}
-	\item \pythcode{gig_setup(y: str, ARlags: int, type: int = 1[, X: list = None, Y: list = None]) -> gretl.Bundle}
-	\item \pythcode{gig_estimate(model: gretl.Bundle, verbose: int = 1) -> int}.
-\end{itemize}
-
-Note that in \gretlpy, users may call functions from packages
-in two ways:
-\begin{itemize}
-	\item \bftt{positional}: in this case, the order of parameters
-		must match the function signature;
-	\item \bftt{keyword}: in this case, the order of parameters
-		does not matter;
-	\item \bftt{mixed}: in this case, parameters passed as
-		\textit{positional} must match the function signature,
-		while the order of the remaining parameters does not matter.
-\end{itemize}
-
-To run the example script provided with the \texttt{gig} package,
-one would use the following \texttt{hansl} code:
-\begin{lstlisting}[style=hanslfoot]
-# GARCH(1,1) with Normal conditional distribution,
-# no mean regressors.
-
-set verbose off
-
-# Import the gig library.
-include gig.gfn
-open djclose
-rr = 100*ldiff(djclose)
-
-model = gig_setup(rr)
-gig_estimate(&model)
-
-# Compare with native implementation
-garch 1 1 ; rr --nc --robust
-\end{lstlisting}
-
-The equivalent \python code is:
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-# GARCH(1,1) with Normal conditional distribution,
-# no mean regressors.
+pkg = gretl.include("gig")
+print(pkg.get_name(), pkg.version_long)
+print(pkg.get_functions())
+pkg.show_functions("gig_setup gig_estimate")
+pkg.show_signatures("gig_setup gig_estimate")
+\end{lstlisting}
 
-gretl.set('verbose', 'off')
+Use \pythcode{get_functions()} to obtain the exported names,
+\pythcode{show_functions()} for a compact parameter description, and
+\pythcode{show_signatures()} for the full native signatures. The latter
+are particularly useful for identifying reference parameters and default
+values. The names shown by these methods reflect the installed package
+version, not a fixed Python signature compiled into the extension.
+The package manual can be opened or displayed via
+\pythcode{pkg.get_help()}. Where supplied in the installed layout, its
+sample script can be executed using \pythcode{pkg.run_sample()}.
 
-# Import the gig library.
-gretl.include('gig')
+A native parameter list determines the order of positional arguments and
+the names of keyword arguments. Positional and keyword arguments can be
+mixed, provided that no parameter receives two values. Keywords are often
+preferable for long econometric specifications. The wrapper reserves
+\pythcode{data}, \pythcode{quiet} and \pythcode{silent}; these are not
+passed as native function arguments. In particular,
+\pythcode{quiet=True} suppresses captured textual output from the wrapper
+rather than changing the package's own native verbosity parameter.
 
-djclose = gretl.get_data('djclose.gdt')
-djclose.new_series('rr = 100*ldiff(djclose)')
+\subsubsection{Working with Python objects}
 
-gig_model = gretl.gig_setup('rr')             # equivalent to gig_model = gretl.gig_setup(y='rr')
+The mapping of arguments follows the native parameter types. Common
+cases are summarized in Table~\ref{tab:package_arguments}. Series names
+and lists are interpreted relative to the selected dataset; use
+\pythcode{data=d} to select an existing dataset explicitly when a call
+requires one. Otherwise, the default dataset is used if available.
 
-gretl.gig_estimate(gig_model)                 # equivalent to gretl.gig_estimate(model=gig_model)
+\begin{table}[htbp]
+\centering
+\caption{Common argument mappings for exported package functions.}
+\label{tab:package_arguments}
+\begin{tabular}{@{}ll@{}}
+\hline
+Native parameter & Python argument \\
+\hline
+Scalar, integer, Boolean & Python numeric or Boolean value \\
+String & Python string \\
+Series & Series name as a string \\
+List & Python list or string specifying variables \\
+Matrix & \pythcode{gretl.Matrix} or a NumPy array \\
+\gretlcmd{matrix*} & \pythcode{gretl.Matrix} \\
+Bundle or \gretlcmd{bundle*} & \pythcode{gretl.Bundle} \\
+\hline
+\end{tabular}
+\end{table}
 
+For native reference parameters, pass the corresponding wrapper object
+itself. There is no need to write the \hansl address-of operator in front
+of a Python object; the function may modify the referenced native object.
+A NumPy array cannot be used in place of a matrix reference.
 
-# Compare with native implementation
-native_model = gretl.garch('1 1 ; rr', nc=True, robust=True).fit()
-print(native_model)
-\end{lstlisting}\index{garch()}\index{gig\_estimate()}
+For a small example requiring no dataset, the \texttt{criteria} package
+computes information criteria. Its result is a matrix containing four
+criteria (AIC, BIC, HQC and AICc). The returned matrix can be used
+directly for further calculations, with no conversion to NumPy required:
 
-\begin{figure}
-	\centering
-	\includegraphics[width=0.8\columnwidth,keepaspectratio]{gig_example_script_res}
-	\caption{The \texttt{gig}: example script}
-	\label{fig:gig_example_script_res}
-\end{figure}
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
 
-Figure~\ref{fig:gig_example_script_res} presents the estimation results.
+pkg = gretl.include("criteria")
+values = gretl.criteria(ess=100.0, n=50, k=3)
+print(values)
+print(values[0, 0])  # AIC
+\end{lstlisting}
+
+The return type is determined by the native function, not by the
+package wrapper. A function may return a scalar, string, matrix, bundle,
+list or no result (\pythcode{None}). A native series return is converted
+to a matrix. In particular, a bundle containing
+estimates is not automatically converted to a native \gretlpy model
+object. Its member names and their interpretation are documented by the
+package author.
+
+\subsection{Example: GARCH estimation with gig}\label{sec:package_gig}
+
+Many packages separate model specification and estimation. The
+\texttt{gig} add-on illustrates this pattern: \pythcode{gig_setup()}
+constructs a bundle describing the model, while \pythcode{gig_estimate()}
+operates on that bundle through a reference parameter.
+
+For a GARCH(1,1) specification with a Normal conditional distribution
+and no mean regressors, the native sequence of calls is:
+
+\begin{lstlisting}[style=hanslfoot]
+include gig.gfn
+open djclose
+series rr = 100*ldiff(djclose)
+bundle model = gig_setup(rr)
+gig_estimate(&model)
+\end{lstlisting}
+
+The corresponding Python code uses the same native functions and data:
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+gretl.set("verbose", "off")
+pkg = gretl.include("gig")
+d = gretl.get_data("djclose.gdt")
+d.ldiff("djclose")
+d.new_series("rr", "100 * ld_djclose")
+
+spec = gretl.gig_setup(y="rr", data=d)
+status = gretl.gig_estimate(model=spec, data=d)
+print(status)
+print(spec)
+\end{lstlisting}
+
+The dedicated method \pythcode{d.ldiff()} creates the log-difference
+series \texttt{ld\_djclose}. The subsequent call to
+\pythcode{new_series()} scales it in the native dataset without
+exporting any observations to Python arrays.
+
+The specification bundle remains available after estimation. The package
+can thus combine setup, estimation and subsequent analysis without
+placing its results in Python's native model hierarchy. For comparison,
+\gretlpy also provides the native GARCH estimator:
+
+\begin{lstlisting}[style=pythonstylefoot]
+native = gretl.garch([["1", "1"], ["rr"]], data=d,
+                    nc=True, robust=True).fit()
+print(native)
+\end{lstlisting}
+
+The same dataset is supplied explicitly to both implementations. In
+comparing their results, consult the package manual and the native estimator's
+options; differences in initialization, covariance estimation and other
+numerical conventions need not indicate an error.
+
+\subsection{Package data and structured results}\label{sec:package_results}
+
+A package can supply its own example datasets. The \pythcode{frompkg}
+option of \pythcode{gretl.get_data()} resolves a file in the installed
+package's \texttt{examples} directory. The following example, based on the
+\texttt{BMA} package \cite{BMA_JSS}, illustrates the use of a data file
+supplied with a package and a bundle of algorithm-specific options.
+It uses a small number of replications for demonstration, not for a
+substantive empirical analysis.
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+# BMA must already be installed.
+pkg = gretl.include("BMA")
+d = gretl.get_data("FLS_41t72.gdt", frompkg="BMA")
+
+options = gretl.Bundle()
+options["Nrep"] = 1000
+options["Nrank"] = 5
+options["model_prior"] = "binomial"
+gretl.set("seed", 1000000)
+
+result = gretl.BMA(Y="GDP_growth", X_list=list(range(2, 14)),
+                   data=d, Options=options)
+print(result)
+\end{lstlisting}
+
+The function name, option keys and meaning of the returned members are
+specific to \texttt{BMA}; they are not general keywords imposed by
+\gretlpy. The Python expression \pythcode{list(range(2, 14))}
+supplies series IDs 2 through 13 (inclusive) directly, without
+creating a named list in the native namespace. More complete Bayesian
+econometric examples are presented in
+Section~\ref{sec.bma}. This pattern also applies to other packages that
+accept configuration bundles and return structured results.
+
+\subsection{Graphical output}\label{sec:package_graphics}
+
+Packages may produce plots directly from their estimation or diagnostic
+functions. For supported plots handled through the plot queue, scripts are translated
+by \gptranslate and executed with Matplotlib in the calling Python
+process. Numerical results are returned in the usual way; figures
+produced via the queue are appended to the package object's
+\pythcode{plots} list, created on demand.
+
+This makes it possible to use a package's own plotting functions and
+then customize or export the resulting Figure objects without rewriting
+its plotting code. The figures can be retained without automatic display
+by disabling auto-show as described in Section~\ref{sec:plotting_display}.
+The list is cumulative across calls. Section~\ref{sec:plotting_packages}
+explains how to isolate the figures from a particular call, save them,
+and release the associated references.
+
+\subsection{Parallel computing with MPI}\label{sec:package_mpi}
+
+Function packages can also exploit the native Message Passing Interface
+(MPI) facilities of \gretl. When a package starts an MPI calculation,
+\gretlpy delegates execution to the native MPI runtime using
+\texttt{gretlmpi} and the configured launcher. Python code does not
+need to implement its own worker pool or use \pkg{mpi4py} for these
+package-level calculations. Packages such as \texttt{ParMA}
+\cite{ParMA_JSS}, \texttt{BMAVAR} and \texttt{DFE} provide examples of
+this form of interoperability.
+
+MPI availability and the reported number of cores can be inspected
+through the system-information bundle:
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+info = gretl.about()["sysinfo"]
+print("MPI available:", bool(info["mpi"]))
+print("Reported cores:", int(info["ncores"]))
+\end{lstlisting}
+
+The way MPI is enabled, the number of processes and the fallback to
+sequential execution depend on the particular function package. There
+is no universal \pythcode{mpi} keyword added to all exported functions.
+For example, the \texttt{ParMA} example in Section~\ref{sec.bma} uses
+an options bundle with a package-specific \texttt{mpi} member. The
+following selects at most four processes when MPI is reported as
+available, and otherwise requests one:
+
+\begin{lstlisting}[style=pythonstylefoot]
+options = gretl.Bundle()
+options["seed"] = 1234567
+options["mpi"] = min(4, int(info["ncores"])) if info["mpi"] else 1
+\end{lstlisting}
+
+The bundle is then supplied as the \pythcode{parms} argument to
+\pythcode{gretl.bma_glm()}. The number of processes should be chosen in
+accordance with the available resources, particularly when running under
+a job scheduler. The reported system-wide core count need not match a
+job's allocation.
+
+The MPI launcher is normally detected during initialization. In an
+environment requiring a particular compatible MPI installation, the
+launcher path can be overridden before starting the calculation, for
+example on a Linux system with a compatible MPICH-based native worker:
+
+\begin{lstlisting}[style=pythonstylefoot]
+gretl.set_mpi_launcher("/usr/bin/mpiexec.mpich")
+\end{lstlisting}
+
+This selects a launcher; it does not install an MPI implementation or
+change the MPI library against which the native worker was built.
+See Chapter~\ref{sec:installation} for platform-specific installation
+requirements. The command \pythcode{gretl.about(do_print=True)} prints
+runtime information, including the configured launcher. An available
+launcher alone is not a guarantee of successful execution: the worker,
+MPI runtime and selected launcher must be compatible.
+
+For replication of parallel simulations, record the package version,
+random seed, number of processes and relevant MPI configuration, along
+with the statistical options. Parallel and sequential stochastic
+algorithms need not generate identical draws merely because their
+initial seeds coincide.

@@ -33,7 +33,8 @@ SOURCES = \
 	usage.tex \
 	usage_contributed_packages.tex \
 	usage_forecasting.tex \
-	usage_native_estimators.tex
+	usage_native_estimators.tex \
+	usage_plotting.tex
 
 SUPPORT = \
 	gretl4pydoc.cls \

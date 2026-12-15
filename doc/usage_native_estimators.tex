@@ -41,6 +41,9 @@ In order to illustrate the \gretlpy estimating facilities, we:
 	Note that the \pythcode{list} in question may consist of either
 	variable names or their IDs; see \citep[for details]{gretl_manual}.
 \end{enumerate}
+The examples below prefer Python lists of series names or IDs,
+with an explicit dataset argument. String specifications remain useful
+for specialized native syntax, such as MIDAS and dynamic-panel GMM.
 The complete list of available native estimators is as follows.%
 \footnote{By ``native'' we mean an estimator implemented directly
 	in \lgretl, as opposed to econometric methods (estimators,
@@ -58,7 +61,8 @@ return an allocated \classpymodel instance.
 import gretl
 
 d = gretl.get_data('longley.csv')
-m = gretl.ar('1 2 ; employ const prdefl gnp armfrc').fit()
+m = gretl.ar([['1', '2'],
+              ['employ', 'const', 'prdefl', 'gnp', 'armfrc']], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/ar.py'} for details.}
@@ -76,7 +80,7 @@ print(m)
 import gretl
   
 d = gretl.get_data('longley.csv')
-m = gretl.ar1('employ ~ const + prdefl + gnp').fit()
+m = gretl.ar1(['employ', 'const', 'prdefl', 'gnp'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/ar1.py'} for details.}
@@ -91,7 +95,7 @@ print(m)
 import gretl
 
 d = gretl.get_data('bjg.gdt')
-m = gretl.arima(depvar='lg', order=(1,1,1)).fit()
+m = gretl.arima(depvar='lg', order=(1, 1, 1), data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/arima.py'} for details.}
@@ -108,8 +112,9 @@ import gretl
 
 d = gretl.get_data('greene25_1.gdt')
 m = gretl.biprobit(
-	[['anydrg', 'cardhldr', 'const', 'age', 'avgexp'],
-	['const', 'age', 'income', 'ownrent', 'selfempl']]
+    [['anydrg', 'cardhldr', 'const', 'age', 'avgexp'],
+     ['const', 'age', 'income', 'ownrent', 'selfempl']],
+    data=d
 ).fit()
 print(m)
 \end{lstlisting}
@@ -128,7 +133,8 @@ import gretl
 
 d = gretl.get_data('abdata.gdt')
 m = gretl.dpanel(p=2,
-	formula='n w k ; GMM(k,2,3) k GMM(w,2,3)').fit()
+                 formula='n w k ; GMM(k,2,3) k GMM(w,2,3)',
+                 data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/dpanel.py'} for details.}
@@ -144,7 +150,7 @@ print(m)
 import gretl
 
 d = gretl.get_data('kennan.gdt')
-m = gretl.duration('Ti ~ const + Prod').fit()
+m = gretl.duration(['Ti', 'const', 'Prod'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/duration.py'} for details.}
@@ -160,7 +166,7 @@ print(m)
 import gretl
 
 d = gretl.get_data('b-g.gdt')
-m = gretl.garch('1 1 ; Y').fit()
+m = gretl.garch([['1', '1'], ['Y']], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/garch.py'} for details.}
@@ -176,7 +182,8 @@ print(m)
 import gretl
 
 d = gretl.get_data('mroz87.gdt')
-m = gretl.heckit('WW const AX WE CIT ; LFP const WA FAMINC WE').fit()
+m = gretl.heckit([['WW', 'const', 'AX', 'WE', 'CIT'],
+                  ['LFP', 'const', 'WA', 'FAMINC', 'WE']], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/heckit.py'} for details.}
@@ -193,7 +200,7 @@ print(m)
 import gretl
 
 d = gretl.get_data('data4-1')
-m = gretl.hsk('price const sqft bedrms').fit()
+m = gretl.hsk(['price', 'const', 'sqft', 'bedrms'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/hsk.py'} for details.}
@@ -220,7 +227,8 @@ d.sample('depvar == 4', restrict=True, replace=True)
 d.new_series(name='lo', value='bidh')
 d.sample(full=True)
 
-m = gretl.intreg("lo hi const age female income").fit()
+m = gretl.intreg(['lo', 'hi', 'const', 'age', 'female', 'income'],
+                  data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/intreg.py'} for details.}
@@ -238,7 +246,7 @@ print(m)
 import gretl
 
 d = gretl.get_data('longley.csv')
-m = gretl.lad('employ ~ const + prdefl + gnp').fit()
+m = gretl.lad(['employ', 'const', 'prdefl', 'gnp'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/lad.py'} for details.}
@@ -254,7 +262,7 @@ print(m)
 import gretl
 
 d = gretl.get_data('longley.csv')
-m = gretl.logistic('employ ~ const + prdefl + gnp').fit()
+m = gretl.logistic(['employ', 'const', 'prdefl', 'gnp'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/logistic.py'} for details.}
@@ -270,7 +278,7 @@ print(m)
 import gretl
 
 d = gretl.get_data('greene22_2.gdt')
-m = gretl.logit('Y ~ const + Z1 + Z2').fit()
+m = gretl.logit(['Y', 'const', 'Z1', 'Z2'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/logit.py'} for details.}
@@ -286,11 +294,13 @@ print(m)
 import gretl
 
 d = gretl.get_data('gdp_midas.gdt')
-d.new_list(name='dX', value='ld_payems*')
-d.new_list('dXL = hflags(3, 11, dX)')
-gretl.genr('theta = {1,5}')
+hfvars = [name for name in d.varnames if name.startswith('ld_payems')]
+lags = d.hflags(3, 11, hfvars)
+d.new_list('dXL', ' '.join(lags))
+gretl.genr(name='theta', value=gretl.Matrix([1, 5]))
 
-m = gretl.midasreg(formula='ld_qgdp 0 ld_qgdp(-1) ; mdsl(dXL, 2, theta)').fit()
+m = gretl.midasreg(formula='ld_qgdp 0 ld_qgdp(-1) ; mdsl(dXL, 2, theta)',
+                   data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/midasreg.py'} for details.}
@@ -307,7 +317,7 @@ print(m)
 import gretl
 
 d = gretl.get_data('longley.csv')
-m = gretl.mpols('employ ~ const + prdefl + gnp').fit()
+m = gretl.mpols(['employ', 'const', 'prdefl', 'gnp'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/mpols.py'} for details.}
@@ -323,7 +333,7 @@ print(m)
 import gretl
 
 d = gretl.get_data('rac3d.gdt')
-m = gretl.negbin('DVISITS ~ const + SEX + AGE').fit()
+m = gretl.negbin(['DVISITS', 'const', 'SEX', 'AGE'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/negbin.py'} for details.}
@@ -338,8 +348,8 @@ print(m)
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.get_data(gretl.gretldir + '/data/longley.csv')
-m = gretl.ols('employ ~ const + prdefl + gnp').fit()
+d = gretl.get_data('longley.csv')
+m = gretl.ols(['employ', 'const', 'prdefl', 'gnp'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/ols.py'} for details.}
@@ -354,8 +364,8 @@ print(m)
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.get_data(gretl.gretldir + '/data/penngrow.gdt')
-m = gretl.panel('Y ~ const + Y(-1) + X').fit()
+d = gretl.get_data('penngrow.gdt')
+m = gretl.panel(['Y', 'const', 'Y(-1)', 'X'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/panel.py'} for details.}
@@ -370,8 +380,8 @@ print(m)
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.get_data(gretl.gretldir + '/data/rac3d.gdt')
-m = gretl.poisson('DVISITS ~ const + SEX + AGE').fit()
+d = gretl.get_data('rac3d.gdt')
+m = gretl.poisson(['DVISITS', 'const', 'SEX', 'AGE'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/poisson.py'} for details.}
@@ -386,8 +396,8 @@ print(m)
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.get_data(gretl.gretldir + '/data/greene22_2.gdt')
-m = gretl.probit('Y ~ const + Z1 + Z2').fit()
+d = gretl.get_data('greene22_2.gdt')
+m = gretl.probit(['Y', 'const', 'Z1', 'Z2'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/probit.py'} for details.}
@@ -396,17 +406,15 @@ print(m)
 
 \gretlfpycmd{tobit()}%
 \index{get\_data()}
-\estdesc{To perform Instrumental Variables (IV) estimation
-	using two-stage least squares (TSLS), the following
+\estdesc{To estimate a censored regression (Tobit) model, the following
 	minimal code snippet can be used. The corresponding
 	results are presented in Figure~\ref{fig:tobit_results}.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
 d = gretl.get_data('tobit.gdt')
-m = gretl.tobit('
-	apt ~ const + read + math + proggeneral + progvocational',
-	llimit=400, rlimit=600.7).fit()
+m = gretl.tobit(['apt', 'const', 'read', 'math', 'proggeneral',
+                 'progvocational'], llimit=400, rlimit=600.7, data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/tobit.py'} for details.}
@@ -422,8 +430,9 @@ print(m)
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.get_data(gretl.gretldir + '/data/penngrow.gdt')
-m = gretl.tsls('Y Y(-1) X ; 0 X Y(-2)').fit()
+d = gretl.get_data('penngrow.gdt')
+m = gretl.tsls([['Y', 'Y(-1)', 'X'],
+                ['const', 'X', 'Y(-2)']], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/tsls.py'} for details.}
@@ -438,7 +447,7 @@ print(m)
 import gretl
 
 d = gretl.get_data('denmark.gdt')
-m = gretl.var(order=1, ylist='LRM LRY').fit()
+m = gretl.var(1, ['LRM', 'LRY'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/var.py'} for details.}
@@ -453,7 +462,7 @@ print(m)
 import gretl
 
 d = gretl.get_data('denmark.gdt')
-m = gretl.vecm(order=1, rank=1, ylist='LRM LRY').fit()
+m = gretl.vecm(1, 1, ['LRM', 'LRY'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/vecm.py'} for details.}
@@ -468,8 +477,8 @@ print(m)
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.get_data(gretl.gretldir + '/data/longley.csv')
-m = gretl.wls('year employ const prdefl gnp').fit()
+d = gretl.get_data('longley.csv')
+m = gretl.wls(['year', 'employ', 'const', 'prdefl', 'gnp'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/wls.py'} for details.}

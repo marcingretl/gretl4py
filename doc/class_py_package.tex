@@ -146,7 +146,8 @@ import gretl
 
 pkg = gretl.include("gig")
 d = gretl.get_data("djclose.gdt")
-d.new_series("rr = 100*ldiff(djclose)")
+d.ldiff("djclose")
+d.new_series("rr", "100 * ld_djclose")
 
 spec = gretl.gig_setup(y="rr", data=d)
 gretl.gig_estimate(model=spec, data=d)
@@ -162,6 +163,10 @@ the declared and actual return type: for example, a scalar, string,
 series return is converted to a matrix, and a void return becomes
 \pythcode{None}. Generated figures are handled by the plotting subsystem;
 the package wrapper does not add a figure to the function's return value.}
+\modelnotes{Figures generated through the package's plot queue are appended
+to the Python list \pythcode{pkg.plots}, created on demand. See
+Section~\ref{sec:plotting_packages} for retrieval and management of these
+figures.}
 
 \subsubsection{Help and sample scripts}
 \modelapi{get\_help()}\label{met:gretlpackage::get_help}

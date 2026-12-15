@@ -340,12 +340,18 @@ opt["Nrank"] = 5
 result = gretl.BMA(
     Y="GDP_growth",
     X_list=list(range(2, 14)),
+    data=data,
     quiet=True,
     Options=opt
 )
 
 gretl.BMA_Print(result)
 ```
+
+Here `list(range(2, 14))` supplies series IDs 2 through 13 directly.
+For new Python code, prefer Python lists of series names or IDs where
+the API accepts them; named hansl lists and formula strings remain
+useful for interoperability and specialized specifications.
 
 The important point is that `BMA()` and `BMA_Print()` are functions supplied by the
 gretl function package rather than native gretl4py bindings.

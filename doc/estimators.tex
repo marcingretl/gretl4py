@@ -53,9 +53,11 @@ gretl.ar(formula: str | list[, OPTS]) -> gretl.Model_ar
 	consecutive.
 	
 	When using Python lists, the residual lags and model variables
-	are represented by nested lists. For example, the specifications
+	are represented by nested lists. Use strings for the residual
+	lags, because integer list elements are interpreted as series IDs.
+	For example, the specifications
 	\pythcode{"1 3 4 ; y 0 x1 x2 x3"} and
-	\pythcode{[[1, 3, 4], ["y", 0, "x1", "x2", "x3"]]}
+	\pythcode{[["1", "3", "4"], ["y", 0, "x1", "x2", "x3"]]}
 	are equivalent.
 	
 	Estimation uses the generalized Cochrane--Orcutt iterative
@@ -340,9 +342,11 @@ gretl.garch(formula: str | list[, OPTS]) -> gretl.Model_garch
 	mean equation unless \pythcode{nc=True} is specified.
 	
 	When using Python lists, the lag orders and model variables
-	are represented by nested lists. For example, the specifications
+	are represented by nested lists. Use strings for the lag orders,
+	since integer list elements are interpreted as series IDs.
+	For example, the specifications
 	\pythcode{"1 1 ; y x1 x2"} and
-	\pythcode{[[1, 1], ["y", "x1", "x2"]]}
+	\pythcode{[["1", "1"], ["y", "x1", "x2"]]}
 	are equivalent.
 	
 	By default, estimation uses the native BFGS algorithm,
@@ -656,9 +660,11 @@ gretl.mpols(formula: str | list[, OPTS]) -> gretl.Model_mpols
 	computed and stored using multiple-precision arithmetic.
 	
 	When using Python lists, the semicolon-separated components
-	are represented by nested lists. For example, the specifications
+	are represented by nested lists. Use strings for the powers,
+	since integer list elements are interpreted as series IDs.
+	For example, the specifications
 	\pythcode{"y 0 x ; 2 3 4"} and
-	\pythcode{[["y", 0, "x"], [2, 3, 4]]}
+	\pythcode{[["y", 0, "x"], ["2", "3", "4"]]}
 	are equivalent. Both specify a regression of $y$ on
 	a constant, $x$, $x^2$, $x^3$ and $x^4$.}
 

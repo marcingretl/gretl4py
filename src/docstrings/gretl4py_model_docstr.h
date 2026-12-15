@@ -122,9 +122,9 @@ namespace doc::Model {
     Other Parameters
     ----------------
     startobs : str or int, optional
-        First observation of the forecast range.
+        First observation of the forecast range (one-based number or label).
     endobs : str or int, optional
-        Last observation of the forecast range.
+        Last observation of the forecast range, inclusive.
     steps_ahead : int, optional
         Forecast horizon for recursive forecasting. Requires
         ``recursive=True``.
@@ -138,11 +138,11 @@ namespace doc::Model {
     out_of_sample : bool, optional
         Generate forecasts following the estimation sample.
     no_stats : bool, optional
-        Suppress forecast evaluation statistics.
+        Suppress printed forecast evaluation statistics.
     stats_only : bool, optional
         Print only forecast evaluation statistics.
     quiet : bool, optional
-        Suppress printed output.
+        Suppress printed forecast output and forecast plot generation.
     recursive : bool, optional
         Generate recursive forecasts from expanding-window
         estimations. Available for single-equation OLS models.
@@ -177,6 +177,9 @@ namespace doc::Model {
     Forecasts are generated over the specified observation range.
     If no range is given, the current sample is used, unless
     ``out_of_sample=True`` requests post-estimation forecasts.
+    The range endpoints must be supplied together and cannot be
+    combined with ``out_of_sample=True``. Forecasting uses the
+    dataset associated with the fitted model.
 
     For dynamic models, static forecasts use observed lagged
     values, while dynamic forecasts may substitute previously
@@ -210,21 +213,26 @@ namespace doc::Model {
     or ``"integrate"``.
 
     Additional information on bias correction is included
-    when exponentiated forecasts are produced.
+    when exponentiated forecasts are produced. The correction affects
+    the point forecasts, not the exponentiated interval endpoints.
+    Forecast standard errors remain on the log scale in this case.
 
     Forecast standard errors and confidence intervals may
-    cover fewer observations than the forecast values.
+    cover fewer observations than the forecast values. For mixed
+    forecasts with standard errors only for the dynamic tail,
+    they correspond to the final rows of the forecast matrix.
 
     With ``all_probs=True``, the first returned element is
     a matrix with one column per possible outcome. The option
-    is incompatible with ``plot``.
+    is incompatible with ``plot``, including ``plot="none"``.
 
     For single-equation models, ``vname`` saves forecast values
     to the dataset. For multivariate models, it selects an
     endogenous variable for forecasting.
 
-    Automatic display of generated figures is controlled
-    separately by ``gretl.set_plot_auto_show()``.
+    To generate a Figure without automatically displaying it, request
+    a plot without ``quiet=True`` and disable automatic display
+    with ``gretl.set_plot_auto_show(False)``.
 
     Examples
     --------
