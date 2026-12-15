@@ -33,7 +33,7 @@ The overall architecture is:
 |                         |                             |
 ```
 
-> **Supported Python versions:** 3.11, 3.12, 3.13, and 3.14.
+> **Supported Python versions:** 3.12, 3.13, and 3.14.
 >
 > **Windows users:** gretl4py requires the appropriate Microsoft Visual C++ 2022
 > Redistributable (v14.x). See Microsoft's
@@ -71,27 +71,27 @@ For normal use, installing a pre-built gretl4py package is recommended.
 
 ### PyPI
 
-On GNU/Linux:
+Use the Python interpreter in which gretl4py will run, preferably in a virtual
+environment:
 
 ```bash
-python3 -m pip install gretl4py
+python -m pip install --only-binary=gretl4py gretl4py
 ```
 
-On macOS, use a user installation:
+Use `python3` on GNU/Linux or macOS, or `python.exe` on Windows, where appropriate.
+The binary package does not require a separate installation of the gretl desktop
+application. Supported Python versions are 3.12–3.14; choose a wheel matching
+the interpreter, operating system and architecture.
 
-```bash
-python3 -m pip install --user gretl4py
-```
-
-On MS Windows:
-
-```bash
-python.exe -m pip install gretl4py
-```
+The declared Python dependencies are NumPy >= 1.22, pandas >= 2.3, and
+Matplotlib >= 3.7. The platform-specific dependencies are PySide6 >= 6.7 on
+Windows and PyQt5 >= 5.15.10 on macOS (QtAgg). Linux uses the configured
+Matplotlib backend. pip selects versions compatible with the Python interpreter.
+`tabulate` is optional and is used by `gretl.modeltab()`.
 
 ### Conda
 
-Pre-built gretl4py packages are also available through Conda:
+Where a compatible build is available, install into the intended Conda environment:
 
 ```bash
 conda install -c marcin_gretlconference.org gretl4py
@@ -102,22 +102,29 @@ conda install -c marcin_gretlconference.org gretl4py
 Pre-built development snapshots are available from the
 [gretl4py snapshots area](https://sourceforge.net/projects/gretl/files/gretl4py/snapshots/).
 
-Download the wheel matching the Python version, operating system, and architecture,
-then install it with `pip`. On macOS, add the `--user` option.
+Download the wheel matching the Python version, operating system and architecture,
+then install it with the intended interpreter:
+
+```bash
+python -m pip install "path/to/downloaded-wheel.whl"
+```
+
+Use a virtual environment where the system Python installation is managed by the
+operating system or Python distribution. Do not use `--user` in a standard virtual
+environment.
 
 ### Verifying the installation
 
-On GNU/Linux or macOS:
+From outside the source checkout:
 
 ```bash
-python3 -c "import gretl; gretl.about(True)"
+python -c "import gretl; print(gretl.__file__); gretl.about(True)"
 ```
 
-On MS Windows:
-
-```bash
-python.exe -c "import gretl; gretl.about(True)"
-```
+Check that the imported module and reported runtime paths refer to the intended
+installation. The bundled plotting translator (`gp-executor`) is initialized
+on import; a separate gnuplot installation is not needed. A successful import
+alone does not verify all native plugins, graphical backends or MPI support.
 
 For platform-specific requirements and distributions, see the
 [gretl4py project page](https://gretl.sourceforge.net/gretl4py.html).
@@ -530,7 +537,7 @@ see the manual.
 
 ## Examples and demonstrations
 
-The source distribution contains a growing collection of examples and demonstrations.
+The source repository contains a growing collection of examples and demonstrations.
 
 ### Estimator examples
 
@@ -591,12 +598,14 @@ particular feature is intended to be used.
 A gretl4py installation contains:
 
 1. the compiled `_gretl` Python extension module providing the binding to `libgretl`;
-2. `libgretl` and the gretl plugins bundled for use by gretl4py;
+2. native runtime libraries and gretl plugins as provided by the distribution
+   (local source builds may use an existing libgretl installation);
 3. Python-level helper modules and utilities;
 4. example modules and scripts;
 5. bundled datasets and other supporting resources;
 6. the `COPYING` file containing the GNU GPL v3 license text;
-7. the `gretlmpi` executable (`gretlmpi.exe` on Windows), unless MPI staging is disabled.
+7. the bundled `gp-executor` plotting translator (`gp-executor.exe` on Windows);
+8. the `gretlmpi` executable (`gretlmpi.exe` on Windows), when MPI support files are staged.
 
 The Python extension is implemented using C++ and pybind11, while the underlying
 econometric functionality is provided by `libgretl`. Some functionality provided by
@@ -608,11 +617,18 @@ depend on the platform and the functionality being used.
 The `gretlmpi` executable is included when MPI support files are enabled.
 The MPI runtime itself is platform-dependent:
 
-- **GNU/Linux:** `gretlmpi` uses the system MPI installation; a bundled
-  `gretl/mpi/` directory is not required.
+- **GNU/Linux:** a local build can use the system MPI installation; a distributable
+  wheel can include a private Open MPI runtime under `gretl/mpi/`.
 - **macOS:** the package can include a bundled Open MPI runtime under `gretl/mpi/`.
 - **Windows x86-64:** `gretlmpi.exe` requires an external Microsoft MPI (MS-MPI)
   installation.
+- **Windows ARM64:** a package can include private MPI launcher files; native
+  MPI libraries and the worker must match the target architecture.
+
+The launcher is normally selected during initialization. Inspect
+`gretl.about(True)` and `gretl.about()["sysinfo"]["mpi"]`, or select a compatible
+launcher with `gretl.set_mpi_launcher(path)`. This does not change the MPI library
+used by the worker. Package-level parallel computation does not require mpi4py.
 
 When building from source, `meson install -C build` installs the prepared
 `gretlmpi` executable and any staged MPI runtime files. Set `-DNOMPI=true`
@@ -623,7 +639,23 @@ to omit these MPI support files.
 ## Building from source
 
 For normal use, pre-built packages are recommended. Source builds use Meson and Ninja
-and require a suitable `libgretl` development environment.
+and require a suitable `libgretl` development environment, C++17 and pybind11.
+The compatible pre-built gptranslate executable can be selected using
+`-DGP_EXECUTOR_PATH=path` for staging with the installed package. A local Meson
+installation is not the same as a distributable, runtime-bundled wheel.
+
+Meson (>= 1.4) and Ninja compile the C++17 extension and stage the runtime
+files. Setuptools (>= 77) packages the prebuilt extension; it does not compile
+it. After preparing the correct native binaries, build a wheel using
+`python -m build --wheel` with the same Python interpreter used by Meson.
+Platform-specific runtime-library repair and verification may still be needed.
+Use a clean staging tree for each Python ABI and architecture.
+
+For a virtual environment, configure Meson with `-DLOCAL_INST=false` and
+`-DPYTHON_EXE` pointing to its interpreter. Note that `LOCAL_INST=false` also
+selects bundled MPI staging on Linux and Windows ARM64 when MPI is enabled;
+provide the corresponding `MPI_PATH`, or select `-DNOMPI=true` if MPI is not
+needed.
 
 On MS Windows (x86-64 and ARM64), native builds use the Microsoft Windows SDK,
 LLVM/Clang, and the
@@ -632,8 +664,10 @@ MSVC cannot currently be used to build gretl4py because of an ABI incompatibilit
 arising from the representation of complex numbers. Additional libraries required by
 individual gretl plugins must be supplied separately where needed.
 
-The PDF manual contains the complete and current build instructions for GNU/Linux,
-macOS, and MS Windows.
+The PDF manual contains build instructions for GNU/Linux, macOS, and MS Windows.
+Run the regression tests against the installed package from the `tests` directory
+with the selected interpreter (`python -m pytest`), not against an import from
+the source checkout.
 
 ---
 
