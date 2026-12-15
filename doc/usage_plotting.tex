@@ -1,0 +1,357 @@
+\section{Plotting}\label{sec:plotting}
+
+The plotting facilities of \gretlpy combine the econometric graphics
+provided by \lgretl with the flexibility of Matplotlib. The user can
+obtain a plot directly from a dataset, a matrix or an estimated model,
+then customize it using the ordinary Matplotlib interface. Graphs generated
+by \gretl function packages and \hansl scripts can also be handled by the
+plotting subsystem.
+
+\subsection{From native plot commands to Matplotlib}
+\label{sec:plotting_architecture}
+
+The statistical content of a plot is determined by \lgretl. Instead of
+requiring the \gnuplot executable to render it, \gretlpy uses
+\gptranslate, a C++ translator of \gnuplot scripts into Python code.
+The bundled executable, \texttt{gp-executor}, is registered with
+\lgretl as its plotting program. For plots requested directly through the
+Python API, \lgretl writes the plot commands and data to a script; the
+translator parses this script into an intermediate plot representation
+and its Matplotlib backend generates Python source code.
+
+\begin{center}
+\small
+\lgretl $\longrightarrow$ \texttt{.gp} $\longrightarrow$
+\gptranslate $\longrightarrow$ \texttt{.py}
+
+\medskip
+$\downarrow$ \quad \textit{execution in the calling Python process}
+
+\medskip
+Matplotlib Figure
+\end{center}
+
+The translator itself does not execute Python or open a graphical window.
+The generated code is evaluated by \gretlpy in the calling Python
+interpreter. The resulting Figure can be returned to the user, and display
+is controlled separately. Thus statistical computation and the graphical
+rendering are distinct stages; the latter does not require the native
+\gnuplot executable.
+
+This mechanism supports the \gnuplot constructs used by the implemented
+plot types; it is not intended as a general-purpose replacement for every
+feature of the \gnuplot language.
+
+\subsection{Generating and displaying figures}\label{sec:plotting_display}
+
+The following example plots the logarithm of real money balances from
+\texttt{denmark.gdt} and returns a Matplotlib Figure.
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+d = gretl.get_data("denmark.gdt", quiet=True)
+fig = d.plot("LRM", time_series=True, with_lines=True)
+\end{lstlisting}
+
+Automatic display is enabled by default. To generate a Figure without
+requesting display, use \pythcode{gretl.set_plot_auto_show(False)}.
+The current setting is available from \pythcode{gretl.get_plot_auto_show()}.
+This policy is shared by the plotting subsystem within the Python process,
+not attached to a particular dataset or model. The two functions are
+independent of the choice of whether a plot should be generated at all.
+
+\begin{lstlisting}[style=pythonstylefoot]
+import matplotlib.pyplot as plt
+
+previous = gretl.get_plot_auto_show()
+gretl.set_plot_auto_show(False)
+try:
+    fig = d.plot("LRM", time_series=True, with_lines=True)
+    if fig is not None:
+        fig.axes[0].set_title("Real money balances in Denmark")
+        fig.savefig("money.pdf")
+        plt.close(fig)
+finally:
+    gretl.set_plot_auto_show(previous)
+\end{lstlisting}
+
+The Figure is a standard Python object, so it can be saved, modified,
+embedded in a user application or displayed later. For interactive
+backends, \pythcode{fig.show()} requests display of an individual Figure.
+In standalone scripts, \pythcode{plt.show(block=True)} may be needed to
+keep the GUI event loop running until the windows are closed. Automatic
+display uses non-blocking \pythcode{show()}.
+
+For direct plot translation, the current implementation requests
+\pythcode{QtAgg} on Windows and macOS. A compatible Qt installation is
+therefore needed on these platforms (PySide6 is explicitly imported
+by the Windows translator). On Linux, backend selection is left
+to Matplotlib; for example, the non-interactive \pythcode{Agg} backend
+can be selected before creating figures when running in a headless
+environment. Disabling automatic display alone does not select a
+non-interactive backend. The active backend can be inspected with
+\pythcode{matplotlib.get_backend()}.
+
+When generating many graphs, close those no longer needed using
+\pythcode{plt.close(fig)}. See also Section~\ref{sec:object_life_cycle}
+for the distinction between the lifetime of a graphical window and that
+of the Figure object.
+
+\subsection{Plots of datasets and matrices}
+\label{sec:plotting_data}
+
+The \pythcode{Dataset.plot()} and \pythcode{Matrix.plot()} methods are
+interfaces to the native \gretlcmd{gnuplot} command. For ordinary X--Y
+plots, the final variable or column provides the horizontal coordinate;
+the preceding variables or columns provide the vertical coordinates.
+With \pythcode{time_series=True}, all selected variables are plotted
+against time (or the observation index for a matrix).
+
+\begin{lstlisting}[style=pythonstylefoot]
+# A scatterplot and a fitted regression line.
+fig1 = d.plot(["LRM", "LRY"], fit="linear")
+
+# Two time series in one Figure.
+fig2 = d.plot(["LRM", "LRY"], time_series=True, with_lines=True)
+
+# Matrix columns: the second column supplies X.
+M = gretl.Matrix([[1, 2], [2, 4], [3, 6], [4, 8]])
+fig3 = M.plot([1, 2], with_lp=True)
+\end{lstlisting}
+
+The column specification for a matrix uses the native one-based
+numbering, in contrast to Python matrix indexing. Both methods accept
+additional native plot options, with underscores replacing hyphens in
+Python keyword names. See the references for \pythcode{Dataset.plot()}
+(page~\pageref{met:gretldataset::plot}) and \pythcode{Matrix.plot()}
+(page~\pageref{met:gretlmatrix::plot}).
+
+Specialized graphical methods include boxplots, scatterplot grids,
+kernel-density plots and Q--Q plots. Other methods may return a numerical
+result as well as a Figure. The following illustrates the distinction
+using the built-in dataset.
+
+\begin{lstlisting}[style=pythonstylefoot]
+box = d.boxplot(["LRM", "LRY"])
+qq = d.qqplot("LRM")
+density = d.kdplot("LRM")
+R, heatmap = d.corr(["LRM", "LRY", "IBO", "IDE"], plot="display")
+\end{lstlisting}
+
+In the final call, the correlation matrix and the optional Figure are
+returned separately. Here \pythcode{plot="display"} requests graphical
+output; \pythcode{plot="none"} suppresses its generation. This differs
+from the process-wide automatic-display setting. The return conventions
+and supported plot options are documented individually for each method.
+
+\subsection{Explicit Figure dimensions}\label{sec:plotting_size}
+
+The \pythcode{width} and \pythcode{height} keyword arguments of
+\pythcode{Dataset.plot()} and \pythcode{Matrix.plot()} specify the
+initial Figure dimensions in pixels. Both must be supplied together as
+positive integers; supplying only one, or a non-positive value, raises an
+exception. Without these arguments, the normal automatic sizing rules
+apply. Explicit dimensions are local to the plot request.
+
+\begin{lstlisting}[style=pythonstylefoot]
+fig = d.plot("LRM", time_series=True, with_lines=True,
+             width=1200, height=800)
+print(fig.canvas.get_width_height())   # (1200, 800)
+fig.savefig("money.png", dpi="figure")
+\end{lstlisting}
+
+The dimensions are passed by \lgretl to \gptranslate in a
+terminal-independent script comment. For the above example, the comment
+is \texttt{\# plot-size: 1200,800}. This allows the translator to
+preserve the dimensions without selecting a native \gnuplot terminal.
+Explicit dimensions take precedence over automatic enlargement of the
+Figure for a large legend. For dense graphs, the user should therefore
+choose dimensions large enough to accommodate all graphical elements.
+
+Matplotlib represents the Figure size internally in inches, together
+with a rendering resolution in dots per inch (DPI). For a requested
+width $w$ and height $h$ in pixels, and a resolution $r$, the nominal
+physical dimensions are $w/r$ and $h/r$ inches. In the generated Figure,
+the translator uses 100 DPI. The canvas size can be inspected using
+\pythcode{fig.canvas.get_width_height()}; on high-DPI displays, physical
+device pixels may differ from logical canvas pixels.
+
+These are initial dimensions, not a restriction on later Matplotlib
+operations. The following example changes the physical size and exports
+at a different resolution:
+
+\begin{lstlisting}[style=pythonstylefoot]
+fig.set_size_inches(6, 4)
+fig.savefig("money_print.png", dpi=300)
+\end{lstlisting}
+
+With the normal uncropped bounding box this produces a raster image of
+1800 by 1200 pixels. Saving at the Figure's own DPI without cropping
+preserves the original canvas dimensions if it has not been resized.
+Using \pythcode{bbox_inches="tight"}, changing the Figure size or
+exporting at a different DPI can change the final raster dimensions.
+For vector formats, such as PDF or SVG, the physical size rather than a
+fixed pixel resolution is the relevant quantity.
+
+The pixel-dimension options are specific to the interfaces described
+above; they should not be assumed to be options for all other graphical
+methods. In particular, the \textit{width} argument of the model
+periodogram method specifies a Bartlett lag-window width, not a Figure
+width.
+
+\subsection{Plots of estimated models}\label{sec:plotting_models}
+
+For fitted single-equation, VAR and VECM models, \pythcode{plot} is a
+namespace of named methods. Unlike the dataset and matrix interfaces,
+it is not itself a callable method. The available methods depend on the
+model type and the properties of the underlying data. The complete API
+is given in Section~\ref{sec:model-plot-api}.
+
+\subsubsection{Single-equation models}
+
+\begin{lstlisting}[style=pythonstylefoot]
+m = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"], data=d).fit()
+
+res = m.plot.residuals()
+fit = m.plot.fitted_actual()
+acf = m.plot.correlogram(order=12)
+per = m.plot.periodogram()
+qq = m.plot.qqplot()
+ellipse = m.plot.confidence_ellipse("LRY", "IBO")
+\end{lstlisting}
+
+Residual and fitted-versus-observed plots optionally accept an X-axis
+variable name. The correlogram presents the autocorrelation and partial
+autocorrelation of the residuals; the periodogram describes their
+frequency-domain behavior. The joint confidence ellipse depicts the
+confidence region for a pair of estimated coefficients (95\% by default).
+Coefficient names or zero-based coefficient indices may be used.
+
+\subsubsection{Vector autoregressions and cointegrated systems}
+
+\begin{lstlisting}[style=pythonstylefoot]
+v = gretl.var(2, ["LRM", "LRY"], data=d).fit()
+
+res = v.plot.residuals("multiple")
+roots = v.plot.inverse_roots()
+irfs = v.plot.irf_combined(periods=12)
+irf = v.plot.irf("LRM", "LRY", periods=12)
+fevd = v.plot.fevd("LRM", periods=12)
+\end{lstlisting}
+
+The combined IRF plot shows the responses for all endogenous-variable
+pairs. In the individual IRF example, \texttt{LRM} is the target variable
+and \texttt{LRY} is the shock variable. FEVD plots show the forecast
+error variance decomposition for a target variable. The IRF and FEVD
+methods accept endogenous-variable names or zero-based positions; in
+contrast, individual residual equations use one-based numbering.
+
+A positive \textit{alpha} requests bootstrap confidence intervals for
+IRFs (for example, \pythcode{alpha=0.10} for 90\% intervals).
+The optional \textit{cholesky\_order} argument of the IRF and FEVD
+plotting methods changes the retained Cholesky ordering of the model.
+Omitting it preserves the current ordering; an empty list or string
+restores the default. Numerical IRFs can be obtained separately through
+the model's \pythcode{irf()} method, which returns a matrix.
+
+For a VECM, all the VAR plotting methods are available, together with a
+method for plotting the estimated error-correction terms:
+
+\begin{lstlisting}[style=pythonstylefoot]
+v = gretl.vecm(2, 1, ["LRM", "LRY"], data=d).fit()
+ec = v.plot.ec_plot()
+\end{lstlisting}
+
+\subsection{Saving and reusing plot scripts}\label{sec:plotting_scripts}
+
+For direct graphical commands, the \textit{output} keyword can be used
+to preserve the original \gnuplot script and its translated Python
+counterpart. For example:
+
+\begin{lstlisting}[style=pythonstylefoot]
+from pathlib import Path
+
+path = str(Path("money.gp").resolve())
+result = d.plot("LRM", time_series=True, with_lines=True,
+                width=1200, height=800, output=path)
+assert result is None
+\end{lstlisting}
+
+This creates \texttt{money.gp} and \texttt{money.py}, without executing
+the translated script. The Python file may be edited or executed
+independently in an environment with the required Python dependencies.
+An existing supported \gnuplot script can also be rendered directly:
+
+\begin{lstlisting}[style=pythonstylefoot]
+fig = gretl.run_gnuplot(path)
+\end{lstlisting}
+
+For a finished graphic, the recommended workflow is to obtain a Figure
+and use its \pythcode{savefig()} method. This gives direct control over
+Matplotlib's export options, without conflating a plot script with a
+rendered image.
+
+\subsection{Plots from function packages and Hansl scripts}
+\label{sec:plotting_packages}
+
+Function packages may contain their own plotting code. For plots generated
+through the package's plot queue, the bundled \texttt{gp-executor}
+translates the native scripts and publishes the Python files in a private
+per-process queue. After the native function has completed, \gretlpy
+executes the queued scripts in the calling interpreter. Automatic display
+is applied after processing the batch. This separation is important:
+statistical functions do not need to be rewritten in Python merely to
+obtain Matplotlib graphics.
+
+The return value of an exported package function is not modified to
+include a Figure. Instead, graphical results obtained from the queue
+are appended to the \pythcode{plots} list of the corresponding
+\pythcode{gretl.Package} instance. The attribute is created on demand.
+It is cumulative across calls, rather than a list containing only the
+most recent function's figures. Given a loaded package instance
+\pythcode{pkg}, the following retrieves and exports the new figures
+from a package call:
+
+\begin{lstlisting}[style=pythonstylefoot]
+first = len(getattr(pkg, "plots", []))
+# Call an exported function of pkg here.
+new_figures = getattr(pkg, "plots", [])[first:]
+for i, fig in enumerate(new_figures):
+    if fig is not None:
+        fig.savefig(f"package_plot_{i + 1}.png")
+        plt.close(fig)
+\end{lstlisting}
+
+The list also retains Python references to the graphical objects.
+When all accumulated figures have been used, it may be cleared to
+release the package's references. As elsewhere, close unused figures
+as well to remove them from pyplot's registry. See also the package
+interface in Section~\ref{sec:classpypackage}.
+
+Plots requested through \pythcode{gretl.run_hansl()} and
+\pythcode{gretl.run_script()} are handled by the same queue mechanism,
+but there is no associated package object. These functions do not return
+Figures. When needed, the caller can identify newly created pyplot
+figures by comparing the figure numbers before and after the call.
+
+\begin{lstlisting}[style=pythonstylefoot]
+previous = gretl.get_plot_auto_show()
+gretl.set_plot_auto_show(False)
+before = set(plt.get_fignums())
+try:
+    gretl.run_hansl('''
+open denmark.gdt
+gnuplot LRM --time-series --with-lines --output=display
+''')
+    for number in sorted(set(plt.get_fignums()) - before):
+        fig = plt.figure(number)
+        fig.savefig(f"hansl_plot_{number}.png")
+        plt.close(fig)
+finally:
+    gretl.set_plot_auto_show(previous)
+\end{lstlisting}
+
+The supported plot commands are determined by the capabilities of
+\gptranslate; a package that relies on unsupported \gnuplot features
+may require additional translator support.

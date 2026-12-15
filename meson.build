@@ -79,6 +79,9 @@ add_project_link_arguments(link_args, language: 'cpp')
 python_mod = import('python')
 python = python_mod.find_installation(PYTHON_EXE)
 python_version = python.language_version()
+if not python_version.version_compare('>=3.12')
+  error('gretl4py requires Python 3.12 or later (found ' + python_version + ')')
+endif
 python_major_minor = python_version.split('.').get(0) + '.' + python_version.split('.').get(1)
 this_source_dir = meson.current_source_dir()
 build_output_dir = this_source_dir / 'gretl'
@@ -163,16 +166,16 @@ endif
 ###########################################################################
 # pybind11
 ###########################################################################
-pybind_includes = []
-pybind_flags = run_command(python, '-m', 'pybind11', '--includes', check: true).stdout().strip()
-foreach flag : pybind_flags.split()
-  if flag.startswith('-I')
-    pybind_includes += flag.substring(2)
-  endif
-endforeach
+# Obtain the include path directly: --includes is a space-separated list
+# and splitting it breaks paths such as C:/Program Files/Python312/...
+# Python headers are supplied separately by python_dep.
+pybind_include = run_command(
+  python, '-c', 'import pybind11; print(pybind11.get_include())',
+  check: true
+).stdout().strip()
 
 pybind = declare_dependency(
-  include_directories: pybind_includes
+  include_directories: [pybind_include]
 )
 
 ###########################################################################
@@ -292,11 +295,11 @@ endif
 # Stage in the source package so setuptools wheels include the executable.
 prepare_gp_executor = custom_target(
   'prepare_gp_executor',
-  input: files('scripts/prepare_runtime.py'),
+  input: gp_executor_source,
   output: 'gp-executor-prepared.stamp',
   command: [python, '-c',
     'import pathlib, shutil, sys; src = pathlib.Path(sys.argv[1]); dst = pathlib.Path(sys.argv[2]); dst.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(src, dst); pathlib.Path(sys.argv[3]).touch()',
-    gp_executor_source,
+    '@INPUT@',
     meson.project_source_root() / 'gretl' / gp_executor_name,
     '@OUTPUT@'],
   build_by_default: true,
@@ -308,11 +311,13 @@ prepare_gp_executor = custom_target(
 if is_windows
   install_data(
     gp_executor_source,
+    rename: [gp_executor_name],
     install_dir: python_gretl_dir,
   )
 else
   install_data(
     gp_executor_source,
+    rename: [gp_executor_name],
     install_dir: python_gretl_dir,
     install_mode: 'rwxr-xr-x',
   )

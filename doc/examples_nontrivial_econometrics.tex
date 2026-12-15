@@ -12,7 +12,8 @@ sv = gretl.include('SVAR')
 sv.show_functions()
 
 d = gretl.get_data('sw_ch14.gdt')
-d.new_series(name='infl', value='400*ldiff(PUNEW)')
+d.ldiff('PUNEW')
+d.new_series(name='infl', value='400 * ld_PUNEW')
 d.rename('LHUR', 'unemp')
 X = ['unemp', 'infl']
 Z = ['const']

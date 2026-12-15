@@ -1,107 +1,424 @@
-\subsection{Forecasting}\label{sec:forecasting}
-\gretlpy\footnote{This section is based on \cite{gretl_manual}.}
-offers predictive capabilities in the same way as
-\gretl. In the simplest case, the ``predictions''
-of interest are simply the (within-sample) fitted
-values from an econometric model. If the model in
-question takes the form of a system of equations,
-\gretlcmd{\$yhat} returns a matrix, each column of
-which contains the fitted values for a particular
-dependent variable. To generate forecasts, the user
-should use the \pythcode{fcast()} method of a
-\classpymodel instance (see \ref{met:gretlmodel::fcast}).
+\section{Forecasting}\label{sec:forecasting}
 
-By default, the forecast range coincides with the
-currently defined sample range. If this range remains
-unchanged following estimation of the model in
-question, the forecast will be ``within sample'' and
-will essentially duplicate the information available
-via retrieval of the fitted values.
+The forecasting facilities of \gretlpy are based on the native
+\lgretl forecast machinery. They provide a common interface for
+single-equation models, VARs, VECMs and systems of equations. Forecasts
+can be obtained as numerical objects, independently of printed output
+and, where supported, graphical output. For the full set of arguments
+and options see the reference for \pythcode{Model.fcast()}
+(page~\pageref{met:gretlmodel::fcast}); for the underlying econometric
+methods see also \citet{gretl_manual}.
 
-A common situation is that a model is estimated over
-a given sample and forecasts are then required for a
-subsequent out-of-sample range. The simplest way to
-accomplish this is by using the \pythcode{out\_of\_sample}
-option of the \pythcode{.fcast()} method. For example,
-suppose we have a quarterly time-series dataset
-containing observations from 1980:1 to 2008:4, of
-which the last four are to be reserved for forecasting:
+\subsection{Forecast ranges and estimation samples}
+\label{sec:forecasting_ranges}
+
+Fitted values, available through the model accessor \gretlcmd{\$yhat},
+refer to the estimation sample. Forecasts, on the other hand, are
+computed using an estimated model over a specified range of observations.
+Calling \pythcode{m.fcast()} without a range or a sample-selection option
+uses the current sample. Changing that sample does not re-estimate the
+model.
+
+The following example uses the quarterly Danish money demand dataset
+\texttt{denmark.gdt}, which contains 55 observations from 1974:1 to
+1987:3. We reserve the last eleven observations for evaluation and
+estimate an OLS model over 1974:1--1984:4.
+
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.get_data('denmark.gdt', quiet=True)
-d.new_list('Xes', 'LRY IBO IDE')
+# Estimate on the first 44 observations.
+d = gretl.get_data("denmark.gdt", quiet=True)
+d.sample("1974:1", "1984:4", quiet=True)
+m = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"], data=d).fit()
 
-# reserve the last 4 observations
-d.sample('1974:1', '1986:3', quiet=True)
+# Restore the full sample, retaining the estimated model.
+d.sample(full=True)
 
-m = gretl.ols('LRM const Xes').fit()
-m.fcast(out_of_sample=True)
-\end{lstlisting}\index{get\_data()}\index{new\_list()}\index{sample()}\index{ols()}\index{fcast()}
-This code generates a forecast from 1986:4 to 1987:3.
-Figure~\ref{fig:OLS_based_forecasts} shows results of above script.
+# Forecast the eleven reserved observations.
+r, fig = m.fcast(out_of_sample=True, quiet=True)
+\end{lstlisting}\index{fcast()}
 
-\begin{figure}[h]
-	\centering
-	\includegraphics[width=0.6\columnwidth,keepaspectratio]{forecasting_ols}
-	\caption{OLS-based forecasts}
-	\label{fig:OLS_based_forecasts}
-\end{figure}
+The option \pythcode{out\_of\_sample=True} selects observations after the
+end of the estimation sample. In this example the following alternative
+calls produce the same numerical forecasts:
 
-Alternatively, the forecast range can be controlled
-in the following ways:
-\begin{itemize}
-	\item Use the \pythcode{.smpl()} method to adjust the
-	sample range prior to invoking \pythcode{.fcast()}.
-	\item Use the optional \textit{startobs} and
-	\textit{endobs} arguments of \pythcode{fcast()}.
-	These values set the forecast range independently
-	of the sample range.
-\end{itemize}
-
-The interface for forecasting from a VAR is similar to
-that for a single equation. Here's an example code:
 \begin{lstlisting}[style=pythonstylefoot]
-import gretl
+r1, _ = m.fcast("1985:1", "1987:3", quiet=True)
+r2, _ = m.fcast(45, 55, quiet=True)
+r3, _ = m.fcast(startobs="1985:1", endobs="1987:3",
+                quiet=True)
+\end{lstlisting}
 
-# open sample data file
-d = gretl.get_data('sw_ch14.gdt', quiet=True)
+Observation numbers in the forecasting interface follow the native
+\gretl convention: they start at 1 and both endpoints are included.
+Alternatively, use observation labels appropriate to the dataset's
+frequency. The two endpoints must be supplied together and must not be
+combined with \pythcode{out\_of\_sample=True}. Forecasting uses the dataset
+associated with the fitted model; the \pythcode{data} keyword cannot be
+used to substitute a different dataset in a call to \pythcode{fcast()}.
 
-# generate the "inflation" series
-d.new_series('INFL = 100 * sdiff(log(PUNEW))')
+In the example above, all observations already exist in the dataset.
+To forecast beyond its end, use \pythcode{d.addobs(n)} to extend the
+same dataset by \textit{n} observations and provide any required future
+explanatory variables. Most newly added values are initially missing.
+Forecasts conditional on a supplied future path of regressors must not
+be confused with unconditional predictions made without that information.
 
-# put last year aside for out-of-sample forecast
-d.sample(1, -4, quiet=True)
+\subsection{Working with the forecast results}
+\label{sec:forecasting_results}
 
-# estimate a 5-lag VAR
-m = gretl.var(5, 'LHUR INFL', silent=True).fit()
+A successful call returns a pair. For ordinary forecasts, its first
+element is a \pythcode{gretl.Bundle}. Its second element is a Matplotlib
+Figure or \pythcode{None}. The option \pythcode{all\_probs=True},
+described below, changes the numerical return type.
 
-# retrieve fitted values (note: result is a 2-column matrix)
-YH = m.get_accessor('$yhat')
+The bundle corresponds to the native \gretlcmd{\$result} accessor.
+Its members depend on the model and forecasting method. Common members
+are listed in Table~\ref{tab:forecast_members}.
 
-# perform out-of-sample forecast (both versions)
-m.fcast('LHUR', static=True, out_of_sample=True)
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}lp{0.65\linewidth}@{}}
+\hline
+Member & Meaning \\
+\hline
+\pythcode{"fcast"} & Point forecasts (matrix). \\
+\pythcode{"t1"}, \pythcode{"t2"} & First and last observation, using one-based numbering. \\
+\pythcode{"fcse"} & Forecast standard errors, when available. \\
+\pythcode{"lower"}, \pythcode{"upper"} & Lower and upper prediction bounds, when available. \\
+\pythcode{"alpha"}, \pythcode{"coverage"} & Significance level and coverage of the intervals. \\
+\pythcode{"depvar"}, \pythcode{"method"} & Dependent variable and forecast method (single-equation models). \\
+\pythcode{"eval\_stats"}, \pythcode{"eval\_obs"} & Evaluation statistics and number of evaluated observations, when available. \\
+\pythcode{"transform"} & Forecast transformation (single-equation models). \\
+\hline
+\end{tabular}
+\caption{Common members of a forecast result bundle.}
+\label{tab:forecast_members}
+\end{table}
 
-# note that omission of the variable specification means "all"
-m.fcast(dynamic=True, out_of_sample=True)
-\end{lstlisting}\index{get\_data()}\index{new\_series()}\index{sample()}\index{var()}\index{get\_accessor()}\index{fcast()}
-Figure~\ref{fig:VAR_based_forecasts} shows results of above script.
+For a single-equation model, \pythcode{r["fcast"]} is a column matrix
+with one row per forecast observation. Matrix-valued members can be
+used directly in native matrix calculations, without conversion to
+NumPy arrays. Optional members should be checked before accessing them.
 
-\begin{figure}
-	\centering
-	\includegraphics[height=\textheight,keepaspectratio]{forecasting_var}
-	\caption{VAR-based forecasts}
-	\label{fig:VAR_based_forecasts}
-\end{figure}
+\begin{lstlisting}[style=pythonstylefoot]
+print(r.keys())
+f = r["fcast"]
+print(f)
 
-Using a cointegrated VAR model with \gretl's \gretlcmd{vecm}
-does not change the way a forecast is obtained afterwards.
-The VECM can be internally represented as a VAR (in levels)
-that automatically contains the reduced-rank restrictions of
-cointegration, and this VAR form is then used to calculate
-the forecasts. Providing forecast standard errors and the
-associated confidence bands is also straightforward since only
-the innovation uncertainty is captured in those. This ease
-of use also carries over to the situation when a VECM with
-additional exogenous terms is used for forecasting---provided
-that future values of the exogenous variables are specified, of course.
+# Align the observed values with the one-based forecast range.
+i, j = int(r["t1"]) - 1, int(r["t2"])
+y = d.get_series("LRM")[i:j, :]
+e = y - f
+sse = (gretl.Matrix.ones(1, e.rows) @ (e**2))[0, 0]
+print("RMSE:", (sse / e.rows)**0.5)
+
+if "eval_stats" in r.keys():
+    print(r["eval_stats"])
+\end{lstlisting}
+
+The example has complete observed values over the holdout range.
+In general, evaluation requires observations for which both the actual
+and the predicted value are available. For single-equation results,
+\pythcode{"eval\_stats"} provides native forecast evaluation statistics,
+including mean error, root mean squared error and mean absolute error,
+when available. System results do not currently include these
+single-equation bundle members; the user can compute evaluation
+statistics from the forecast matrix and the observed series.
+
+For the ordinary static OLS model above, the prediction standard error
+for a regressor vector $x_t$ is
+\begin{equation}
+ s_t = \sqrt{\hat\sigma^2 + x_t^\prime
+                 \widehat{\mathrm{Var}}(\hat\beta)x_t}.
+\end{equation}
+The prediction interval accounts for uncertainty in the future
+observation as well as estimation uncertainty. This is not a confidence
+interval for the conditional mean. The returned bounds for this example
+are based on the Student $t$ quantile and the forecast standard error.
+For other models or forecasting methods, the uncertainty calculation
+and available interval members may differ.
+
+Some forecasts have fewer standard errors than point forecasts, for
+example when only the dynamic tail of a mixed forecast has standard
+errors. In this case the interval matrices correspond to the final
+rows of the forecast matrix, not its entire range. In
+particular, do not assume that optional matrices always have identical
+shapes or that bounds can always be reconstructed from point forecasts
+and standard errors (see Section~\ref{sec:forecasting_transform}).
+
+For single-equation models, passing \textit{vname} also saves the
+forecast as a series in the associated dataset. The return convention
+is unchanged.
+
+\begin{lstlisting}[style=pythonstylefoot]
+r_saved, _ = m.fcast("1985:1", "1987:3", vname="LRM_fc",
+                     quiet=True)
+\end{lstlisting}
+
+The series is defined over the forecast range, with missing values
+outside it. Previously returned bundles remain independent of
+subsequent forecast calls, including calls which replace a named series.
+
+\subsection{Static, dynamic and recursive forecasts}
+\label{sec:forecasting_dynamic}
+
+Consider a dynamic single-equation model with one lag of the dependent
+variable and a vector of contemporaneous regressors $x_t$,
+\begin{equation}
+ y_t = c + \phi y_{t-1} + x_t^\prime\beta + u_t.
+\end{equation}
+With static forecasts, observed lagged dependent variables are used
+whenever required. With dynamic forecasts, previously predicted values
+are substituted for unobserved (or deliberately withheld) future lagged
+values. Starting from a forecast origin $T$, the dynamic forecast at
+horizon $h$ is given recursively by
+\begin{equation}
+ \hat y_{T+h\mid T} = \hat c + \hat\phi\hat y_{T+h-1\mid T}
+                      + x_{T+h}^\prime\hat\beta,
+ \qquad \hat y_{T\mid T} = y_T.
+\end{equation}
+Thus, beyond the first step, static forecasts over an observed holdout
+sample generally differ from dynamic forecasts made from a fixed origin.
+The static forecasts use actual intermediate outcomes which would not
+be known at the original forecast origin.
+
+Using the same dataset and holdout range as before, we can compare the
+two methods:
+
+\begin{lstlisting}[style=pythonstylefoot]
+d.sample("1974:1", "1984:4")
+md = gretl.ols(["LRM", "const", "LRM(-1)", "LRY", "IBO", "IDE"],
+               data=d).fit()
+d.sample(full=True)
+
+rs, _ = md.fcast("1985:1", "1987:3", static=True,
+                 quiet=True)
+rd, _ = md.fcast("1985:1", "1987:3", dynamic=True,
+                 quiet=True)
+ra, _ = md.fcast(out_of_sample=True, quiet=True)
+\end{lstlisting}
+
+If neither option is specified, the native automatic method uses static
+forecasts within the estimation sample and dynamic forecasts beyond it,
+where applicable. Here the automatic out-of-sample forecast coincides
+with the dynamic forecast. These modes retain the estimated coefficients.
+For the dynamic OLS example the standard errors accumulate innovation
+uncertainty; they do not incorporate parameter estimation uncertainty
+in the same way as static OLS forecast standard errors.
+
+Recursive forecasting is a different exercise: the model is re-estimated
+on expanding samples. For single-equation OLS models the option
+\pythcode{recursive=True} specifies this procedure and requires a
+positive integer forecast horizon, \textit{steps\_ahead}. For a target
+observation $t$ and horizon $k$, the estimation sample ends at $t-k$;
+forecasting then proceeds to $t$, dynamically if the model requires it.
+
+\begin{lstlisting}[style=pythonstylefoot]
+rk, _ = md.fcast("1985:1", "1987:3", 4,
+                 recursive=True, quiet=True)
+# Equivalent keyword form:
+rk2, _ = md.fcast(startobs="1985:1", endobs="1987:3",
+                  steps_ahead=4, recursive=True, quiet=True)
+\end{lstlisting}
+
+These are four-step-ahead forecasts evaluated at successive target dates,
+not eleven horizons from one fixed estimation origin. The range and
+horizon must permit estimation. Recursive forecasting cannot be combined
+with \pythcode{static=True}; it is not supported for system models.
+
+\subsection{Forecasts on the original scale}
+\label{sec:forecasting_transform}
+
+For single-equation OLS models whose dependent variable is recognized by
+\lgretl as a logarithm of another variable, forecasts can be exponentiated.
+If $z_t=\log y_t$, a forecast on the original scale can be written as
+$a_0\exp(\hat z_t)$, where the factor $a_0$ accounts for the nonlinearity
+of the exponential transformation. The available explicit choices are
+normal correction ($a_0=\exp(\hat\sigma^2/2)$), smearing correction
+($a_0=T^{-1}\sum_{t=1}^T\exp(\hat u_t)$), and no correction ($a_0=1$).
+
+\begin{lstlisting}[style=pythonstylefoot]
+# m is the original OLS model for LRM.
+r_normal, _ = m.fcast(out_of_sample=True, exponentiate=1,
+                     quiet=True)
+r_smear, _ = m.fcast(out_of_sample=True, exponentiate=2,
+                    quiet=True)
+r_uncorrected, _ = m.fcast(out_of_sample=True, exponentiate=3,
+                          quiet=True)
+print(r_smear["correction"], r_smear["a0"])
+\end{lstlisting}
+
+With \pythcode{exponentiate=True}, the native default correction is used.
+The correction affects the point forecast, not the interval quantiles.
+If $(L_t,U_t)$ are the prediction bounds on the log scale, the bounds on
+the original scale are $(\exp L_t,\exp U_t)$. In this case the member
+\pythcode{"fcse"} retains the log-scale forecast standard errors, whereas
+\pythcode{"fcast"}, \pythcode{"lower"} and \pythcode{"upper"} are on the
+original scale. Evaluation of the transformed point forecast uses the
+original scale as well.
+
+Similarly, when the dependent variable is recognized as the first
+difference of another series, \pythcode{integrate=True} reconstructs
+forecasts of the level. It is important to use a transformation which
+preserves the native information about the parent series.
+
+\begin{lstlisting}[style=pythonstylefoot]
+d.diff(["LRM", "LRY", "IBO", "IDE"])
+d.sample("1974:1", "1984:4")
+m_diff = gretl.ols(["d_LRM", "const", "d_LRY", "d_IBO", "d_IDE"],
+                   data=d).fit()
+d.sample(full=True)
+
+r_level, _ = m_diff.fcast(out_of_sample=True, integrate=True,
+                          quiet=True)
+\end{lstlisting}
+
+For dynamic integrated forecasts, predicted changes are accumulated from
+the last observed level at the forecast origin. For static integrated
+forecasts, each predicted change is added to the preceding observed
+level. Interval availability depends on the forecasting method; in
+particular, integrated static forecasts need not have interval members.
+These transformations are not supported for VARs, VECMs or equation
+systems via \pythcode{fcast()}.
+
+\subsection{VARs, VECMs and systems of equations}
+\label{sec:forecasting_systems}
+
+The same interface is used for multivariate forecasts. For a VAR with
+$p$ lags, dynamic predictions are obtained by recursively applying its
+estimated coefficient matrices:
+\begin{equation}
+ \hat y_{T+h\mid T} = \hat c + \sum_{i=1}^{p}
+                         \hat A_i\hat y_{T+h-i\mid T},
+\end{equation}
+where lagged values at or before the forecast origin are observed.
+Deterministic and exogenous terms, if present, must also be accounted
+for. A VECM can be represented as a levels VAR incorporating the
+reduced-rank restrictions, so its forecast interface is identical.
+Forecast uncertainty for dynamic multivariate models is computed by
+propagating innovations through the model, with the appropriate
+reduced-form dynamics for systems of simultaneous equations.
+
+\begin{lstlisting}[style=pythonstylefoot]
+d.sample("1974:1", "1984:4")
+var = gretl.var(2, ["LRM", "LRY"], data=d).fit()
+vecm = gretl.vecm(2, 1, ["LRM", "LRY"], data=d).fit()
+d.sample(full=True)
+
+rv, _ = var.fcast(out_of_sample=True, quiet=True)
+rc, _ = vecm.fcast(out_of_sample=True, quiet=True)
+
+# One row per observation, one column per endogenous variable.
+F = rv["fcast"]
+print(F.rows, F.cols)  # 11 2
+
+# Here vname selects an endogenous variable; it is not a new series.
+r_lrm, _ = var.fcast(vname="LRM", out_of_sample=True,
+                     quiet=True)
+\end{lstlisting}
+
+The point forecast matrix has one column for each endogenous variable
+when no variable is selected, or a single column otherwise. For the
+VAR and VECM in the example, the columns of the full forecast matrix
+follow the order LRM, LRY. Static, dynamic and automatic forecasts can
+be requested as for single-equation dynamic models. The same applies
+to estimated equation systems where the corresponding forecasting
+method is applicable.
+
+For example, the following system has two equations with the same lagged
+regressors and is estimated by seemingly unrelated regressions (SUR).
+
+\begin{lstlisting}[style=pythonstylefoot]
+d.sample("1974:1", "1984:4")
+sur = gretl.system(method="sur", data=d, equations=[
+    "LRM 0 LRM(-1) LRY(-1)",
+    "LRY 0 LRM(-1) LRY(-1)"
+]).fit()
+d.sample(full=True)
+r_sur, _ = sur.fcast(out_of_sample=True, quiet=True)
+\end{lstlisting}
+
+Prediction bounds, where supplied, are marginal intervals for individual
+variables, not simultaneous confidence regions for the entire forecast
+vector. The result bundle contains the numerical predictions even when
+no graph is generated.
+
+\subsection{Forecasting outcome probabilities}
+\label{sec:forecasting_probabilities}
+
+For ordered and multinomial response models, \pythcode{all\_probs=True}
+requests the probabilities of all possible outcomes. In this case the
+first component of the return pair is a \pythcode{gretl.Matrix}, rather
+than a bundle. Its rows refer to observations and its columns to the
+possible categories. The probabilities in each row sum to one up to
+numerical rounding.
+
+The following ordered logit example uses a response with five categories.
+
+\begin{lstlisting}[style=pythonstylefoot]
+d_cat = gretl.get_data("greene22_2.gdt", quiet=True)
+d_cat.sample(1, 450)
+ordered = gretl.logit(["Z8", "Z1", "Z2"], data=d_cat).fit()
+d_cat.sample(full=True)
+
+P, fig = ordered.fcast(451, 601, all_probs=True, quiet=True)
+print(P.rows, P.cols)  # 151 5
+row_sums = P @ gretl.Matrix.ones(P.cols, 1)
+print(row_sums)
+\end{lstlisting}
+
+For this dataset the columns correspond to the categories 1 through 5.
+The optional name argument saves the probability matrix as a native
+user variable rather than a dataset series. The returned matrix remains
+independent of later calls. The \pythcode{plot} option is incompatible
+with \pythcode{all\_probs=True}, even if set to \pythcode{"none"}; omit
+it altogether. The second returned element is \pythcode{None}.
+
+\subsection{Graphical output and evaluation}
+\label{sec:forecasting_plot}
+
+Forecasts can be plotted by requesting \pythcode{plot="display"}.
+For multivariate models a single endogenous variable must be selected
+for a native forecast graph. As described in Section~\ref{sec:plotting},
+graphical output is returned as a Matplotlib Figure, which may be saved
+or customized independently of the numerical result.
+
+\begin{lstlisting}[style=pythonstylefoot]
+import matplotlib.pyplot as plt
+
+previous = gretl.get_plot_auto_show()
+gretl.set_plot_auto_show(False)
+try:
+    r_ols, f_ols = m.fcast(out_of_sample=True, plot="display")
+    r_var, f_var = var.fcast("LRM", out_of_sample=True,
+                            plot="display")
+    if f_ols is not None:
+        f_ols.savefig("forecasting_ols.pdf")
+        plt.close(f_ols)
+    if f_var is not None:
+        f_var.savefig("forecasting_var.pdf")
+        plt.close(f_var)
+finally:
+    gretl.set_plot_auto_show(previous)
+\end{lstlisting}
+
+The distinction between the two controls matters here:
+\pythcode{quiet=True} suppresses printed forecast output and also
+suppresses native forecast plot generation, even when a plot is
+requested. By contrast, \pythcode{gretl.set\_plot\_auto\_show(False)}
+suppresses automatic display but still permits creation of a Figure.
+For numerical results only, use \pythcode{plot="none"} or omit the
+plot option. The options \pythcode{no\_stats=True} and
+\pythcode{stats\_only=True} control printed evaluation statistics
+and tables; they do not change the numerical forecast itself.
+
+The examples in this section use observed holdout data and, for the
+single-equation models with external regressors, condition on their
+observed values. In an empirical forecasting exercise it is essential
+to specify the information set at each forecast origin, the horizon,
+and whether future explanatory variables are observed, separately
+predicted or supplied as a scenario. The availability of a native
+forecasting method does not, by itself, establish its predictive accuracy.

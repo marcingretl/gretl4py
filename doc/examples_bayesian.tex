@@ -38,7 +38,7 @@ gretl.set('seed', 1234567)
 
 d = gretl.get_data('AnglinGencay.gdt', frompkg='BayTool', quiet=True)
 y = 'price'					    # dep. variable
-X = 'const lot_size n_bedroom n_bathroom n_storeys' # covariates
+X = ['const', 'lot_size', 'n_bedroom', 'n_bathroom', 'n_storeys']
 
 prior = gretl.Bundle() # prior set-up
 prior['type'] = 'indep' # independent Normal - IG
@@ -50,7 +50,7 @@ prior['precision_df'] = 5
 opt = gretl.Bundle() # options
 opt["forecast"] = gretl.Matrix([1, 5000, 2, 2, 1]) # matrix of regressors for prediction
 gretl.set('stopwatch')
-out = gretl.BT_lm(y=y, X=X, prior=prior, opt=opt)
+out = gretl.BT_lm(y=y, X=X, prior=prior, opt=opt, data=d)
 print(f"Elapsed time in sec:: {gretl.get_accessor('$stopwatch'):.2f} sec.")
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}\index{Bundle()}\index{show\_functions()}%
 \index{BT\_lm()}
@@ -100,8 +100,7 @@ except FileNotFoundError:
   gretl.pkg('install', 'BMA')
   gretl.include('BMA')
 
-d = gretl.get_data('FLS_41t72', frompkg='BMA')
-Factors = list(range(2, 43))
+d = gretl.get_data('FLS_41t72.gdt', frompkg='BMA')
 
 OPTS = gretl.Bundle()
 OPTS['Nrep'] = 3000000
@@ -111,7 +110,8 @@ OPTS['do_joint'] = 'myq'
 
 gretl.set('seed', 1000000)
 gretl.set('stopwatch')
-RES = gretl.BMA(Y='GDP_growth', X_list=Factors, Options=OPTS)
+RES = gretl.BMA(Y='GDP_growth', X_list=list(range(2, 43)),
+                Options=OPTS, data=d)
 print(f"Total execution time: {gretl.get_accessor('$stopwatch'):.2f} sec.")
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}\index{Bundle()}\index{show\_functions()}%
 \index{BMA()}
@@ -124,12 +124,13 @@ characteristics (\textit{WA, WE, AX, MTR}), her husband's
 (\textit{HA, HE, HW}), as well as some household indicators
 (\textit{KL6, CIT}) and county-level unemployment (\textit{UN}).
 For more advanced applications, the reader is referred
-to the package documentation. Note that the entire procedure
-takes approximately 10 seconds on a machine powered by an AMD Ryzen
-AI Pro 9 HX with 32~GB RAM (Debian GNU/Linux testing/unstable).
-This is because, at present, \gretlpy does not
-utilize \textbf{ParMA}'s capability for parallelization
-via MPI.
+to the package documentation. The native MPI facilities of
+\gretl are available through \gretlpy, allowing \textbf{ParMA}
+to perform its computations in parallel when the MPI runtime is
+available. The following example requests the reported number of
+cores when MPI is available and otherwise uses one process.
+See Section~\ref{sec:package_mpi} for MPI configuration and
+considerations when selecting the number of processes.
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -143,7 +144,7 @@ except FileNotFoundError:
 bv.show_functions()
 
 d = gretl.get_data('mroz87.gdt', quiet=True)
-X = "KL6 WA WE HA HE HW MTR UN CIT AX"
+X = ["KL6", "WA", "WE", "HA", "HE", "HW", "MTR", "UN", "CIT", "AX"]
 
 modeltype = 'probit'
 n_iter = 32 * 1024    # drawings after burn-in
@@ -153,13 +154,12 @@ options = gretl.Bundle()
 options["seed"] = 1_234_567
 
 # use MPI if available
-if gretl.about()['sysinfo']['mpi']:
-  options['mpi'] = gretl.about()['sysinfo']['ncores']
-else:
-  options['mpi'] = 1
+info = gretl.about()['sysinfo']
+options['mpi'] = int(info['ncores']) if info['mpi'] else 1
 
 gretl.set('stopwatch')
-b = gretl.bma_glm(y='LFP', X=X, glm_type=modeltype, ndraw=n_iter, burn=burn_in, parms=options)
+b = gretl.bma_glm(y='LFP', X=X, glm_type=modeltype,
+                  ndraw=n_iter, burn=burn_in, parms=options, data=d)
 print(f"Total execution time: {gretl.get_accessor('$stopwatch'):.2f} sec.")
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}\index{Bundle()}\index{show\_functions()}%
 \index{bma\_glm()}
@@ -184,11 +184,11 @@ bc.show_functions()
 
 d = gretl.get_data('nels.gdt', frompkg='BACE', quiet=True)
 dep = 'psechoice'
-X = list(range(2, 15))
 
 gretl.set('seed', 1000000)
 gretl.set('stopwatch')
-res = gretl.BACE(Y=dep, X_list=X, Options=gretl.Bundle(model_type="probit"))
+res = gretl.BACE(Y=dep, X_list=list(range(2, 15)),
+                 Options=gretl.Bundle(model_type="probit"), data=d)
 print(f"Total execution time: {gretl.get_accessor('$stopwatch'):.2f} sec.")
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}%
 \index{Bundle()}\index{show\_functions()}\index{BACE()}
@@ -218,7 +218,7 @@ d = gretl.get_data('koopkoro.gdt', frompkg='BVAR')
 dep = [1, 2, 3]
 
 # Step 1 - BVAR_setup
-model = gretl.BVAR_setup(y=dep, lag=4, type='conj')
+model = gretl.BVAR_setup(y=dep, lag=4, type='conj', data=d)
 
 # Step 2 - prior customization
 OPT = gretl.Bundle()

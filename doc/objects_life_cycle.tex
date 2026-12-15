@@ -22,7 +22,7 @@ import gretl
 
 d = gretl.get_data("denmark.gdt")
 dataset_id = d.id
-m = gretl.ols("LRM 0 LRY IBO IDE", data=d)
+m = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"], data=d)
 
 del d
 # The model still owns a reference to its dataset.
@@ -72,7 +72,7 @@ import builtins
 import gretl
 
 d = gretl.get_data("denmark.gdt")
-m = gretl.ols("LRM 0 LRY IBO IDE", data=d).fit()
+m = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"], data=d).fit()
 m                       # displayhook retains the model
 
 del m
@@ -146,12 +146,9 @@ Closing a window does not necessarily destroy a Figure still referenced
 by Python. The Figure can generally still be saved or modified; whether
 its original window can be reopened depends on the backend.
 
-Unless explicitly configured, the choice of graphical backend is left to
-Matplotlib and the user's Python environment. In particular, \gretlpy
-does not require a specific Qt binding. The \pythcode{QtAgg} backend
-can use compatible Qt~5 or Qt~6 bindings, and on macOS Matplotlib may
-also use the native \pythcode{MacOSX} backend. Backend availability
-depends on the operating system and installed packages.
-Use \pythcode{matplotlib.get_backend()} to inspect the backend, or
-standard Matplotlib configuration mechanisms such as the
-\pythcode{MPLBACKEND} environment variable to select it.
+For direct plot translation, \gretlpy requests the \pythcode{QtAgg}
+backend on Windows and macOS. On Linux, backend selection is left to
+Matplotlib and the user's Python environment. Use
+\pythcode{matplotlib.get_backend()} to inspect the active backend.
+See Section~\ref{sec:plotting_display} for display control and backend
+considerations.

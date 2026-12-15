@@ -616,19 +616,7 @@ double do_gretl_get_pvalue (const std::string &dist, double value,
     //
     // An interface to libgretl's gretl_get_pvalue
     //
-    NumPyArrayView arr_view;
-    auto dist_code = dist_code_from_string(dist.substr(0, 1).c_str());
-
-    NumPyArray_extract(params, arr_view);
-    if (dist_code == static_cast<int>(D_NONE)) {
-        throw std::invalid_argument("unknown distribution code: '" + dist + "'");
-    } else if (dist_code != static_cast<int>(D_NORMAL) && !params.size()) {
-        throw std::invalid_argument("given distribution requires params");
-    } else if ((std::min)(arr_view.cols, arr_view.rows) > 1) {
-        throw std::invalid_argument("params must be a vector");
-    }
-
-    return gretl_get_pvalue(dist_code, params.data(), value);
+    return gretl_get_pvalue_critval_pdf_cdf<GretlFunIndex::F_PVAL>(dist.substr(0, 1), value, params);
 }
 
 void do_gretl_varlist (const py::kwargs &kwargs)
@@ -850,40 +838,73 @@ double gretl_get_pvalue_critval_pdf_cdf (const std::string &dist, double value, 
 
     if (dist_code == static_cast<int>(D_NONE)) throw std::invalid_argument("unknown distribution code: '" + dist + "'");
 
-    // we normalize params into either a view over a NumPy double array
-    // or a std::vector<double> we fill from scalars/sequences.
-    const double *params_ptr = nullptr;
+    // Keep an owned, contiguous parameter buffer until the libgretl call
+    // returns. In particular, a converted NumPy array may be temporary.
     std::vector<double> params_vec;
 
-    // normalize Python input -> double*
     if (param.is_none()) {
-        const double val = 0.0;
-
-        params_ptr = &val;  // we fake libgretl a little
+        // No parameters supplied.
     } else if (is_pynumarray(param)) {
-        NumPyArrayView arr_view;
-        DNumPyArrayFC arr = py::cast<py::array>(param);
+        const py::array src = py::cast<py::array>(param);
 
-        NumPyArray_extract(arr, arr_view);
-        if ((std::min)(arr_view.cols, arr_view.rows) > 1) throw std::invalid_argument("param must be a vector");
-        if (arr.size() > 0) params_ptr = arr.data();
+        if (src.ndim() == 0 || src.ndim() > 2 || (src.ndim() == 2 && (std::min)(src.shape(0), src.shape(1)) > 1))
+            throw std::invalid_argument("params must be a vector");
+        if (src.dtype().kind() == 'c') throw std::invalid_argument("params must be real");
+
+        using ContiguousParams = py::array_t<double, py::array::c_style | py::array::forcecast>;
+        auto arr = ContiguousParams::ensure(src);
+
+        if (!arr) throw std::invalid_argument("params must be numeric");
+        if (arr.size() > 0) params_vec.assign(arr.data(), arr.data() + arr.size());
     } else if (is_pynumeric(param)) {
         params_vec.push_back(py::cast<double>(param));
-        params_ptr = params_vec.data();
     } else if (is_pysequence(param)) {
         py::sequence seq = py::cast<py::sequence>(param);
-
         params_vec.reserve(seq.size());
         for (py::handle item : seq) {
             params_vec.push_back(py::cast<double>(item));
         }
-        if (!params_vec.empty()) params_ptr = params_vec.data();
     } else {
         throw std::invalid_argument("params must be None, int, float, list/tuple, or NumPy array");
     }
 
-    // if the distribution requires parameters, enforce presence
-    if (dist_code != static_cast<int>(D_NORMAL) && !params_ptr) throw std::invalid_argument("given distribution requires params");
+    // Validate the minimum number of parameters before calling libgretl.
+    // Keep the existing single-character distribution-code interface.
+    size_t required = 1;
+
+    switch (dist_code) {
+        case D_NORMAL:
+        case D_LOGISTIC:
+            required = 0;
+            break;
+        case D_SNEDECOR:
+        case D_GAMMA:
+        case D_BINOMIAL:
+        case D_WEIBULL:
+        case D_LAPLACE:
+        case D_BINORM:
+        case D_UNIFORM:
+        case D_UDISCRT:
+        case D_DW:
+            required = 2;
+            break;
+        case D_JOHANSEN:
+            required = 3;
+            break;
+        default:
+            break;
+    }
+    if (params_vec.size() < required)
+        throw std::invalid_argument("distribution '" + dist + "' requires at least " +
+                                    std::to_string(required) + " parameter(s)");
+    if constexpr (FI == GretlFunIndex::F_CDF) {
+        if (dist_code == D_BINORM && params_vec.size() != 2) handle_gretl_error(E_ARGS);
+    }
+
+    // Some libgretl routines also record unused parameter slots (pvalue).
+    // Supply enough initialized storage even for zero-parameter distributions.
+    if (params_vec.size() < 3) params_vec.resize(3, 0.0);
+    const double *params_ptr = params_vec.data();
 
     // actual work
     if constexpr (FI == GretlFunIndex::F_PVAL) {
@@ -894,8 +915,7 @@ double gretl_get_pvalue_critval_pdf_cdf (const std::string &dist, double value, 
         return gretl_get_pdf(dist_code, params_ptr, value);
     } else if constexpr (FI == GretlFunIndex::F_CDF) {
         if (dist_code == D_BINORM) {
-            if (params_vec.size() != 2) handle_gretl_error(E_ARGS);
-            return bvnorm_cdf(value, params_vec.at(0), params_vec.at(1));
+            return bvnorm_cdf(value, params_ptr[0], params_ptr[1]);
         } else {
             return gretl_get_cdf(dist_code, params_ptr, value);
         }
@@ -1068,17 +1088,19 @@ void do_gretl_delete_variables (const std::string &varname, const py::kwargs &kw
     if (varname.empty() && !(opt & OPT_T)) handle_gretl_error(E_ARGS);
 
     // we look for variables in GD _only_ if there is no uservar
-    if (!varname.empty() && get_user_var_by_name(varname.c_str()) == nullptr && dataset) var_list = dataset->gretllist(varname);
+    const bool is_uservar = !varname.empty() && get_user_var_by_name(varname.c_str()) != nullptr;
+    if (!varname.empty() && !is_uservar && dataset) var_list = dataset->gretllist(varname);
+    DATASET *dset = dataset ? dataset->dset : nullptr;
 
     // we do the job
     if (opt & OPT_T) {
         for (const auto &name : user_vars) {
             if (!err && (gretl_type_get_name(user_var_get_type_by_name(name.c_str())) == type_to_delete)) to_erase.push_back(name);
         }
-        err = gretl_delete_variables(nullptr, nullptr, opt, dataset->dset, nullptr, global_printer.prn_ptr());
+        err = gretl_delete_variables(nullptr, nullptr, opt, dset, nullptr, global_printer.prn_ptr());
     } else {
-        if (!var_list && !dataset) throw std::invalid_argument("'" + varname + "': series does not exist");
-        err = gretl_delete_variables(var_list.get(), var_list ? nullptr : varname.c_str(), opt, dataset->dset,
+        if (!var_list && !dataset && !is_uservar) throw std::invalid_argument("'" + varname + "': series does not exist");
+        err = gretl_delete_variables(var_list.get(), var_list ? nullptr : varname.c_str(), opt, dset,
                                      var_list ? &renumber : nullptr, global_printer.prn_ptr());
     }
     if (print) global_printer.print();
@@ -1505,11 +1527,14 @@ GretlBundlePtr kmeans (const GretlMatrix &X, int centers, const GretlBundlePtr o
     // here we perform kmeans analysis for fixed number of clusters
     //
     int err = 0;
-    auto res = std::make_shared<GretlBundle>(gretl_kmeans(X.get_ptr(), nullptr, centers, nullptr, opts ? opts->get_ptr() : nullptr,
-                                                          GretlDataset::default_dataset()->dset, global_printer.prn_ptr(), &err), false);
+    // A matrix-based call does not need a dataset.
+    gretl_bundle_ptr raw{gretl_kmeans(X.get_ptr(), nullptr, centers, nullptr, opts ? opts->get_ptr() : nullptr,
+                                    nullptr, global_printer.prn_ptr(), &err)};
 
     if (err) handle_gretl_error(err);
 
+    auto res = std::make_shared<GretlBundle>(raw.get(), false);
+    raw.release();
     return res;
 }
 
@@ -1519,11 +1544,13 @@ GretlBundlePtr kmeans (const GretlMatrix &X, const GretlMatrix &centers, const G
     // here we perform kmeans analysis for k initial centroids
     //
     int err = 0;
-    auto res = std::make_shared<GretlBundle>(gretl_kmeans(X.get_ptr(), nullptr, 0, centers.get_ptr(), opts ? opts->get_ptr() : nullptr,
-                                                          GretlDataset::default_dataset()->dset, global_printer.prn_ptr(), &err), false);
+    gretl_bundle_ptr raw{gretl_kmeans(X.get_ptr(), nullptr, 0, centers.get_ptr(), opts ? opts->get_ptr() : nullptr,
+                                    nullptr, global_printer.prn_ptr(), &err)};
 
     if (err) handle_gretl_error(err);
 
+    auto res = std::make_shared<GretlBundle>(raw.get(), false);
+    raw.release();
     return res;
 }
 

@@ -1,135 +1,282 @@
 \chapter{Installation and Compilation}\label{sec:installation}
 For normal use, installing a pre-built \gretlpy package is strongly
-recommended. Pre-built packages are available for supported platforms
-and \python versions and do not require compilation of \gretlpy from
-source.
-
+recommended. A binary wheel includes the native extension and the
+\gretl runtime resources prepared for that distribution, so users do not
+need to compile \lgretl or install the standalone \gretl application.
+Additional system libraries may be required on particular platforms.
 Compilation from source is primarily intended for developers, testing,
-or configurations for which a suitable pre-built package is not
-available.
-
+or configurations for which a suitable binary package is not available.
 
 \section{Installation}\label{sec:install}
+\subsection{Supported configurations and dependencies}
+The minimum supported Python version is 3.12. The binary distributions
+for this release target CPython 3.12, 3.13 and 3.14.
+The target platforms for binary distributions are GNU/Linux (x86-64),
+macOS (Intel and Apple Silicon), and MS Windows (x86-64 and ARM64).
+Availability of a particular wheel depends on the release, Python
+version, operating system and architecture. Always select a binary
+compatible with the interpreter actually used to run the program.
+
+The distribution name is \texttt{gretl4py}; the Python import name is
+\pythcode{gretl}. The packaging metadata declares the following Python
+runtime dependencies:
+
+\begin{center}
+\begin{tabular}{lll}
+\hline
+Package & Minimum version & Platform \\
+\hline
+NumPy & 1.22 & All \\
+pandas & 2.3 & All \\
+Matplotlib & 3.7 & All \\
+PySide6 & 6.7 & Windows \\
+PyQt5 & 5.15.10 & macOS \\
+\hline
+\end{tabular}
+\end{center}
+
+These are the declared lower bounds, not a guarantee that every listed
+minimum version can be installed with every supported Python version.
+The package installer resolves compatible versions. For interactive
+plotting, the Windows and macOS builds request the QtAgg backend.
+On Linux, backend selection is left to Matplotlib.
+The optional package \pkg{tabulate} is used by \pythcode{gretl.modeltab()}.
+
+Neither the native \gnuplot executable nor \pkg{mpi4py} is needed for
+ordinary use. The plotting translator \texttt{gp-executor} is part of
+the installed package. Parallel calculations require a compatible native
+MPI runtime, as described below.
+
 \subsection{Installation from PyPI}
 The \gretlpy package is available via the Python Package Index (PyPI).
-The current release can be installed using \texttt{pip}:
+Use pip through the intended Python interpreter, preferably in a virtual
+environment. On GNU/Linux or macOS, for example:
 
 \begin{verbatim}
-python3 -m pip install gretl4py
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --only-binary=gretl4py gretl4py
 \end{verbatim}
 
-On MS Windows, the corresponding command is typically:
+On MS Windows, using PowerShell (activation is not required):
 
 \begin{verbatim}
-python.exe -m pip install gretl4py
+python.exe -m venv .venv
+.\.venv\Scripts\python.exe -m pip install `
+    --only-binary=gretl4py gretl4py
 \end{verbatim}
 
+The \texttt{--only-binary=gretl4py} option ensures that pip selects a
+wheel for \gretlpy rather than attempting an implicit source build.
+To upgrade an existing installation, use the same interpreter and add
+\texttt{--upgrade} to the installation command. If no compatible wheel
+is found, check the interpreter version and architecture or use a
+suitable development snapshot.
 
 \subsection{Installation from Conda}
-Pre-built \gretlpy packages are also available within the Conda
-framework. They can be installed from the \texttt{marcin\_gretlconference.org}
-channel.
+Where a compatible build is available, \gretlpy can also be installed
+in a Conda environment from the \texttt{marcin\_gretlconference.org}
+channel:
 
 \begin{verbatim}
 conda install -c marcin_gretlconference.org gretl4py
 \end{verbatim}
 
+Activate the intended environment before installing or running the
+package. Do not mix a Conda installation with a user-site installation
+of a different \gretlpy build in the same interpreter.
 
 \subsection{Installing snapshot builds}
 Pre-built development snapshots are available at
 
 \begin{center}
-	\url{https://sourceforge.net/projects/gretl/files/gretl4py/snapshots/}.
+    \url{https://sourceforge.net/projects/gretl/files/gretl4py/snapshots/}.
 \end{center}
 
-To install a snapshot, download the appropriate \texttt{wheel} file
-for the operating system and \python version in use, and install it
-using \texttt{pip}. For example:
+Download the appropriate wheel for the Python version, operating system
+and architecture, and install it with the intended interpreter:
 
 \begin{verbatim}
-python3 -m pip install path/to/gretl4py-<version>-<tags>.whl
+python -m pip install "path/to/downloaded-wheel.whl"
 \end{verbatim}
-Here, \texttt{<version>} and \texttt{<tags>} represent the version
-number and compatibility tags in the actual wheel filename.
-The appropriate file depends on the operating system, \python
-version, and hardware architecture.
 
+Replace the placeholder path with the actual wheel filename. For example, a \texttt{cp314}
+wheel is intended for CPython 3.14; Windows wheels for x86-64 and ARM64
+are distinct. A macOS universal2 wheel contains code for both Intel and
+Apple Silicon. When replacing a snapshot with another wheel of the same
+version, add \texttt{--force-reinstall --no-deps} if the dependencies
+are already installed and compatible. Development snapshots may contain
+changes not present in the last published release.
 
 \subsection{Platform-specific notes}
 \paragraph{MS Windows.}
-\gretlpy requires the Microsoft Visual C++ Redistributable
-(v14.x). Please make sure that the appropriate runtime is
-installed on the system.
-
-For MPI functionality on Windows x86-64, Microsoft MPI
-(MS-MPI) is also required, regardless of whether \gretlpy
-is installed from a pre-built wheel or compiled locally.
-The MS-MPI runtime must be installed and its launcher,
-\texttt{mpiexec.exe}, must be available.
-MS-MPI is not required for non-MPI operations.
-
+\gretlpy requires the Microsoft Visual C++ Redistributable (v14.x)
+matching the architecture of the native extension. A missing runtime
+may prevent import of the package. An import error may also have other
+causes, such as a missing DLL or an incompatible architecture.
+For interactive plotting, ensure that PySide6 is available in the same
+Python environment. For MPI on Windows x86-64, install Microsoft MPI
+(MS-MPI) separately. It is not required for ordinary non-MPI operations.
 Further information and downloads are available at:
 
 \begin{center}
-	\url{https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist}
+    \url{https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist}
 \end{center}
 
 \begin{center}
-	\url{https://learn.microsoft.com/en-us/message-passing-interface/microsoft-mpi}
+    \url{https://learn.microsoft.com/en-us/message-passing-interface/microsoft-mpi}
 \end{center}
-
 
 \paragraph{GNU/Linux.}
-On some GNU/Linux distributions, installation of packages using
-\texttt{pip} into the system Python environment may be restricted.
-In such cases, a virtual environment or user installation may be
-appropriate. As an alternative, \gretlpy provides the
-\texttt{webinstall.py} utility, located in the \texttt{scripts} directory of the
-project's source repository:
+If the distribution manages the system Python environment, use a virtual
+environment rather than overriding its package-management restrictions.
+A user installation is another option where supported. The project also
+provides the \texttt{webinstall.py} utility in its \texttt{scripts}
+directory for installing a compatible binary wheel:
 
 \begin{center}
-	\url{https://sourceforge.net/p/gretl/gretl4py/ci/master/tree/scripts/}
+    \url{https://sourceforge.net/p/gretl/gretl4py/ci/master/tree/scripts/}
 \end{center}
 
-The script downloads an appropriate binary wheel and installs
-it into the user's Python environment.
-
+For headless computation with plots, select Matplotlib's Agg backend
+before creating figures. See Section~\ref{sec:plotting_display}.
 
 \paragraph{macOS.}
-The appropriate installation procedure depends on the Python
- distribution in use (e.g., python.org, Conda, or MacPorts) and
- the configuration of the Python environment. In many cases,
- the standard \texttt{pip} command is sufficient. If installation
- into a distribution-managed environment is restricted, a virtual
- environment or, where supported, the \texttt{--user} option may
- be used. The \texttt{--user} option is generally not appropriate
- for Conda or standard virtual environments.
+The installation procedure depends on the Python distribution in use
+(e.g., python.org, Conda or MacPorts). Use a virtual environment or the
+appropriate distribution-managed environment. A user installation is
+possible where supported, but \texttt{--user} should not be used in a
+standard virtual environment. For interactive plots, the declared Qt dependency is PyQt5 (at least
+version 5.15.10).
 
+\subsection{Runtime resources and environment}\label{sec:installation_runtime}
+The installed \pythcode{gretl} package contains the native extension,
+Python helper modules, data, function packages and native runtime
+resources appropriate to the distribution. A locally compiled package
+may depend on libraries in the existing \gretl installation, whereas
+binary wheels prepared for distribution may include additional native
+libraries. In particular, auditwheel-repaired Linux wheels can contain
+shared libraries in the adjacent \texttt{gretl4py.libs} directory.
 
-\subsection{Verifying the installation}
-To verify that \gretlpy has been installed successfully, import the
-package and call \pythcode{gretl.about(True)}. On MS Windows, run:
+On import, the package initializes \lgretl and configures its runtime
+paths. The initial working directory is the Python process's current
+working directory at import time. The following environment variables
+are initialized if they are not already set:
+
+\begin{description}
+    \item[\texttt{GRETL\_HOME}] installed package directory;
+    \item[\texttt{GRETL\_DATA\_PATH}] package data directory;
+    \item[\texttt{GRETL\_PLUGIN\_PATH}] package native plugin directory;
+    \item[\texttt{CURL\_CA\_BUNDLE}] package CA certificate bundle.
+\end{description}
+
+The package's \texttt{tmp} directory is created if needed. The native
+initialization sets the working directory for temporary resources to
+\texttt{GRETL\_HOME/tmp} (the \lgretl \texttt{dotdir}), and exports
+\texttt{GRETL4PY\_DOTDIR} for use by native workers. The installation
+must permit creation and use of this directory. Plot translation uses
+the installed \texttt{gp-executor} (\texttt{gp-executor.exe} on Windows),
+not an arbitrary executable found on the system search path.
+
+These paths are managed by the package; normally the user does not
+need to set them. Pre-existing environment overrides may point to a
+standalone \gretl installation or an incompatible set of plugins.
+When diagnosing a problem, inspect them before changing them. Do not
+copy plugins or the plotting translator from another installation as
+a workaround for an import error.
+
+\subsection{MPI runtime}\label{sec:installation_mpi}
+MPI support relies on \texttt{gretlmpi} (\texttt{gretlmpi.exe} on Windows)
+and a compatible launcher and MPI library. Its availability depends on
+the distribution and how it was built:
+
+\begin{description}
+    \item[GNU/Linux.] A local build may use the system MPI installation.
+        A distributable wheel can include a private Open MPI runtime
+        under \texttt{gretl/mpi}; when present, the package configures
+        its prefixes and search path on import.
+    \item[macOS.] A package can include a private Open MPI runtime;
+        when present, its launcher path is passed to \lgretl.
+    \item[Windows x86-64.] Microsoft MPI is installed separately.
+    \item[Windows ARM64.] The package can include private MPI launcher
+        files. The worker and runtime libraries must match the target
+        architecture.
+\end{description}
+
+Use the following code to inspect the available MPI functionality:
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+info = gretl.about()["sysinfo"]
+print("MPI available:", bool(info["mpi"]))
+print("Reported cores:", int(info["ncores"]))
+\end{lstlisting}
+
+For a particular compatible MPI installation, the launcher can be
+selected explicitly using \pythcode{gretl.set_mpi_launcher(path)} before
+starting parallel calculations. This does not change the MPI library
+against which the native worker is linked. The launcher reported by
+\pythcode{gretl.about(True)} and the MPI availability flag are useful
+diagnostics, but an actual parallel computation is needed to verify
+the complete setup. See Section~\ref{sec:package_mpi} for examples.
+
+\subsection{Verifying the installation}\label{sec:installation_verify}
+Run the following command outside the source checkout, using the same
+interpreter as for installation:
 
 \begin{verbatim}
-python.exe -c "import gretl; gretl.about(True)"
+python -c "import gretl; gretl.about(True)"
 \end{verbatim}
 
-On GNU/Linux or macOS, run:
-
-\begin{verbatim}
-python3 -c "import gretl; gretl.about(True)"
-\end{verbatim}
-
-A successful installation should produce output similar to that shown
-in Figure~\ref{fig:mswindows_about}.
+Use \texttt{python3} or \texttt{python.exe} instead if appropriate to
+your environment. A successful import displays the requested runtime
+information, as illustrated in Figure~\ref{fig:mswindows_about}.
+The figure shows an example of the output, not a required set of
+version numbers or paths.
 
 \begin{figure}[h!tb]
-	\centering
-	\includegraphics[width=0.8\columnwidth,keepaspectratio]{about}
-	\caption{Example output from \pythcode{gretl.about(True)}.}
-	\label{fig:mswindows_about}
+    \centering
+    \includegraphics[width=0.8\columnwidth,keepaspectratio]{about}
+    \caption{Example output from \pythcode{gretl.about(True)}.}
+    \label{fig:mswindows_about}
 \end{figure}
 
+For a more precise check of the selected interpreter, module and runtime
+paths, use:
+
+\begin{lstlisting}[style=pythonstylefoot]
+import sys
+import gretl
+
+print(sys.executable)
+print(gretl.__file__)
+info = gretl.about()
+print(info["mod_ver"], info["lg_ver"])
+paths = info["built_in_strings"]
+for name in ("gretldir", "dotdir", "gnuplot", "workdir"):
+    print(name, paths[name])
+\end{lstlisting}
+
+The reported module and runtime paths should refer to the intended
+installation. In particular, \texttt{gnuplot} is the historical name
+of the \lgretl setting that points to the bundled plotting translator.
+Check the import location first if several builds coexist.
+
+A small computational smoke test exercises the data and model interfaces:
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+d = gretl.get_data("denmark.gdt", quiet=True)
+m = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"], data=d).fit()
+assert m.estimated
+print(m)
+\end{lstlisting}
+
+A successful import is not sufficient to establish that every native
+plugin, plotting backend or MPI calculation works. Test the facilities
+needed for your application separately.
 
 
 \section{Compilation from Source}\label{sec:compilation}
@@ -149,13 +296,37 @@ distribution.
 
 
 \subsection{Common requirements}
-The \gretlpy build system is based on \pkg{Meson} and \pkg{Ninja}.
+The \gretlpy build system is based on \pkg{Meson} (at least 1.4.0)
+and \pkg{Ninja}.
 A \cpp compiler supporting C++17 is required, together with a
 supported \python installation and the development files needed
-to compile a \python extension module.
+to compile a \python extension module, including the \pkg{pybind11}
+headers. Install the Python runtime dependencies in the selected
+interpreter as well; compiling the native extension is a distinct step
+from installing those dependencies. For example, the following installs
+the principal Python runtime packages into the selected environment:
+
+\begin{verbatim}
+python -m pip install "numpy>=1.22" "pandas>=2.3" "matplotlib>=3.7"
+\end{verbatim}
+
+On Windows install \texttt{PySide6>=6.7}; on macOS install
+\texttt{PyQt5>=5.15.10}. Install \pkg{pybind11} in the interpreter used
+for the build, along with the compiler and Python development headers
+appropriate to that platform. For wheel packaging, install the Python
+\pkg{build} frontend as well.
+
+A compatible pre-built \gptranslate executable is also needed. The
+build option \texttt{GP\_EXECUTOR\_PATH} specifies the executable to be
+staged with the package. It must match the target platform and
+architecture. The native initializer checks that this executable is
+present in the installed package, even when no plot has been requested.
 
 The build also requires access to \lgretl and its associated
-libraries. A working installation of \gretl must be available
+libraries. The minimum library version accepted by the native extension
+is defined by \texttt{LIBGRETL\_MIN\_VER} in the source header
+\texttt{src/gretl4py.h}. Use development headers and runtime libraries
+from compatible builds. A working installation of \gretl must be available
 on the target system, since the build system uses it for locating
 the native runtime resources.
 
@@ -191,7 +362,11 @@ The following options are common to all supported platforms:
 	\item[\texttt{-DLOCAL\_INST=true|false}] controls the
 		installation location. The default is \texttt{true},
 		which selects the user's \python \texttt{site-packages}
-		directory rather than a system-wide installation.
+		directory. The value \texttt{false} selects the interpreter's
+        \texttt{platlib} directory (including a virtual environment).
+        This option also affects MPI staging on GNU/Linux and Windows
+        ARM64: when MPI is enabled, \texttt{false} requires an explicit
+        \texttt{MPI\_PATH}.
 	\item[\texttt{-DGRETL\_INSTALL\_PATH=path}] specifies the
 		root directory of an existing \gretl installation from
 		which native runtime resources are collected. If omitted
@@ -201,20 +376,33 @@ The following options are common to all supported platforms:
 		of MPI runtime resources. The default is \texttt{false}.
 		Setting this option to \texttt{true} skips staging
 		\texttt{gretlmpi} and MPI runtime files without affecting
-		compilation of the \gretlpy extension module.
+		compilation of the \gretlpy extension module. Use a clean
+        installation destination when switching from an MPI-enabled build.
 	\item[\texttt{-DMPI\_PATH=path}] specifies an MPI installation
 		prefix. On macOS, this option overrides automatic Open MPI
 		detection. On GNU/Linux and Windows ARM64, it is used
 		when preparing a private MPI runtime for distribution;
 		it is not needed for ordinary local installations.
+	\item[\texttt{-DGP\_EXECUTOR\_PATH=path}] selects the pre-built
+		\texttt{gp-executor} (or \texttt{gp-executor.exe}) to be included
+		with the installation. The option is mandatory for a fresh
+        configuration.
 \end{description}
 
 For example, a particular \python installation can be selected
 using:
 
 \begin{verbatim}
-meson setup builddir -DPYTHON_EXE=/usr/bin/python3.14
+meson setup builddir \
+    -DPYTHON_EXE=/usr/bin/python3.14 \
+    -DGP_EXECUTOR_PATH=/path/to/gp-executor
 \end{verbatim}
+
+Use \texttt{meson configure builddir} to inspect the options and
+installation paths of an existing build. The native library selected
+by the compiler and linker must be compatible with the runtime
+resources selected for staging; changing the staging root alone does
+not necessarily change the library used for linking.
 
 The \texttt{GRETL\_INSTALL\_PATH} option is particularly useful
 when \gretl is installed in a non-standard directory or when
@@ -282,7 +470,7 @@ From the root directory of the \gretlpy source tree,
 configure and compile the package using:
 
 \begin{verbatim}
-meson setup builddir
+meson setup builddir -DGP_EXECUTOR_PATH=/path/to/gp-executor
 meson compile -C builddir
 \end{verbatim}
 
@@ -291,14 +479,19 @@ directory explicitly, for example:
 
 \begin{verbatim}
 meson setup builddir \
-	-DGRETL_INSTALL_PATH=/opt/gretl
+	-DGRETL_INSTALL_PATH=/opt/gretl \
+	-DGP_EXECUTOR_PATH=/path/to/gp-executor
 \end{verbatim}
 
-The resulting package can be installed using:
+For a local installation, the resulting package can be installed using:
 
 \begin{verbatim}
 meson install -C builddir
 \end{verbatim}
+
+For a distributable wheel, additional packaging and runtime-library
+preparation are required; a successful local Meson installation is not
+in itself a portable binary wheel.
 
 The build generates a native \python extension module whose
 filename depends on the \python version and target architecture.
@@ -332,17 +525,17 @@ Two build options are relevant on macOS:
 		which runtime plugins are collected.
 \end{description}
 
-These options serve different purposes. In particular,
-\texttt{GRETL\_PATH} normally points to the
-\texttt{Contents/Resources} directory inside the application
-bundle, whereas \texttt{GRETL\_INSTALL\_PATH} points to the
-application bundle itself.
+The two options serve different purposes. The directory
+\texttt{Contents/Resources} inside the application bundle is the usual
+value of \texttt{GRETL\_PATH}. The root of the bundle itself is the
+value of \texttt{GRETL\_INSTALL\_PATH}.
 
 For a standard installation, the package can be configured
 using:
 
 \begin{verbatim}
 meson setup builddir \
+	-DGP_EXECUTOR_PATH=/path/to/gp-executor \
 	-DGRETL_PATH="/Applications/Gretl.app/Contents/Resources"
 \end{verbatim}
 
@@ -351,6 +544,7 @@ paths may need to be specified:
 
 \begin{verbatim}
 meson setup builddir \
+	-DGP_EXECUTOR_PATH=/path/to/gp-executor \
 	-DGRETL_PATH="/path/to/Gretl.app/Contents/Resources" \
 	-DGRETL_INSTALL_PATH="/path/to/Gretl.app"
 \end{verbatim}
@@ -448,10 +642,10 @@ For example:
 -DLLVM_RT_PATH="C:/Program Files/LLVM/lib/clang/22/lib/windows"
 \end{verbatim}
 
-This option is toolchain-dependent and is not generally
-required for Windows AMD64 builds. It may also be omitted
-on ARM64 if the required runtime functions are already
-provided by the selected toolchain.
+The current build explicitly links the architecture-specific
+\texttt{clang\_rt.builtins} library on both Windows architectures.
+The default location corresponds to LLVM 22; supply the appropriate
+\texttt{LLVM\_RT\_PATH} for a different installation.
 
 Unlike GNU/Linux and macOS, the Windows build collects
 two categories of native runtime resources:
@@ -486,13 +680,13 @@ A build can be configured from PowerShell using:
 
 \begin{verbatim}
 meson setup builddir `
+	"-DGP_EXECUTOR_PATH=C:/path/to/gp-executor.exe" `
 	"-DPYTHON_EXE=C:/Program Files/Python312/python.exe" `
 	"-DSTACK_PATH=C:/path/to/libgretl-for-ms-sdk/stack"
 \end{verbatim}
 
-If required by the toolchain, the
-\texttt{LLVM\_RT\_PATH} option can be added to the
-same command.
+If the default LLVM runtime directory is not appropriate, add the
+\texttt{LLVM\_RT\_PATH} option to the same command.
 
 The \texttt{GRETL\_INSTALL\_PATH} option can be used
 to select a different \gretl installation. For example,
@@ -501,6 +695,7 @@ can be configured as follows:
 
 \begin{verbatim}
 meson setup builddir `
+	"-DGP_EXECUTOR_PATH=C:/path/to/gp-executor.exe" `
 	"-DPYTHON_EXE=C:/Program Files/Python312-arm64/python.exe" `
 	"-DSTACK_PATH=C:/path/to/libgretl-for-ms-sdk/stack" `
 	"-DGRETL_INSTALL_PATH=C:/msys64/opt/gretl_clang_ucrt"
@@ -544,54 +739,90 @@ must be available when the resulting package is used.
 
 
 
+\subsection{Preparing binary wheels}\label{sec:compilation_wheels}
+The native compilation and Python packaging stages are separate. Meson
+and Ninja compile the extension and stage native files in the
+\texttt{gretl} directory of the source tree. Setuptools packages these
+pre-built files; it does not invoke Meson or compile the extension.
+The wheel build checks that the binary matching the selected interpreter's
+extension suffix exists. Both the generated native version header and
+Python package version use \texttt{version.cfg}.
+
+For example, after configuring and compiling for the intended interpreter
+and platform, create a wheel from the source root using:
+
+\begin{verbatim}
+python -m pip install build
+python -m build --wheel
+\end{verbatim}
+
+Use the same Python interpreter as in the Meson configuration.
+The packaging metadata requires Setuptools 77 or later, including
+support for the SPDX license expression. The wheel is platform-specific.
+A raw wheel is not necessarily portable: native library collection,
+platform-specific repair or signing and validation are separate steps.
+In particular, use a clean staging tree and packaging output for each
+Python ABI and target architecture; otherwise files from previous builds
+may be included. Do not publish a source distribution as a substitute
+for a wheel: the Setuptools build does not compile the native extension.
+
+For MPI-enabled distribution builds on GNU/Linux and Windows ARM64,
+select \texttt{-DLOCAL\_INST=false} and specify the appropriate
+\texttt{MPI\_PATH}. On macOS, MPI-enabled builds use the selected
+Open MPI prefix; on Windows x86-64 the external MS-MPI runtime is used.
+Inspect and test the resulting wheel in a separate environment, rather
+than using the source-tree package. The build directory and staged files
+are developer artifacts, not the installation to be used in regression
+tests.
+
 \subsection{Testing the Build}
-After compilation and installation, the resulting
-\gretlpy package can be tested in the same way
-as a pre-built distribution.
+After compilation and installation, verify the installed package as
+in Section~\ref{sec:installation_verify}. Run the checks outside the
+source checkout so that the package staged in the source tree cannot
+shadow the installed module. In particular, check \pythcode{gretl.__file__}
+and the paths printed by \pythcode{gretl.about(True)}.
 
-On GNU/Linux or macOS:
+For a plotting smoke test, the following script generates a Figure
+without requesting its automatic display, saves it as a PDF and closes
+it. On a headless Linux machine, select Agg before creating the Figure.
+On Windows and macOS direct plot translation requests QtAgg, so a
+working Qt environment is required for this test.
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+import matplotlib.pyplot as plt
+
+previous = gretl.get_plot_auto_show()
+gretl.set_plot_auto_show(False)
+try:
+    d = gretl.get_data("denmark.gdt", quiet=True)
+    fig = d.plot(["LRM"], time_series=True, with_lines=True)
+    assert fig is not None
+    fig.savefig("installation-check.pdf")
+    plt.close(fig)
+finally:
+    gretl.set_plot_auto_show(previous)
+\end{lstlisting}
+
+MPI functionality can be tested using the example \texttt{mpi.py}
+script and accompanying \texttt{mpitestpack.gfn} function package from
+the source checkout, provided that MPI support files have been
+staged and the compatible MPI runtime is available.
+
+Developers should also run the regression suite in the \texttt{tests}
+directory of the checkout, using the interpreter into which the package
+was installed:
 
 \begin{verbatim}
-python3 -c "import gretl; gretl.about(True)"
+cd tests
+python -m pytest
 \end{verbatim}
 
-On MS Windows:
-
-\begin{verbatim}
-python.exe -c "import gretl; gretl.about(True)"
-\end{verbatim}
-
-The command should complete without an import error
-and display information about the installed
-\gretlpy and \lgretl environment.
-
-A successful import confirms that the extension
-module and its immediate dependencies can be loaded.
-It does not, however, guarantee that every native
-\gretl plugin is available and functional.
-
-For this reason, testing should also include
-representative econometric operations and statistical
-tests that rely on dynamically loaded \gretl plugins.
-
-MPI functionality can be tested using the example
-\texttt{mpi.py} script and the accompanying
-\texttt{mpitestpack.gfn} function package, both provided
-with the \gretlpy source distribution.
-
-The test requires a working MPI runtime and the
-\texttt{gretlmpi} executable. On Windows x86-64,
-Microsoft MPI (MS-MPI) must also be installed,
-as described in the platform-specific installation
-notes above.
-
-Successful execution confirms that \gretlpy can
-invoke the configured MPI launcher and perform
-parallel computations.
-
-It is advisable to run these tests outside the \gretlpy source
-directory to ensure that the installed package is being used.
-
-The native extension, runtime libraries,
-and dynamically loaded plugins should all be
-verified on each supported target architecture.
+The test infrastructure checks that the package being imported is the
+installed one, not the copy in the source checkout. Do not add the
+repository root or its build directory to the Python search path.
+Some tests may require additional Python packages, native plugins or
+platform-specific runtime facilities. Report skipped tests separately
+from passed tests. For a release, verify representative data loading,
+estimation, native plugins, plotting and MPI (where available), as well
+as the regression suite, for each supported Python and platform build.

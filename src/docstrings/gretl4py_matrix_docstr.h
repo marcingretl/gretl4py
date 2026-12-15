@@ -69,6 +69,12 @@ namespace doc::Matrix {
         'fit', and 'output'. The 'matrix', 'input', and 'inbuf'
         options are not supported.
 
+    Other Parameters
+    ----------------
+    width, height : int, optional
+        Figure width and height in pixels. Supply both together,
+        as positive integers. If omitted, automatic sizing is used.
+
     Returns
     -------
     matplotlib.figure.Figure or None
@@ -80,12 +86,17 @@ namespace doc::Matrix {
     >>> m = gretl.Matrix(100, 4, "normal")
     >>> fig = m.plot([2, 1], with_lines=True)
     >>> fig = m.plot("1 2", time_series=True, with_lines=True)
+    >>> fig = m.plot(width=1200, height=800)
     >>> m.plot(output="matrix_plot.gp")
 
     Notes
     -----
-    The 'output' option controls whether the graph is displayed or
-    written to a file. By default, a Matplotlib figure is generated.
+    Explicit dimensions determine the initial Figure size at its
+    rendering DPI. They do not affect subsequent plots. For export
+    at the same DPI, use fig.savefig(filename, dpi="figure").
+    The 'output' option controls whether a Figure is generated or
+    output is directed to a file. Automatic display is controlled
+    separately by gretl.set_plot_auto_show().
     )doc";
 
     inline constexpr char boxplot[] = R"doc(

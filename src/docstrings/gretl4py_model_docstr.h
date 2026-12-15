@@ -122,9 +122,9 @@ namespace doc::Model {
     Other Parameters
     ----------------
     startobs : str or int, optional
-        First observation of the forecast range.
+        First observation of the forecast range (one-based number or label).
     endobs : str or int, optional
-        Last observation of the forecast range.
+        Last observation of the forecast range, inclusive.
     steps_ahead : int, optional
         Forecast horizon for recursive forecasting. Requires
         ``recursive=True``.
@@ -138,11 +138,11 @@ namespace doc::Model {
     out_of_sample : bool, optional
         Generate forecasts following the estimation sample.
     no_stats : bool, optional
-        Suppress forecast evaluation statistics.
+        Suppress printed forecast evaluation statistics.
     stats_only : bool, optional
         Print only forecast evaluation statistics.
     quiet : bool, optional
-        Suppress printed output.
+        Suppress printed forecast output and forecast plot generation.
     recursive : bool, optional
         Generate recursive forecasts from expanding-window
         estimations. Available for single-equation OLS models.
@@ -177,6 +177,9 @@ namespace doc::Model {
     Forecasts are generated over the specified observation range.
     If no range is given, the current sample is used, unless
     ``out_of_sample=True`` requests post-estimation forecasts.
+    The range endpoints must be supplied together and cannot be
+    combined with ``out_of_sample=True``. Forecasting uses the
+    dataset associated with the fitted model.
 
     For dynamic models, static forecasts use observed lagged
     values, while dynamic forecasts may substitute previously
@@ -210,21 +213,26 @@ namespace doc::Model {
     or ``"integrate"``.
 
     Additional information on bias correction is included
-    when exponentiated forecasts are produced.
+    when exponentiated forecasts are produced. The correction affects
+    the point forecasts, not the exponentiated interval endpoints.
+    Forecast standard errors remain on the log scale in this case.
 
     Forecast standard errors and confidence intervals may
-    cover fewer observations than the forecast values.
+    cover fewer observations than the forecast values. For mixed
+    forecasts with standard errors only for the dynamic tail,
+    they correspond to the final rows of the forecast matrix.
 
     With ``all_probs=True``, the first returned element is
     a matrix with one column per possible outcome. The option
-    is incompatible with ``plot``.
+    is incompatible with ``plot``, including ``plot="none"``.
 
     For single-equation models, ``vname`` saves forecast values
     to the dataset. For multivariate models, it selects an
     endogenous variable for forecasting.
 
-    Automatic display of generated figures is controlled
-    separately by ``gretl.set_plot_auto_show()``.
+    To generate a Figure without automatically displaying it, request
+    a plot without ``quiet=True`` and disable automatic display
+    with ``gretl.set_plot_auto_show(False)``.
 
     Examples
     --------
@@ -660,7 +668,7 @@ namespace doc::Model {
     simple_print : bool
         Suppress printing of auxiliary model statistics.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
     anova : bool
         Print an analysis of variance (ANOVA) table.
     no_df_corr : bool
@@ -720,7 +728,7 @@ namespace doc::Model {
     robust : bool
         Use heteroskedasticity-robust standard errors.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
     allow_zeros : bool
         Allow zero weights together with positive weights.
 
@@ -776,7 +784,7 @@ namespace doc::Model {
     verbose : bool
         Print details of the numerical iterations.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
     p_values : bool
         Report p-values instead of slopes for binary logit.
     estrella : bool
@@ -834,7 +842,7 @@ namespace doc::Model {
     verbose : bool
         Print details of the numerical iterations.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
     p_values : bool
         Report p-values instead of slopes for binary probit.
     estrella : bool
@@ -904,7 +912,7 @@ namespace doc::Model {
     verbose : bool
         Print details of the numerical iterations.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
 
     Returns
     -------
@@ -966,7 +974,7 @@ namespace doc::Model {
     verbose : bool
         Print details of the numerical iterations.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
 
     Returns
     -------
@@ -1104,7 +1112,7 @@ namespace doc::Model {
     verbose : bool
         Print details of the numerical iterations.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
 
     Returns
     -------
@@ -1150,7 +1158,7 @@ namespace doc::Model {
         Dataset to use for model estimation. If omitted, the currently
         default dataset is used.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
     two_step : bool
         Use Heckman's two-step estimator instead of maximum likelihood.
     vcv : bool
@@ -1223,7 +1231,7 @@ namespace doc::Model {
     fixed_effects : bool
         Estimate a fixed-effects logistic model for panel data.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
 
     Returns
     -------
@@ -1272,7 +1280,7 @@ namespace doc::Model {
     vcv : bool
         Print the covariance matrix of the coefficient estimates.
     quiet : bool
-        Suppress printing of parameter estimates.
+        Suppress the interactive model representation, not explicit print(m).
 
     Returns
     -------
@@ -1326,7 +1334,7 @@ namespace doc::Model {
     loose : bool
         Use a looser convergence criterion for iterative estimation.
         quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
 
     Returns
     -------
@@ -1381,7 +1389,7 @@ namespace doc::Model {
     no_vcv : bool
         Do not compute the covariance matrix or standard errors.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
 
     Returns
     -------
@@ -1437,7 +1445,7 @@ namespace doc::Model {
     verbose : bool
         Print details of the numerical iterations.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
     vcv : bool
         Print the covariance matrix of the coefficient estimates.
     nc : bool
@@ -1507,7 +1515,7 @@ namespace doc::Model {
     simple_print : bool
         Suppress printing of auxiliary model statistics.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
 
     Returns
     -------
@@ -1584,7 +1592,7 @@ namespace doc::Model {
         Select the ANOVA method for an unbalanced random-effects model.
         Supported values are ``"bc"`` and ``"stata"``.
     quiet : bool
-        Reduce printed output.
+        Suppress the interactive model representation, not explicit print(m).
     verbose : bool
         Print additional estimation details.
 
@@ -1643,7 +1651,7 @@ namespace doc::Model {
     vcv : bool
         Print the covariance matrix of the coefficient estimates.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
     no_df_corr : bool
         Suppress the degrees-of-freedom correction.
     robust : bool
@@ -1665,7 +1673,7 @@ namespace doc::Model {
 
     Returns
     -------
-    gretl.Model_tsls
+    gretl.Model_ivreg
     An instrumental-variables model instance derived from the
     abstract ``gretl.Model`` base class. Call ``fit()`` to
     estimate the model.
@@ -1723,7 +1731,7 @@ namespace doc::Model {
     vcv : bool
         Print the covariance matrix of the coefficient estimates.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
 
     Returns
     -------
@@ -1776,7 +1784,7 @@ namespace doc::Model {
         Dataset to use for model estimation. If omitted, the currently
         default dataset is used.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
     verbose : bool
         Print details of the numerical iterations.
     robust : bool
@@ -1837,7 +1845,7 @@ namespace doc::Model {
     robust : bool
         Use robust standard errors.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
     levenberg : bool
         Force use of the Levenberg-Marquardt algorithm for NLS estimation.
 
@@ -1883,17 +1891,18 @@ namespace doc::Model {
 
     Parameters
     ----------
-    y : str
+    depvar : str
         Name of the dependent variable.
     order : tuple
         Non-seasonal ARIMA order ``(p, d, q)``, where ``p`` is the
         autoregressive order, ``d`` is the differencing order, and ``q`` is
-        the moving-average order.
+        the moving-average order. A two-element tuple (p, q) implies d=0.
     seasonal : tuple, optional
         Seasonal ARIMA order ``(P, D, Q)``, where ``P`` is the seasonal
         autoregressive order, ``D`` is the seasonal differencing order, and
-        ``Q`` is the seasonal moving-average order.
-    x : str or list, optional
+        ``Q`` is the seasonal moving-average order. A two-element tuple
+        (P, Q) implies D=0. Omit seasonal and indepvars if unused.
+    indepvars : str or list, optional
         Exogenous regressors for an ARIMAX model.
 
     Other Parameters
@@ -1904,7 +1913,7 @@ namespace doc::Model {
     verbose : bool
         Print details of the numerical iterations.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
     vcv : bool
         Print the covariance matrix of the coefficient estimates.
     hessian : bool
@@ -1917,15 +1926,13 @@ namespace doc::Model {
         Do not include a constant.
     conditional : bool
         Use conditional rather than exact maximum likelihood.
-        x_12_arima : bool
+    x_12_arima : bool
         Use X-12-ARIMA or X-13ARIMA-SEATS for estimation.
     lbfgs : bool
         Use the L-BFGS-B maximizer instead of BFGS.
     y_diff_only : bool
         For ARIMAX models, difference only the dependent variable, leaving
         the exogenous regressors in levels.
-    lagselect : bool
-        Perform lag-order selection instead of estimating a single model.
 
     Returns
     -------
@@ -1947,14 +1954,12 @@ namespace doc::Model {
     variable and exogenous regressors are differenced by default.
     ``y_diff_only=True`` leaves the regressors in levels.
 
-    With ``lagselect=True``, the AR and MA orders are interpreted as maximum
-    orders and a table of information criteria and log-likelihood values is
-    produced instead of estimates for a single specification.
+    Lag-order selection via lagselect is currently unavailable.
 
     Examples
     --------
-    ``gretl.arima(y="y", order=(1, 1, 1)).fit()``
-    ``gretl.arima(y="y", order=(1, 1, 1), seasonal=(1, 1, 1)).fit()``
+    ``gretl.arima(depvar="y", order=(1, 1, 1)).fit()``
+    ``gretl.arima(depvar="y", order=(1, 1, 1), seasonal=(1, 1, 1)).fit()``
     )doc";
 
     inline constexpr char quantreg[] = R"doc(
@@ -1965,13 +1970,16 @@ namespace doc::Model {
 
     Parameters
     ----------
-    tau : float or numpy.ndarray
+    tau : float or list or numpy.ndarray
         Conditional quantile or sequence of quantiles to estimate.
         Each value must lie in the range 0.01 to 0.99.
-    formula : str or list
+    formula or varlist : str or list
         Model specification as a gretl-style variable list or formula,
         or a list of variable names or IDs. The value 0 denotes the
         constant term.
+
+    Use formula for a string, varlist for a list, or pass the
+    specification positionally.
 
     Other Parameters
     ----------------
@@ -1987,7 +1995,7 @@ namespace doc::Model {
     vcv : bool
         Print the covariance matrix.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
 
     Returns
     -------
@@ -2041,7 +2049,7 @@ namespace doc::Model {
         Dataset to use for model estimation. If omitted, the currently
         default dataset is used.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
     vcv : bool
         Print the covariance matrix of the coefficient estimates.
     two_step : bool
@@ -2103,10 +2111,13 @@ namespace doc::Model {
 
     Parameters
     ----------
-    formula : str or list
+    formula or varlist : str or list
         Model specification as a gretl-style variable list or formula,
         or as a list of variable names or IDs. The dependent variable
         comes first; the value 0 denotes the constant term.
+
+    Use formula for a string, varlist for a list, or pass the
+    specification positionally.
 
     Other Parameters
     ----------------
@@ -2130,7 +2141,7 @@ namespace doc::Model {
     verbose : bool
         Print details of the numerical iterations.
     quiet : bool
-        Suppress printed output.
+        Suppress the interactive model representation, not explicit print(m).
 
     Returns
     -------
@@ -2168,11 +2179,11 @@ namespace doc::Model {
     Parameters
     ----------
     order : int
-        Lag order of the VAR. With ``lagselect=True``, this specifies the
-        maximum lag order to consider.
-    ylist : str or list
+        Lag order of the VAR.
+    ylist or varlist : str or list
         Endogenous variables of the VAR. Do not include their lags explicitly;
-        they are generated automatically.
+        they are generated automatically. The string overload uses ylist;
+        the list overload uses varlist. Prefer the second positional argument.
 
     Other Parameters
     ----------------
@@ -2199,11 +2210,6 @@ namespace doc::Model {
         Print impulse-response functions.
     variance_decomp : bool
         Print forecast-error variance decompositions.
-    lagselect : bool
-        Perform lag-order selection instead of estimating a single VAR
-        specification.
-    minlag : int
-        Minimum lag order to consider when ``lagselect=True``.
 
     Returns
     -------
@@ -2222,17 +2228,14 @@ namespace doc::Model {
     Their results therefore depend on the ordering of variables in
     ``ylist``.
 
-    With ``lagselect=True``, ``order`` is interpreted as the maximum lag
-    order. Lag specifications are compared using likelihood-ratio tests and
-    the AIC, BIC and HQC information criteria. ``minlag`` can be used to
-    change the minimum order considered.
+    Lag-order selection via lagselect is currently unavailable.
 
     Examples
     --------
     ``gretl.var(order=2, ylist="y1 y2").fit()``
 
     ``gretl.var(
-        order=2, ylist=["y1", "y2"],
+        2, ["y1", "y2"],
         xlist=["x1", "x2"], trend=True, seasonals=True
     ).fit()``
     )doc";
@@ -2356,6 +2359,9 @@ namespace doc::Model {
 
     Notes
     -----
+    The Python interface is preliminary; an API revision is planned
+    for release 0.8.
+
     ``"ols"`` estimates the equations separately by ordinary least squares.
     ``"tsls"`` uses two-stage least squares, ``"sur"`` uses seemingly
     unrelated regressions, and ``"3sls"`` uses three-stage least squares.

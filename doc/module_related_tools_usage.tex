@@ -1,23 +1,28 @@
-\section{Module related tools}\label{sec:module_related_python_examples}
-\gretlfpycmd{about()}
-\estdesc{To print basic information about the \gretlpy
-	module, including the libraries it uses and the contents
-	of \lgretl's \gretlcmd{\$sysinfo} bundle, the following
-	minimal code snippet can be used:}
+\section{Module-related tools}\label{sec:module_related_python_examples}
+The module-level utilities provide information about the installed
+package and control selected aspects of the runtime environment.
+For the full reference, see Section~\ref{sec:module_related_python}.
+
+To print information about the installation and the libraries used,
+call \pythcode{about(True)}. The same information is available in
+structured form via the returned Bundle:
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.about()
+info = gretl.about(True)
+print(info["lg_ver"])
+print(info["sysinfo"])
 \end{lstlisting}
-\generaldesc{The corresponding results are presented in
-	Figure~\ref{fig:mswindows_about}.}
+Figure~\ref{fig:mswindows_about} shows an example of the printed output.
+The public attribute \pythcode{gretl.version} provides the package's
+version string directly.
 
-\gretlfpycmd{set()}
-\estdesc{To printdefault directory for writing and reading
-	files, the following minimal code snippet can be used:}
+Use the accessor interface to retrieve the current working directory
+as a Python value, or \pythcode{set()} to display or change a runtime
+setting:
 \begin{lstlisting}[style=pythonstylefoot]
-import gretl
-
-gretl.set('workdir')
+print(gretl.get_accessor("$workdir"))
+gretl.set("workdir")
 \end{lstlisting}
-\generaldesc{See \texttt{`examples/module\_related\_tools/set.py'} for details.}
+The plotting and MPI settings are discussed in Sections~\ref{sec:plotting_display}
+and~\ref{sec:package_mpi}, respectively.

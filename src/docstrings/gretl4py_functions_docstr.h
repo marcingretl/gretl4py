@@ -31,11 +31,8 @@ namespace doc::Functions {
     Parameters
     ----------
     c : str
-        Distribution identifier. Supported distributions include ``"z"``
-        (standard normal), ``"t"`` (Student's t), ``"X"`` (chi-square),
-        ``"F"`` (F), ``"G"`` (gamma), ``"B"`` (binomial), ``"P"``
-        (Poisson), ``"exp"`` (exponential), ``"W"`` (Weibull), as well as
-        the Laplace and generalized error distributions.
+        Distribution identifier (one character). See the reference manual
+        for the distributions supported by this interface.
     x : float, gretl.Matrix, str, or sequence
         Value or values at which to evaluate the right-tail probability.
         A string specifies the name of a series in the current dataset.
@@ -55,14 +52,15 @@ namespace doc::Functions {
     The distribution-specific parameters are: degrees of freedom for
     Student's t and chi-square; numerator and denominator degrees of freedom
     for F; shape and scale for gamma; success probability and number of
-    trials for binomial; lambda for Poisson; scale for exponential; and
-    shape and scale for Weibull. The standard normal distribution requires
-    no additional parameters.
+    trials for binomial; lambda for Poisson; shape and scale for Weibull.
+    The standard normal distribution requires no additional parameters.
 
     For the gamma distribution, if the distribution is described in terms
     of mean and variance, the scale is ``variance / mean`` and the shape is
     ``mean / scale``.
 
+    Supply all required distribution parameters explicitly. Multi-character
+    Hansl distribution codes are not accepted by this wrapper.
     Matrix and sequence inputs must contain real-valued elements.
 
     Examples
@@ -76,19 +74,15 @@ namespace doc::Functions {
     inline constexpr char critical[] = R"doc(
     Compute a critical value for a probability distribution.
 
-    Returns the value ``x`` such that ``P(X > x) = p`` for the specified
-    distribution. The calculation can be applied to a scalar, a gretl
+    For continuous distributions, returns the value ``x`` such that
+    ``P(X > x) = p`` for the specified distribution. The calculation can be applied to a scalar, a gretl
     matrix, a data series, or a Python sequence.
 
     Parameters
     ----------
     c : str
-        Distribution identifier. Supported distributions are ``"z"``,
-        ``"n"`` or ``"N"`` (standard normal), ``"t"`` (Student's t),
-        ``"c"``, ``"x"`` or ``"X"`` (chi-square), ``"f"`` or ``"F"``
-        (F), ``"b"`` or ``"B"`` (binomial), ``"p"`` or ``"P"``
-        (Poisson), ``"l"`` or ``"L"`` (Laplace), and ``"E"``
-        (standardized GED).
+        Distribution identifier (one character). See the reference manual
+        for the distributions supported by this interface.
     p : float, gretl.Matrix, str, or sequence
         Right-tail probability or probabilities. A string specifies the
         name of a series in the current dataset.
@@ -99,8 +93,8 @@ namespace doc::Functions {
     Returns
     -------
     float or gretl.Matrix
-        Critical value ``x`` satisfying ``P(X > x) = p``. A scalar ``p``
-        returns a scalar; matrix, series and sequence inputs return a
+        Upper-tail critical value (for a continuous distribution, ``x``
+        satisfying ``P(X > x) = p``). A scalar ``p`` returns a scalar; matrix, series and sequence inputs return a
         ``gretl.Matrix`` of the same shape.
 
     Notes
@@ -111,6 +105,8 @@ namespace doc::Functions {
     Poisson; mean and scale for Laplace; and shape for the standardized GED.
     The standard normal distribution requires no additional parameters.
 
+    Supply all required distribution parameters explicitly. Multi-character
+    Hansl distribution codes are not accepted by this wrapper.
     Matrix and sequence inputs must contain real-valued elements.
 
     Examples
@@ -131,18 +127,15 @@ namespace doc::Functions {
 
     Parameters
     ----------
-    c : str
-        Distribution identifier. Supported distributions include normal,
-        Student's t, chi-square, F, gamma, beta, exponential, Weibull,
-        Laplace, generalized error, binomial and Poisson distributions.
-        Noncentral variants of Student's t, chi-square and F are also
-        supported.
+    d : str
+        Distribution identifier (one character). See the reference manual
+        for the distributions supported by this interface.
     x : float, gretl.Matrix, str, or sequence
         Value or values at which to evaluate the density or probability
         mass. A string specifies the name of a series in the current dataset.
     params : optional
         Distribution-specific parameter or parameters. The required
-        parameters depend on ``c``.
+        parameters depend on ``d``.
 
     Returns
     -------
@@ -158,9 +151,10 @@ namespace doc::Functions {
     evaluates the probability mass function.
 
     The parameters required for a given distribution follow the standard
-    gretl distribution parameterization. Noncentral Student's t, chi-square
-    and F distributions require an additional noncentrality parameter.
+    gretl distribution parameterization.
 
+    Supply all required distribution parameters explicitly. Multi-character
+    Hansl distribution codes are not accepted by this wrapper.
     Matrix and sequence inputs must contain real-valued elements.
 
     Examples
@@ -179,18 +173,15 @@ namespace doc::Functions {
 
     Parameters
     ----------
-    c : str
-        Distribution identifier. Supported distributions include normal,
-        truncated normal, logistic, Student's t, chi-square, F, gamma,
-        beta, binomial, Poisson, exponential, Weibull, Laplace and
-        generalized error distributions, including noncentral variants
-        of Student's t, chi-square and F.
+    d : str
+        Distribution identifier (one character). See the reference manual
+        for the distributions supported by this interface.
     x : float, gretl.Matrix, str, or sequence
         Value or values at which to evaluate the cumulative probability.
         A string specifies the name of a series in the current dataset.
     params : optional
         Distribution-specific parameter or parameters. The required
-        parameters depend on ``c``.
+        parameters depend on ``d``.
 
     Returns
     -------
@@ -204,30 +195,19 @@ namespace doc::Functions {
     The supported distributions and their parameters are:
 
         - ``"z"``, ``"n"``, ``"N"``: standard normal; no parameters.
-        - ``"tn"``: truncated normal; left and right truncation points.
-        - ``"lgt"``, ``"s"``: logistic; no parameters.
+        - ``"s"``: logistic; no parameters.
         - ``"t"``: Student's t; degrees of freedom.
         - ``"c"``, ``"x"``, ``"X"``: chi-square; degrees of freedom.
         - ``"f"``, ``"F"``: F; numerator and denominator degrees of freedom.
         - ``"g"``, ``"G"``: gamma; shape and scale.
-        - ``"beta"``: beta; two shape parameters.
         - ``"b"``, ``"B"``: binomial; success probability and number of trials.
         - ``"p"``, ``"P"``: Poisson; mean.
-        - ``"exp"``: exponential; scale.
         - ``"w"``, ``"W"``: Weibull; shape and scale.
         - ``"l"``, ``"L"``: Laplace; mean and scale.
         - ``"E"``: generalized error; shape.
-        - ``"ncX"``: noncentral chi-square; degrees of freedom and
-        noncentrality parameter.
-        - ``"ncF"``: noncentral F; numerator and denominator degrees of freedom
-        and noncentrality parameter.
-        - ``"nct"``: noncentral Student's t; degrees of freedom and
-        noncentrality parameter.
 
-    For the truncated normal distribution, ``None`` may be used for an
-    infinite left or right truncation point if supported by the parameter
-    conversion interface.
-
+    Supply all required distribution parameters explicitly. Multi-character
+    Hansl distribution codes are not accepted by this wrapper.
     Matrix and sequence inputs must contain real-valued elements.
 
     Examples
@@ -247,17 +227,15 @@ namespace doc::Functions {
 
     Parameters
     ----------
-    c : str
-        Distribution identifier. Supported distributions include standard
-        normal, gamma, Student's t, chi-square, F, binomial, Poisson,
-        Laplace and standardized generalized error distributions, including
-        noncentral variants of Student's t, chi-square and F.
+    d : str
+        Distribution identifier (one character). See the reference manual
+        for the distributions supported by this interface.
     u : float, gretl.Matrix, str, or sequence
         Cumulative probability or probabilities, in the interval from 0
         to 1. A string specifies the name of a series in the current dataset.
     params : optional
         Distribution-specific parameter or parameters. The required
-        parameters depend on ``c``.
+        parameters depend on ``d``.
 
     Returns
     -------
@@ -279,16 +257,12 @@ namespace doc::Functions {
         - ``"p"``, ``"P"``: Poisson; mean.
         - ``"l"``, ``"L"``: Laplace; mean and scale.
         - ``"E"``: standardized generalized error; shape.
-        - ``"ncX"``: noncentral chi-square; degrees of freedom and
-        noncentrality parameter.
-        - ``"ncF"``: noncentral F; numerator and denominator degrees of freedom
-        and noncentrality parameter.
-        - ``"nct"``: noncentral Student's t; degrees of freedom and
-        noncentrality parameter.
 
     For the binomial and Poisson distributions, the result is the smallest
     value whose cumulative probability is at least ``u``.
 
+    Supply all required distribution parameters explicitly. Multi-character
+    Hansl distribution codes are not accepted by this wrapper.
     Matrix and sequence inputs must contain real-valued elements.
 
     Examples
@@ -365,7 +339,8 @@ namespace doc::Functions {
     ----------
     X : gretl.Matrix
         Input data with observations in rows and features in columns.
-        Missing values are not allowed.
+        Missing values are not allowed. Keep a live default dataset
+        when using this module-level interface.
     centers : int or gretl.Matrix
         Number of clusters, or a matrix of initial cluster centroids. If an
         integer ``k`` is given, initial centroids are selected automatically.

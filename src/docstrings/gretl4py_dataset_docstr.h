@@ -1920,6 +1920,9 @@ namespace doc::Dataset {
         Specify variables to plot on the secondary Y axis.
     ylogscale : bool or float, optional
         Use a logarithmic Y axis, optionally specifying its base.
+    width, height : int, optional
+        Figure width and height in pixels. Supply both together,
+        as positive integers. If omitted, automatic sizing is used.
     control : bool, optional
         Plot the residuals from regressions of Y and X on the
         specified control variables.
@@ -1935,16 +1938,16 @@ namespace doc::Dataset {
         Name of a gretl bundle specifying a band.
     bands : str, optional
         Name of an array of band bundles.
-    plot : str, optional
-        Use "display" to request graphical output.
     output : str, optional
-        Output filename. When specified, the original gnuplot script
-        and its translated Python counterpart are saved to files.
+        Use "display" (the default) to generate a Figure. Use a
+        .gp filename to save the gnuplot script and its translated
+        Python counterpart without displaying a figure.
 
     Returns
     -------
-    matplotlib.figure.Figure
-    Matplotlib figure containing the generated plot.
+    matplotlib.figure.Figure or None
+        The generated Figure, or None if no Figure is returned
+        (for example, when output is directed to a file).
 
     Notes
     -----
@@ -1963,8 +1966,13 @@ namespace doc::Dataset {
     and one or more control variables. It plots the residuals
     from regressing Y and X on the controls.
 
-    Matrix-based plots and existing gnuplot script files are handled
-    separately by the module-level gretl.plot() function.
+    Explicit dimensions determine the initial Figure size at its
+    rendering DPI. They do not affect subsequent plots. For export
+    at the same DPI, use fig.savefig(filename, dpi="figure").
+    Automatic display is controlled by gretl.set_plot_auto_show().
+
+    Use Matrix.plot() for matrix-based plots and gretl.run_gnuplot()
+    for existing gnuplot scripts.
 
     Examples
     --------
@@ -1974,6 +1982,7 @@ namespace doc::Dataset {
     >>> fig = data.plot("y x", fit="quadratic")
     >>> fig = data.plot("y x z", control=True)
     >>> fig = data.plot("y1 y2 x", y2axis="y2")
+    >>> fig = data.plot("y", time_series=True, width=1200, height=800)
     )doc";
 
     inline constexpr char boxplot[] = R"doc(

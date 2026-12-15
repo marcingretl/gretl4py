@@ -529,7 +529,7 @@ Examples:\newline
 \pythcodef{fig = m.boxplot()}\\
 \pythcodef{fig = m.boxplot("1 2 3")}\\
 \pythcodef{fig = m.boxplot([1, 3])}\\
-\pythcodef{fig = m.boxplot("1 2", notches=True)}\\
+\pythcodef{fig = m.boxplot([1, 2], notches=True)}\\
 \pythcodef{m.boxplot(output="boxplot.gp")}
 \generaldesc{Generates boxplots representing the distribution of one
 	or more matrix columns. The optional \textit{cols} argument
@@ -621,6 +621,8 @@ Examples:\newline
 	\item[]\maptoopt{single\_yaxis=True}{--single-yaxis}{force a single Y axis}
 	\item[]\maptoopt{y2axis=colspec}{--y2axis=colspec}{specify columns for the secondary Y axis}
 	\item[]\maptoopt{ylogscale=base}{--ylogscale[=base]}{use a logarithmic Y axis}
+	\item[]\maptoopt{width=pixels}{--width=pixels}{set the Figure width in pixels}
+	\item[]\maptoopt{height=pixels}{--height=pixels}{set the Figure height in pixels}
 	\item[]\maptoopt{fit=fitspec}{--fit=fitspec}{specify a fitted line}
 	\item[]\maptoopt{font=fontspec}{--font=fontspec}{specify the plot font}
 	\item[]\maptoopt{output="filename"}{--output=filename}{send output to the specified file}
@@ -630,8 +632,9 @@ Examples:\newline
 \pythcodef{fig = m.plot()}\\
 \pythcodef{fig = m.plot("2 1")}\\
 \pythcodef{fig = m.plot([2, 1], with\_lines=True)}\\
-\pythcodef{fig = m.plot("1 2", time\_series=True, with\_lines=True)}\\
-\pythcodef{fig = m.plot("2 1", fit="quadratic")}\\
+\pythcodef{fig = m.plot([1, 2], time\_series=True, with\_lines=True)}\\
+\pythcodef{fig = m.plot([2, 1], fit="quadratic")}\\
+\pythcodef{fig = m.plot(width=1200, height=800)}\\
 \pythcodef{m.plot(output="matrix_plot.gp")}
 \generaldesc{Generates graphical representations of matrix columns
 	using the native \lgretl plotting functionality. The optional
@@ -664,6 +667,12 @@ Examples:\newline
 	so the matrix does not need to be registered explicitly
 	in the \lgretl namespace.
 	
+	The options \pythcode{width} and \pythcode{height} must be supplied
+	together as positive integers. They determine the initial Figure dimensions
+	in pixels, at the Figure's rendering DPI. If omitted, automatic sizing is
+	used; explicit dimensions do not carry over to subsequent plots.
+	See Section~\ref{sec:plotting_size} for details on resizing and export.
+
 	The \textit{output} option controls graphical output.
 	By default, a Matplotlib figure is generated. Setting
 	\pythcode{output="display"} explicitly requests graphical

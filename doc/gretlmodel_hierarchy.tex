@@ -70,7 +70,7 @@ can be used for type annotations and \pythcode{isinstance()} checks.
 import gretl
 
 d = gretl.get_data("denmark.gdt")
-m = gretl.ols("LRM 0 LRY IBO IDE", data=d)
+m = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"], data=d)
 assert isinstance(m, gretl.Model)
 print(type(m).__name__)  # Model_ols
 print([cls.__name__ for cls in type(m).__mro__])

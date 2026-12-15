@@ -12,7 +12,7 @@ import gretl
 data = gretl.get_data("denmark.gdt")
 data.head()
 data.info()
-m = gretl.ols("LRM 0 LRY IBO IDE", data=data).fit()
+m = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"], data=data).fit()
 \end{lstlisting}
 
 \paragraph{Conventions.}
@@ -353,7 +353,7 @@ boxplot(varlist: str | list, **options) -> Figure | None
 fig = data.boxplot("y")
 fig = data.boxplot("y1 y2 y3")
 fig = data.boxplot(["y1", "y2"])
-fig = data.boxplot("wage gender", factorized=True)
+fig = data.boxplot(["wage", "gender"], factorized=True)
 fig = data.boxplot("y", panel=True, notches=True)
 \end{lstlisting}
 
@@ -519,10 +519,10 @@ corr(varlist: str | list = "", **options) -> tuple[gretl.Matrix, Figure | None]
 \end{itemize}
 \par\smallskip\noindent\textbf{Examples.}\par
 \begin{lstlisting}[style=pythonstylefoot]
-r1, fig1 = data.corr('y x z t')
+r1, fig1 = data.corr(['y', 'x', 'z', 't'])
 r2, fig2 = data.corr('ylist', uniform=True)
-r3, fig3 = data.corr('x y', spearman=True)
-r4, fig4 = data.corr('y x z', plot='display', triangle=True)
+r3, fig3 = data.corr(['x', 'y'], spearman=True)
+r4, fig4 = data.corr(['y', 'x', 'z'], plot='display', triangle=True)
 r5, fig5 = data.corr(matrix='X', plot='display')
 \end{lstlisting}
 
@@ -727,7 +727,7 @@ difftest(x: str, y: str | None = None, **options) -> gretl.Bundle
 \par\smallskip\noindent\textbf{Examples.}\par
 \begin{lstlisting}[style=pythonstylefoot]
 r1 = data.difftest('x', 'y')
-r2 = data.difftest(x='x', split_by='dummy')
+r2 = data.difftest(x='x', split_by='dummy', rank_sum=True)
 \end{lstlisting}
 
 Supports the Sign test, Wilcoxon rank-sum test, and Wilcoxon
@@ -1063,7 +1063,7 @@ hfplot(hflist: str | list, **options) -> Figure | None
 \par\smallskip\noindent\textbf{Examples.}\par
 \begin{lstlisting}[style=pythonstylefoot]
 d = gretl.get_data("gdp_midas.gdt")
-hfvars = "ld_payems_m3 ld_payems_m2 ld_payems_m1"
+hfvars = ["ld_payems_m3", "ld_payems_m2", "ld_payems_m1"]
 lags = d.hflags(3, 11, hfvars)
 fig = d.hfplot(lags, with_lines=True, time_series=True)
 fig = d.hfplot([lags, hfvars], with_lines=True, time_series=True)
@@ -1228,7 +1228,7 @@ johansen(order: int, varlist: str | list, **options) -> gretl.Bundle
 \par\smallskip\noindent\textbf{Examples.}\par
 \begin{lstlisting}[style=pythonstylefoot]
 r1 = data.johansen(varlist='y', xlist='x', order=2)
-r2 = data.johansen(varlist=['y'], xlist='x z', order=4, verbose=True)
+r2 = data.johansen(varlist=['y'], xlist=['x', 'z'], order=4, verbose=True)
 r3 = data.johansen(varlist='y', xlist=['x', 'z'], order=3, rc=True)
 \end{lstlisting}
 
@@ -1347,8 +1347,8 @@ lags(varlist: str | list, order: int = 0) -> None
 \par\smallskip\noindent\textbf{Examples.}\par
 \begin{lstlisting}[style=pythonstylefoot]
 data.lags('x y')
-data.lags('x y', 12)
-data.lags('x y z', 4)
+data.lags(['x', 'y'], 12)
+data.lags(['x', 'y', 'z'], 4)
 \end{lstlisting}
 
 By default the number of lags created equals the
@@ -1706,7 +1706,7 @@ pdf(d: str, series: str, param: object = None) -> gretl.Matrix
 
 \modelreturns{A \pythcode{gretl.Matrix} containing the numerical results.}
 
-\modelapi{plot()}
+\modelapi{plot()}\label{met:gretldataset::plot}
 Generates X--Y and time-series plots using \lgretl and Matplotlib.
 
 \begin{lstlisting}[style=pythonstylefoot]
@@ -1728,20 +1728,24 @@ plot(yvars: str | list, **options) -> Figure | None
 	\item[]\maptoopt{single\_yaxis=True}{--single-yaxis}{force a single Y axis}
 	\item[]\maptoopt{y2axis=varspec}{--y2axis=varspec}{specify variables for the secondary Y axis}
 	\item[]\maptoopt{ylogscale=base}{--ylogscale[=base]}{use a logarithmic Y axis}
+	\item[]\maptoopt{width=pixels}{--width=pixels}{set the Figure width in pixels}
+	\item[]\maptoopt{height=pixels}{--height=pixels}{set the Figure height in pixels}
 	\item[]\maptoopt{control=True}{--control}{plot residuals after controlling for other variables}
 	\item[]\maptoopt{factorized=varspec}{--factorized[=varspec]}{distinguish observations by a discrete factor}
 	\item[]\maptoopt{fit=fitspec}{--fit=fitspec}{specify a fitted line}
 	\item[]\maptoopt{font=fontspec}{--font=fontspec}{specify the plot font}
 	\item[]\maptoopt{band=bundle}{--band=bundle}{add a band defined by a bundle}
 	\item[]\maptoopt{bands=array}{--bands=array}{add multiple bands}
+	\item[]\maptoopt{output="filename"}{--output=filename}{direct output to a file}
 \end{itemize}
 \par\smallskip\noindent\textbf{Examples.}\par
 \begin{lstlisting}[style=pythonstylefoot]
 fig = data.plot("y x")
 fig = data.plot(["y1", "y2", "x"])
-fig = data.plot("y1 y2", time_series=True, with_lines=True)
-fig = data.plot("y x", fit="quadratic")
-fig = data.plot("y x z", control=True)
+fig = data.plot(["y1", "y2"], time_series=True, with_lines=True)
+fig = data.plot(["y", "x"], fit="quadratic")
+fig = data.plot(["y", "x", "z"], control=True)
+fig = data.plot("y", time_series=True, width=1200, height=800)
 \end{lstlisting}
 
 Generates graphical representations of dataset series
@@ -1765,6 +1769,12 @@ Generates graphical representations of dataset series
 	\gnuplot script is translated into Python code by \gptranslate
 	and rendered using Matplotlib. The method returns a Matplotlib
 	Figure object if one is available.
+
+\modelnotes{The options \pythcode{width} and \pythcode{height} must be supplied
+together as positive integers. They determine the initial Figure dimensions
+in pixels, at the Figure's rendering DPI. If omitted, automatic sizing is
+used; explicit dimensions do not carry over to subsequent plots.
+See Section~\ref{sec:plotting_size} for details on resizing and export.}
 
 \modelreturns{A Matplotlib Figure, or \pythcode{None} if no figure is returned.}
 
@@ -1840,7 +1850,7 @@ d.qqplot("Y", z_scores=True)
 d.qqplot("Y", raw=True)
 d.qqplot("Y X")
 d.qqplot("Y", output="/tmp/qqplot.gp")
-d.qqplot("Y X", output="/tmp/qqplot_xy.gp")
+d.qqplot(["Y", "X"], output="/tmp/qqplot_xy.gp")
 \end{lstlisting}
 
 When a single series is specified, the method
@@ -2028,14 +2038,15 @@ scatters(yvar: str | list, **options) -> Figure | None
 \par\smallskip\noindent\textbf{Examples.}\par
 \begin{lstlisting}[style=pythonstylefoot]
 data.scatters('y ; x1 x2 x3')
-data.scatters('y1 y2 y3 ; x')
-data.scatters('y1 y2 y3 ; x', with_lines=True)
-data.scatters('y ; x1 x2 x3', output='scatters.png')
+data.scatters([['y1', 'y2', 'y3'], ['x']])
+data.scatters([['y1', 'y2', 'y3'], ['x']], with_lines=True)
+data.scatters([['y'], ['x1', 'x2', 'x3']], output='scatters.png')
 \end{lstlisting}
 
 Generates multiple pairwise graphs of one variable
 	against several other variables. The \texttt{varlist} argument
-	contains two groups of variables separated by a semicolon.
+	contains two groups of variables, represented by nested Python
+	lists or by a string with a semicolon separator.
 	Either the first group contains a single variable to be
 	plotted on the y-axis against all variables in the second
 	group, or the second group contains a single variable to be
@@ -2180,7 +2191,7 @@ square(varlist: str | list, **options) -> None
 \modelmapto[none]{square ~varlist}
 \par\smallskip\noindent\textbf{Examples.}\par
 \begin{lstlisting}[style=pythonstylefoot]
-data.square('x1 x2')
+data.square(['x1', 'x2'])
 data.square(['x1', 'x2'], cross=True)
 \end{lstlisting}
 
@@ -2206,7 +2217,7 @@ stdize(varlist: str | list, **options) -> None
 \end{itemize}
 \par\smallskip\noindent\textbf{Examples.}\par
 \begin{lstlisting}[style=pythonstylefoot]
-data.stdize('x1 x2')
+data.stdize(['x1', 'x2'])
 data.stdize(['x1', 'x2'], no_df_corr=True)
 data.stdize('x1', center_only=True)
 \end{lstlisting}
@@ -2410,7 +2421,7 @@ to_matrix(list: str | list = [], startobs: int = 0,
 \begin{lstlisting}[style=pythonstylefoot]
 r1 = data.to_matrix()
 r2 = data.to_matrix(['y', 'x1', 'x2'])
-r3 = data.to_matrix('y x1 x2', missing='skip')
+r3 = data.to_matrix(['y', 'x1', 'x2'], missing='skip')
 r4 = data.to_matrix(['y', 'x1'], 10, 100)
 \end{lstlisting}
 
@@ -2508,7 +2519,7 @@ r1, fig1 = data.xcorrgm('x y', 12)
 r2, fig2 = data.xcorrgm(['x', 'y'], 12)
 r3, fig3 = data.xcorrgm('x', 'y', 12)
 r4, fig4 = data.xcorrgm('x', 'y', plot='display')
-r5, fig5 = data.xcorrgm('x y', plot='none')
+r5, fig5 = data.xcorrgm(['x', 'y'], plot='none')
 \end{lstlisting}
 
 Computes the sample cross-correlation coefficients

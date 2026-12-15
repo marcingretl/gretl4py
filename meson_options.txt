@@ -2,7 +2,7 @@
 option('PYTHON_EXE', type: 'string', value: '', description: 'Path to Python executable')
 
 # Local or system-wide install
-option('LOCAL_INST', type: 'boolean', value: true, description: 'Install to user site-packages instead of system-wide')
+option('LOCAL_INST', type: 'boolean', value: true, description: 'Use user site-packages; false selects platlib and bundled MPI staging on Linux/Windows ARM64 when enabled')
 
 # Installed gretl distribution (plugins and runtime libraries)
 option('GRETL_INSTALL_PATH', type: 'string', value: '',
@@ -27,10 +27,10 @@ option('GRETL_PATH', type: 'string',
 option('NOMPI', type: 'boolean', value: false,
        description: 'Do not stage gretlmpi or an MPI runtime')
 
-# MPI installation prefix for bundled Open MPI on Linux or MS-MPI on Windows ARM64.
+# MPI installation prefix for Open MPI on macOS/Linux or MS-MPI on Windows ARM64.
 option('MPI_PATH', type: 'string', value: '',
-       description: 'MPI installation prefix for bundled runtimes (Linux and Windows ARM64)')
+       description: 'MPI prefix for macOS or bundled runtimes (Linux and Windows ARM64)')
 
 # Path to the prebuilt gptranslate executable (gp-executor / gp-executor.exe).
 option('GP_EXECUTOR_PATH', type: 'string', value: '',
-       description: 'Path to the prebuilt gp-executor binary')
+       description: 'Required path to the prebuilt gp-executor binary')
