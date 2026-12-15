@@ -39,9 +39,10 @@ constant. For factories accepting semicolon-separated lists, a nested
 list such as \pythcode{[['y', 'const', 'x'], ['const', 'z']]} encodes
 separate groups, as in an instrumental-variables specification.
 The supported forms depend on the estimator; specialized model
-specifications may require native strings. For example, in the
-AR and GARCH lag-order groups, use strings for the numeric orders:
-integer list elements otherwise identify dataset series.
+specifications may require native strings. In the numeric groups of
+AR and GARCH (orders) and MPOLS (powers), integers specify model
+parameters rather than series IDs; they need not refer to existing
+series. In the variable groups, integers still identify dataset series.
 
 The examples below prefer Python lists of series names or IDs,
 with an explicit dataset argument. String specifications remain useful
@@ -74,7 +75,7 @@ The other examples assume that the indicated dataset is available to
 import gretl
 
 d = gretl.get_data('longley.csv')
-m = gretl.ar([['1', '2'],
+m = gretl.ar([[1, 2],
               ['employ', 'const', 'prdefl', 'gnp', 'armfrc']], data=d).fit()
 print(m)
 \end{lstlisting}
@@ -179,7 +180,7 @@ print(m)
 import gretl
 
 d = gretl.get_data('b-g')
-m = gretl.garch([['1', '1'], ['Y']], data=d).fit()
+m = gretl.garch([[1, 1], ['Y']], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/garch.py'} for details.}

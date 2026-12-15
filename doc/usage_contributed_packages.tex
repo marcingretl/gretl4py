@@ -280,7 +280,7 @@ placing its results in Python's native model hierarchy. For comparison,
 \gretlpy also provides the native GARCH estimator:
 
 \begin{lstlisting}[style=pythonstylefoot]
-native = gretl.garch([["1", "1"], ["rr"]], data=d,
+native = gretl.garch([[1, 1], ["rr"]], data=d,
                     nc=True, robust=True).fit()
 print(native)
 \end{lstlisting}
