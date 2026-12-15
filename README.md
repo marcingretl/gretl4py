@@ -514,8 +514,11 @@ m = gretl.get_uservar("mat")
 ```
 
 These variables live in the `libgretl` namespace rather than in Python's namespace.
-Consequently, they can be accessed by subsequently executed hansl code and can also
-be retrieved from Python.
+`genr(name=..., value=...)` copies a native matrix into that namespace;
+`get_uservar()` transfers the named object out of it and removes the name.
+The script executor maintains its own dataset across calls, independently of
+Python `Dataset` objects. For details of shared execution state and ownership,
+see the manual.
 
 > **Important:** hansl execution and user-defined-variable interoperability are
 > supplementary features of gretl4py. They are provided primarily to facilitate

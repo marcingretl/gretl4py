@@ -1,56 +1,69 @@
 \section{Native estimators}\label{sec:estimators_python_examples}
-Below some basic examples on how to use certain estimators
-are presented. For more comprehensive ones please visit
-the \texttt{examples} subdirectory of each \gretlpy distribution.
+This section illustrates the native estimator factories exposed by
+\gretlpy. Each example constructs a model specification, binds it to a
+specific dataset via \pythcode{data=d}, and calls \pythcode{fit()}.
+The fitted model is a Python object; its coefficients, diagnostics and
+forecasts are available through the model API. See
+Section~\ref{sec:estimators_python} for the reference signatures.
+Further examples are distributed under
+\texttt{gretl/examples/estimators/}.
 
-In order to illustrate the \gretlpy estimating facilities, we:
+For a linear regression with an intercept,
+\[
+  y_t=\beta_0+\sum_{j=1}^k\beta_jx_{jt}+\varepsilon_t,
+\]
+three equivalent forms of the model specification are available:
 \begin{enumerate}
-	\item take it as given that \pythcode{formula: str} can
-	take one of the following forms:
-	\begin{itemize}
-		\item a simple \proglang{R}-style formula that
-		maps the model equation according to the following rule:
-		\begin{center}
-			\refstepcounter{equation}
-			\hspace*{15pt}$\displaystyle y = \beta_0 + \sum_{j=1}^{k}\beta_jx_j + \varepsilon\;\rightarrow\;$%
-			\pythcode{'y ~ const + x1 + x2 + ... + xk'}%
-			\hfill(\theequation)\label{eq:Rstyle}
-		\end{center}
-
-		\item \gretl's default syntax, as described in \cite{gretl_manual},
-		referred to here as the ``maps to'' syntax:
-		\begin{center}
-			\refstepcounter{equation}
-			\hspace*{15pt}$\displaystyle y = \beta_0 + \sum_{j=1}^{k}\beta_jx_j + \varepsilon\;\rightarrow\;$%
-			\pythcode{'y const x1 x2 ... xk'}%
-			\hfill(\theequation)\label{eq:Gstyle}
-		\end{center}
-	\end{itemize}
-
-	\item assume that \pythcode{varlist: list} is constructed
-	according to the following pattern:
-	\begin{center}
-		\refstepcounter{equation}
-		\hspace*{15pt}$\displaystyle y = \beta_0 + \sum_{j=1}^{k}\beta_jx_j + \varepsilon\;\rightarrow\;$%
-		\pythcode{['y', 'const', 'x1', 'x2', ..., 'xk']}%
-		\hfill(\theequation)\label{eq:GstyleList}
-	\end{center}
-	which is later transformed into \pythcode{'y const x1 x2 ... xk'}.
-	Furthermore, \pythcode{[[var1, var2], [var3, var4]]} is always
-	transformed into \pythcode{'var1 var2 ; var3 var4'}.
-	Note that the \pythcode{list} in question may consist of either
-	variable names or their IDs; see \citep[for details]{gretl_manual}.
+  \item A Python list of series names (preferred in examples):
+    \begin{center}
+      \refstepcounter{equation}
+      \pythcode{['y', 'const', 'x1', 'x2']}
+      \hfill(\theequation)\label{eq:GstyleList}
+    \end{center}
+  \item A simple \proglang{R}-style formula:
+    \begin{center}
+      \refstepcounter{equation}
+      \pythcode{'y ~ const + x1 + x2'}
+      \hfill(\theequation)\label{eq:Rstyle}
+    \end{center}
+  \item A native variable-list string, as described in \cite{gretl_manual}:
+    \begin{center}
+      \refstepcounter{equation}
+      \pythcode{'y const x1 x2'}
+      \hfill(\theequation)\label{eq:Gstyle}
+    \end{center}
 \end{enumerate}
+Here the example has two regressors in addition to the intercept.
+Python lists can also contain series IDs, with zero denoting the
+constant. For factories accepting semicolon-separated lists, a nested
+list such as \pythcode{[['y', 'const', 'x'], ['const', 'z']]} encodes
+separate groups, as in an instrumental-variables specification.
+The supported forms depend on the estimator; specialized model
+specifications may require native strings. For example, in the
+AR and GARCH lag-order groups, use strings for the numeric orders:
+integer list elements otherwise identify dataset series.
+
 The examples below prefer Python lists of series names or IDs,
 with an explicit dataset argument. String specifications remain useful
 for specialized native syntax, such as MIDAS and dynamic-panel GMM.
-The complete list of available native estimators is as follows.%
+The examples cover the native estimators documented for release 0.7.%
 \footnote{By ``native'' we mean an estimator implemented directly
 	in \lgretl, as opposed to econometric methods (estimators,
 	tests, etc.) available as contributed packages
-	(see Section~\ref{sec:classpypackage}).}\newline
-Note that all of these are factory functions, \textit{i.e.}, they
-return an allocated \classpymodel instance.
+	(see Section~\ref{sec:classpypackage}).}
+
+All these factories return model objects without estimating them.
+The general interfaces \pythcode{nls()}, \pythcode{mle()},
+\pythcode{gmm()} and \pythcode{system()} are available but remain
+preliminary. Their Python API is scheduled for a comprehensive revision
+in release 0.8, so detailed examples are deferred. This does not affect
+specialized estimators such as dynamic-panel GMM or MIDAS.
+
+The examples using \texttt{kennan.gdt} and \texttt{data4-1.gdt}
+load the regression-test fixtures relative to the source repository
+root. When running elsewhere, supply the corresponding file paths.
+The other examples assume that the indicated dataset is available to
+\pythcode{get_data()}.
 
 \gretlfpycmd{ar()}%
 \index{get\_data()}
@@ -149,7 +162,7 @@ print(m)
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.get_data('kennan.gdt')
+d = gretl.get_data('tests/data/estimators/kennan.gdt')
 m = gretl.duration(['Ti', 'const', 'Prod'], data=d).fit()
 print(m)
 \end{lstlisting}
@@ -165,7 +178,7 @@ print(m)
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.get_data('b-g.gdt')
+d = gretl.get_data('b-g')
 m = gretl.garch([['1', '1'], ['Y']], data=d).fit()
 print(m)
 \end{lstlisting}
@@ -199,7 +212,7 @@ print(m)
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.get_data('data4-1')
+d = gretl.get_data('tests/data/estimators/data4-1.gdt')
 m = gretl.hsk(['price', 'const', 'sqft', 'bedrms'], data=d).fit()
 print(m)
 \end{lstlisting}
@@ -214,7 +227,7 @@ print(m)
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-d = gretl.get_data('wtp')
+d = gretl.get_data('wtp.gdt')
 d.sample('depvar == 1', restrict=True)
 d.new_series('hi = bidl')
 d.sample('depvar == 2', restrict=True, replace=True)
@@ -404,6 +417,21 @@ print(m)
 
 \examplefig{probit}{\label{fig:probit_results}}
 
+\gretlfpycmd{quantreg()}
+\estdesc{Estimate the conditional median of a dependent variable,
+using a scalar quantile and a Python list of series names.}
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+d = gretl.get_data('denmark.gdt')
+m = gretl.quantreg(0.5, ['LRM', 'const', 'LRY', 'IBO', 'IDE'],
+                  data=d).fit()
+print(m)
+\end{lstlisting}
+\generaldesc{Other quantiles can be requested by changing the first
+argument. A list such as \pythcode{[0.25, 0.5, 0.75]} requests
+multiple quantiles.}
+
 \gretlfpycmd{tobit()}%
 \index{get\_data()}
 \estdesc{To estimate a censored regression (Tobit) model, the following
@@ -413,8 +441,8 @@ print(m)
 import gretl
 
 d = gretl.get_data('tobit.gdt')
-m = gretl.tobit(['apt', 'const', 'read', 'math', 'proggeneral',
-                 'progvocational'], llimit=400, rlimit=600.7, data=d).fit()
+m = gretl.tobit([5, 0, 2, 3, 8, 7],
+               llimit=400, rlimit=600.7, data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/tobit.py'} for details.}

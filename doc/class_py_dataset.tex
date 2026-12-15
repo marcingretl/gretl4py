@@ -727,7 +727,7 @@ difftest(x: str, y: str | None = None, **options) -> gretl.Bundle
 \par\smallskip\noindent\textbf{Examples.}\par
 \begin{lstlisting}[style=pythonstylefoot]
 r1 = data.difftest('x', 'y')
-r2 = data.difftest(x='x', split_by='dummy')
+r2 = data.difftest(x='x', split_by='dummy', rank_sum=True)
 \end{lstlisting}
 
 Supports the Sign test, Wilcoxon rank-sum test, and Wilcoxon

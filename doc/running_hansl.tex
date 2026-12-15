@@ -1,93 +1,255 @@
-\section{Interoperability with \hansl}
+\section{Interoperability with \hansl}\label{sec:hansl_interoperability}
+
+The native Python interface is the primary programming interface of
+\gretlpy. In new applications, use the methods of datasets, matrices,
+models and bundles, and call functions supplied by \gretl packages
+through the package interface. Existing \hansl programs, however, can
+also be executed from Python without translating their statistical
+algorithms into another language.
+
+This section describes the supplementary interfaces for executing
+\hansl scripts and exchanging objects with the \lgretl namespace.
+These are useful for migration, replication of existing research,
+testing \hansl routines and accessing functionality for which a
+native Python interface is not available. For functions distributed in
+\gretl packages, prefer the direct interface described in
+Section~\ref{sec:gretl_contributed_packages}.
+
 \subsection{Executing \hansl code}\label{sec:executing hansl_code}
-Although \gretlpy is primarily designed as a native Python
-interface to \lgretl, it also provides two convenience
-functions for executing \hansl code. The function
-\pythcode{run\_hansl()}\index{run\_hansl()}
-(see documentation on page~\ref{func:run_hansl})
-executes \hansl code supplied as a string, whereas
-\pythcode{run\_script()}\index{run\_script()}
-(see documentation on page~\ref{func:run_script})
-runs a \hansl script stored on disk.
 
-These functions are provided mainly for compatibility,
-experimentation, and migration of existing \hansl
-programs. They are **not** intended to be part of the primary
-\gretlpy programming interface, whose goal is to expose
-\lgretl functionality through a Pythonic API. Consequently,
-this functionality will remain limited and is not expected to
-be significantly extended in future releases. Users are
-therefore encouraged to use the native Python interface
-whenever possible and to regard these functions primarily as
-utilities for testing, prototyping, or reusing existing
-\hansl code.
+The two execution functions differ in the source of the code:
+\pythcode{gretl.run_hansl(code)} accepts a Python string, whereas
+\pythcode{gretl.run_script(filename)} reads an existing script file.
+Both execute synchronously in the calling Python process using
+\lgretl; they do not start a separate \texttt{gretlcli} session.
+Both return \pythcode{None} on success. Output produced by the script
+is printed, not returned as a Python string or a model object.
+See the reference entries on pages~\pageref{func:run_hansl}
+and~\pageref{func:run_script}.
 
-\gretlfpycmd{run\_hansl()}%\index{get\_data()}
-\estdesc{Executes \hansl code provided as a Python string. A
-	minimal example is:}
+For example, the following defines a \hansl function and invokes it.
+The definition and its invocation may be made in separate calls:
+
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-script = """
-open bjg
+gretl.run_hansl("""
+function scalar square_plus_one (scalar x)
+    return x^2 + 1
+end function
+""")
+gretl.run_hansl("scalar hs_result = square_plus_one(3)")
+result = gretl.get_uservar("hs_result")
+print(result)  # 10.0
+\end{lstlisting}
+
+A triple-quoted Python string is convenient for multiline code. No
+explicit end-of-file marker is required. Internally, the string is
+written to a temporary input script, which is removed when execution
+leaves the scope of the temporary-file guard. This is an implementation
+detail; applications need not manage the temporary script themselves.
+
+An existing input file can be executed directly. The following uses
+an example supplied with \gretlpy and constructs the path in a
+platform-independent manner:
+
+\begin{lstlisting}[style=pythonstylefoot]
+from pathlib import Path
+import gretl
+
+script = Path(gretl.gretldir) / "scripts" / "mle-advanced.inp"
+gretl.run_script(script)
+\end{lstlisting}
+
+The execution environment is batch-oriented. Errors reported by the
+script executor are propagated as Python exceptions. A failed script
+is not a transaction: commands that completed before the error may
+already have changed the dataset or the internal namespace. Scripts
+should be executed only when their contents and side effects are
+understood; they have access to the normal facilities of \lgretl,
+including file operations. This interface is not a security sandbox.
+
+\subsection{Datasets and execution state}\label{sec:hansl_state}
+
+There is an important distinction between datasets represented by
+\pythcode{gretl.Dataset} objects and the dataset used by the script
+executor. The latter is maintained internally and is reused across
+successive script calls. Neither execution function accepts a
+\pythcode{data} argument. Loading a Python dataset or making it the
+default dataset does not select it as the script executor's dataset.
+Similarly, a dataset opened by a \hansl script is not returned as a
+new Python Dataset object.
+
+For example, the data opened in one script call may be used in the
+next. The following runs an existing-style \hansl estimation and
+explicitly exports the coefficients as a matrix:
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+gretl.run_hansl("open bjg.gdt")
+gretl.run_hansl("""
 ols 1 0 2
-eval $vcv
-"""
-gretl.run_hansl(script)
+matrix hs_coeff = $coeff
+""")
+coeff = gretl.get_uservar("hs_coeff")
+print(coeff)
 \end{lstlisting}
 
-\gretlfpycmd{run\_script()}%\index{get\_data()}
-\estdesc{Executes a \hansl script stored in an \texttt{*.inp}
-	file. A minimal example is:}
+The equivalent native estimation, preferable for new Python code,
+is much simpler and returns a model object with the full associated
+interface:
+
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-script_path = gretl.gretldir + "/scripts/mle-advanced.inp"
-gretl.run_script(script_path)
+d = gretl.get_data("bjg.gdt")
+model = gretl.ols([1, 0, 2], data=d).fit()
+print(model.coeff)
 \end{lstlisting}
 
+The working model of the script executor is local to each execution.
+In particular, export required model accessors within the same script
+call as the estimation, rather than relying on an accessor in a later
+call. Use native model objects when a model and its results must remain
+available for subsequent Python operations.
+
+Although the script dataset is separate, the executor and the Python
+API share \lgretl's process-wide facilities, including user-defined
+variables and function definitions. Commands such as \gretlcmd{open}
+and \gretlcmd{clear} can clear internal session objects; opening new
+script data is therefore best done before registering objects needed
+by the script. Neither separate calls nor separate Python Dataset
+objects provide independent \lgretl namespaces. Execute scripts
+sequentially; use separate Python processes for isolated script
+sessions. See also Section~\ref{sec:object_life_cycle}.
 
 \subsection{User-defined variables}\label{sec:userdefinedvariables}
-A second form of interoperability with \hansl is provided
-through \lgretl's so-called \textit{user-defined variables}.
-These variables do \textit{not} exist in the Python namespace;
-instead, they are stored internally by \lgretl, exactly as
-when they are created through the standard \gretl interfaces,
-such as the command-line program \texttt{gretlcli} or the
-graphical application \texttt{gretl\_x11} (or
-\texttt{gretl.exe} on Windows).
 
-Because these variables exist within \lgretl, they can be
-created, modified, and accessed by \hansl code executed via
-\pythcode{run\_hansl()} or \pythcode{run\_script()}. Likewise,
-if a \hansl script creates or modifies a user-defined variable,
-it can later be retrieved and used from \python. The following
-example demonstrates this two-way interoperability between
-\python and the \hansl/\lgretl environment.
+User-defined variables are named objects maintained by \lgretl,
+not ordinary Python variables. They can be used by \hansl code and
+exchanged with Python via the following functions:
+
+\begin{description}
+\item[\pythcode{gretl.genr(name, value)}]
+Registers a Python value under a name in the \lgretl namespace.
+\item[\pythcode{gretl.get_uservar(varname)}]
+Retrieves a named object, removing it from the \lgretl namespace.
+\item[\pythcode{gretl.varlist(type="matrix")}]
+Prints the names of registered matrices; other types can also be
+selected. This is an inspection command, not a Python list-returning
+function.
+\end{description}
+
+The supported input values for the named-value form of
+\pythcode{genr()} include Python integers and floating-point values
+(stored as \hansl scalars), strings, native Matrix objects and NumPy
+arrays. Lists of strings or matrices, for example, are converted to
+typed \hansl arrays. The list conversion here is not the same as the
+conversion of a Python list of variable identifiers into a \hansl
+list argument when calling an estimator or a package function.
+For numeric vectors or tables use \pythcode{gretl.Matrix}.
+The alternative expression form, \pythcode{gretl.genr(formula, data)},
+evaluates a \hansl expression in the context of a Python dataset
+(the default dataset is used when no dataset is specified).
+For routine series transformations prefer the corresponding Dataset
+methods.
+
+\paragraph{Ownership and lifetime.}
+The named-value form copies a Matrix into the \lgretl namespace.
+It does not register a shared view of the original Python matrix.
+Conversely, \pythcode{get_uservar()} transfers a named object out of
+the namespace. For matrices and bundles, the native object can be
+adopted by the Python wrapper without copying its contents; scalar
+and string results become Python values. The name is no longer
+available to \hansl after retrieval. Thus retrieving an object is
+not a non-destructive lookup. If it is required again by \hansl,
+register a suitable value again or keep a separate copy in the
+\lgretl namespace before retrieval.
+
+The example below illustrates both directions of the exchange. A
+\hansl function modifies a matrix passed by reference; the original
+Python matrix remains unchanged.
 
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
-# Define a function in the hansl/libgretl environment.
-script = """
-function void foo (matrix *some_mat, scalar factor)
-some_mat = some_mat .* factor
+gretl.run_hansl("""
+function void hs_scale (matrix *A, scalar factor)
+    A = A .* factor
 end function
-"""
-gretl.run_hansl(script)
+""")
 
-# Create a matrix and a scalar in Python and pass them
-# to the hansl/libgretl environment.
-gretl.genr(name="mat", value=gretl.Matrix.ones(2, 2))
-gretl.genr(name="fac", value=4.5)
+original = gretl.Matrix.ones(2, 2)
+gretl.genr(name="hs_mat", value=original)
+gretl.genr(name="hs_factor", value=4.5)
+
 gretl.varlist(type="matrix")
-gretl.varlist(type="scalar")
+gretl.run_hansl("hs_scale(&hs_mat, hs_factor)")
+scaled = gretl.get_uservar("hs_mat")
+factor = gretl.get_uservar("hs_factor")
 
-# Execute the hansl function on the user-defined variables.
-gretl.run_hansl("foo(&mat, fac)")
+assert original[0, 0] == 1
+assert scaled[0, 0] == factor
+print(scaled)
+\end{lstlisting}
 
-# Retrieve the modified matrix from the hansl/libgretl environment.
-mat = gretl.get_uservar("mat")
+For new code the scaling itself would simply be written as
+\pythcode{scaled = original * 4.5}. The purpose of the example is to
+illustrate interaction with an existing \hansl function rather than
+to recommend \hansl for ordinary matrix arithmetic.
 
-print(mat)
-\end{lstlisting}\index{genr()}\index{get\_uservar()}\index{Matrix.ones()}\index{run\_hansl()}\index{varlist()}
+Structured results created by a script may also be exported as a
+bundle, with access to the individual members through the native
+Bundle interface:
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+gretl.run_hansl("""
+bundle hs_summary = _(value=42, mat=I(2))
+""")
+result = gretl.get_uservar("hs_summary")
+print(result["value"])
+print(result["mat"])
+\end{lstlisting}
+
+The retrieved bundle is managed like any other Python Bundle object
+(see Section~\ref{sec:object_life_cycle}). A script-created bundle
+can be retrieved even though the current named-value overloads of
+\pythcode{genr()} do not expose direct registration of a Bundle.
+For user-defined variables no longer needed, remove them explicitly
+using the appropriate \hansl command or the supported Python
+\pythcode{gretl.delete()} interface. Avoid bulk deletion in a session
+that also uses other models, datasets or function packages.
+
+\subsection{Plotting and parallel computation}
+\label{sec:hansl_plotting_mpi}
+
+The script interfaces use the same plotting infrastructure as
+function packages. Plot requests are translated by \gptranslate
+and generated Python scripts are processed after successful
+\hansl execution. Neither script function returns a Figure or a
+package object with a \pythcode{plots} attribute. To obtain the
+figures, inspect the newly created Matplotlib figures as illustrated
+in Section~\ref{sec:plotting_packages}. The global display policy
+\pythcode{gretl.set_plot_auto_show(False)} remains applicable to
+these plots. For ordinary graphics generated by new Python code,
+prefer native plot methods, which return the Figure directly.
+
+Existing \hansl programs may also use the native MPI facilities of
+\gretl, subject to the installed worker executable and the compatible
+MPI runtime. The launcher can be configured through
+\pythcode{gretl.set_mpi_launcher(path)} before execution. For packages
+that use MPI, such as ParMA, BMAVAR and DFE, call their exported
+functions directly from Python and use their package-specific
+parallel-computation options; an intermediate \hansl script is not
+required. Configuration and replication considerations are discussed
+in Section~\ref{sec:package_mpi}.
+
+In summary, the script interface provides a bridge to existing
+\hansl programs, while native objects and direct package calls form
+the preferred interface for new Python applications. The two
+approaches can be combined without rewriting existing statistical
+algorithms, provided that the ownership of exchanged objects and
+the shared execution state are taken into account.
