@@ -331,18 +331,17 @@ Examples:\newline
 	
 	Setting \pythcode{quiet=True} suppresses forecast plot
 	generation, even if a plot was requested.
-	The automatic display of generated Matplotlib figures
-	is controlled separately by
-	\pythcode{gretl.set\_plot\_auto\_show()}.
+	Figure display is controlled independently. See
+	\pythcode{gretl.set_plot_auto_show()}.
 	
 	The second returned element contains the Matplotlib
 	Figure, or \pythcode{None} if no figure was generated.
 	
 	\textbf{Forecast evaluation and output.}
 	
-	The \pythcode{no\_stats=True} option suppresses printed forecast
-	evaluation statistics, while \pythcode{stats\_only=True}
-	prints only these statistics. These output options do not
+	To suppress printed forecast evaluation statistics, use
+	\pythcode{no_stats=True}. To print only these statistics, use
+	\pythcode{stats_only=True}. These output options do not
 	change the numerical forecasts.
 	
 	The availability of forecast standard errors depends

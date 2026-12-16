@@ -231,16 +231,51 @@ python -c "import gretl; gretl.about(True)"
 
 Use \texttt{python3} or \texttt{python.exe} instead if appropriate to
 your environment. A successful import displays the requested runtime
-information, as illustrated in Figure~\ref{fig:mswindows_about}.
-The figure shows an example of the output, not a required set of
-version numbers or paths.
+information, including the version and the runtime paths. The actual
+values depend on the installed build and its configuration.
 
-\begin{figure}[h!tb]
-    \centering
-    \includegraphics[width=0.8\columnwidth,keepaspectratio]{about}
-    \caption{Example output from \pythcode{gretl.about(True)}.}
-    \label{fig:mswindows_about}
-\end{figure}
+For example, the following is an excerpt from the report produced by
+\pythcode{gretl.about(1)} (equivalent to \pythcode{gretl.about(True)})
+for a Linux installation. Ellipses indicate omitted entries.
+
+\begin{Verbatim}[fontsize=\small]
+                _   _   ___
+               | | | | /   |
+  __ _ _ __ ___| |_| |/ /| |_ __  _   _
+ / _` | '__/ _ \ __| / /_| | '_ \| | | |
+| (_| | | |  __/ |_| \___  | |_) | |_| |
+ \__, |_|  \___|\__|_|   |_/ .__/ \__, |
+  __/ |                    | |     __/ |
+ |___/                     |_|    |___/
+
+gretl4py v0.64 [GCC 8.5.0 20210514 (Red Hat 8.5.0-28)]
+    + pybind11     v3.1.0
+    + libgretl-1.0 v57
+
+contact: marcin[at]gretlconference.org
+
+libgretl $sysinfo:
+bundle:
+  avx = 512
+  mpi = 1
+  omp = 1
+  wordlen = 64
+  blas = "openblas"
+  blas_parallel = "OpenMP"
+  blas_version = "0.3.15"
+  os = "linux"
+  ...
+
+libgretl built-in strings:
+bundle:
+  dotdir = "/opt/pyvenv/lib/python3.13/site-packages/gretl/tmp"
+  gnuplot = "/opt/pyvenv/lib/python3.13/site-packages/gretl/gp-executor"
+  gretldir = "/opt/pyvenv/lib/python3.13/site-packages/gretl"
+  ...
+
+gretl_plugin_path = /opt/pyvenv/lib/python3.13/site-packages/gretl/lib/
+MPI launcher      = mpiexec
+\end{Verbatim}
 
 For a more precise check of the selected interpreter, module and runtime
 paths, use:

@@ -5,6 +5,7 @@ More comprehensive examples can be found in the
 \texttt{examples} subdirectory of each \gretlpy distribution
 (alphabetical order):
 \begin{description}
+\raggedright
 	\item[\bftt{data\_management}:] Examples for managing
 		datasets (including helper functions): \texttt{df2dict.py},
 		\texttt{longley.csv}, \texttt{nparray2dict.py},
@@ -40,6 +41,7 @@ More comprehensive examples can be found in the
 		\texttt{chapter\_13.py}, \texttt{chapter\_14.py}, \texttt{chapter\_15.py},
 		and \texttt{chapter\_16.py},
 		\begin{description}
+\raggedright
 			\item[\bftt{data}:] Subdirectory containing datasets
 				in \gretl \texttt{gdt} format (huge thanks to
 				Lee Addkins, \url{https://learneconometrics.com/}).
@@ -66,15 +68,8 @@ import gretl
 
 gretl.print_module_source("ar")
 \end{lstlisting}\index{print\_module\_source()}
-The contents of the \texttt{ar.py} script are shown in
-Figure~\ref{fig:estimators.ar.contents}:
-
-\begin{figure}[h]
-	\centering
-	\includegraphics[width=0.8\columnwidth,keepaspectratio]{estimators.ar.contents}
-	\caption{Contents of the \texttt{ar.py} script.}
-	\label{fig:estimators.ar.contents}
-\end{figure}
+This displays the source of the installed example, including any
+changes made in the current release.
 
 To execute the examples in the \texttt{ar.py} file, run:
 \begin{lstlisting}[style=pythonstylefoot]
@@ -93,6 +88,7 @@ volatile by definition, some scripts are expected to remain
 there indefinitely:
 
 \begin{description}
+\raggedright
 	\item[\bftt{data\_management.py}:] A script containing
 		examples of functions for dataset management (see
 		Sections~\ref{sec:classpydataset} and
@@ -110,6 +106,7 @@ there indefinitely:
 		to compare the performance of \gretlpy with other
 		\python packages:
 		\begin{description}
+\raggedright
 			\item[\bftt{arma\_speed.py}:] A script for
 				comparing the performance of $ARIMA(4,0,4)$
 				models. Typically, \gretlpy is approximately

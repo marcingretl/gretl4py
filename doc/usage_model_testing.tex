@@ -1,0 +1,279 @@
+\section{Model testing}\label{sec:model_testing}
+
+Whereas the previous statistical tests operate on observed or
+transformed data, model diagnostics operate on fitted model
+objects. In \gretlpy these methods are exposed by the relevant
+estimator classes and call the native \lgretl procedures. A model
+must have been successfully estimated using \pythcode{fit()}
+before its diagnostics can be used.
+
+The choice of tests depends on the estimator, data structure,
+specification and purpose of the analysis. Table~\ref{tab:model-method-availability}
+in Section~\ref{sec:model-tests} provides a detailed summary of
+estimator-level availability. The examples below illustrate common
+workflows rather than an exhaustive list of tests.
+
+\subsection{A diagnostic workflow for an OLS model}
+
+Consider the money demand equation for the Danish quarterly data:
+\begin{equation}
+ \mathrm{LRM}_t=\beta_0+\beta_1\mathrm{LRY}_t
+                 +\beta_2\mathrm{IBO}_t+\beta_3\mathrm{IDE}_t+u_t.
+\end{equation}
+The model is estimated by OLS and retained as an independent
+Python object. We apply a selection of diagnostics directly to
+that object, without creating auxiliary regressions or exporting
+residuals manually.
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+d = gretl.get_data("denmark.gdt")
+m = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"],
+              data=d).fit()
+
+results = {
+    "Serial correlation": m.autocorr(4, silent=True),
+    "ARCH": m.arch(4, silent=True),
+    "Normality": m.normality(silent=True),
+    "Breusch-Pagan": m.breusch_pagan(robust=True, silent=True),
+    "RESET": m.reset(silent=True),
+}
+for name, r in results.items():
+    print(name, r["test"], r["pvalue"])
+\end{lstlisting}\index{autocorr()}\index{arch()}\index{normality()}\index{reset()}
+
+The first two calls use a lag order of four. The normality test
+concerns the model error distribution, the robust Breusch--Pagan
+(Koenker) test concerns homoskedasticity, and RESET checks for
+misspecification by adding powers of fitted values. The test
+statistics and p-values are obtained from their own result bundles,
+not from the last test performed in the session.
+
+For each fitted model, the native test implementation determines
+the appropriate form of the test. For instance, the serial
+correlation test for an OLS model differs from the corresponding
+IV or VAR test. An exposed method may still reject an inappropriate
+application at run time, such as a time-series diagnostic on
+cross-sectional data. Results should not be interpreted without
+regard to their assumptions: the illustrative levels regression
+above, for example, is not established to be a valid long-run model.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Selected model diagnostics and their interpretation}
+\label{tab:model_diagnostics_usage}
+\begin{tabular}{lp{0.65\linewidth}}
+\hline\hline
+Method & Null hypothesis or diagnostic purpose \\
+\hline
+\pythcode{autocorr()} & No serial correlation at the tested orders \\
+\pythcode{arch()} & No ARCH effects at the tested orders \\
+\pythcode{normality()} & Normality of the model errors \\
+\pythcode{breusch\_pagan()} & Homoskedasticity \\
+\pythcode{white()} & Homoskedasticity \\
+\pythcode{reset()} & No additional explanatory power of powers of fitted values \\
+\pythcode{nonlinearity()} & No additional explanatory power of selected nonlinear terms \\
+\pythcode{comfac()} & Common-factor restriction in an AR(1) specification \\
+\pythcode{vif()}, \pythcode{bkw()} & Collinearity diagnostics \\
+\pythcode{leverage()} & Observation-level leverage and influence diagnostics \\
+\hline\hline
+\end{tabular}
+\end{table}
+
+\subsection{Residual diagnostics and graphical output}
+
+The residual correlogram can be calculated directly from a fitted
+model. This differs from a correlogram of an observed series in
+that the residuals and estimation sample come from the model.
+For ARMA models the degrees of freedom of the Ljung--Box test
+are adjusted for the estimated ARMA coefficients.
+
+\begin{lstlisting}[style=pythonstylefoot]
+r = m.corrgm(12, plot="none")
+print(r["test"], r["pvalue"])
+
+previous = gretl.get_plot_auto_show()
+gretl.set_plot_auto_show(False)
+try:
+    r, fig = m.corrgm(12, plot="display")
+    fig.savefig("residual_correlogram.pdf")
+finally:
+    gretl.set_plot_auto_show(previous)
+\end{lstlisting}\index{corrgm()}
+
+The diagnostic method returns a bundle when no Figure is generated,
+or a pair containing the bundle and Figure. If only a plot is
+needed, \pythcode{m.plot.correlogram(12)} provides a dedicated
+plotting method. See Section~\ref{sec:plotting_models} for more
+examples of model plots.
+
+It is also possible to apply dataset tests to residuals using
+\pythcode{save\_uhat()}. This adds a series to the model's dataset,
+so it should be done intentionally:
+
+\begin{lstlisting}[style=pythonstylefoot]
+name = m.save_uhat("money_residual")
+r = d.bds(3, name)
+print(r["result"])
+\end{lstlisting}
+
+In this case the BDS test is applied to estimated residuals rather
+than an independently observed sample. Its inferential properties
+may depend on the estimation procedure and model specification.
+Where a model-specific test is available, prefer it to a dataset
+procedure on exported residuals.
+
+Not all diagnostic procedures involve a formal hypothesis test.
+For a nonconstant regressor \textit{j}, define the variance inflation
+factor as
+\begin{equation}
+ \mathrm{VIF}_j=\frac{1}{1-R_j^2},
+\end{equation}
+where $R_j^2$ comes from regressing the corresponding nonconstant
+regressor on the remaining regressors (including the intercept).
+The Belsley--Kuh--Welsch procedure provides complementary
+information on collinearity.
+
+\begin{lstlisting}[style=pythonstylefoot]
+vif = m.vif(quiet=True)
+bkw = m.bkw(quiet=True)
+print(vif["result"])
+print(bkw["result"])
+\end{lstlisting}\index{vif()}\index{bkw()}
+
+The VIF vector does not have a hypothesis-test p-value. Interpret
+it as a diagnostic, rather than as an automatic variable-deletion
+rule. Similarly, leverage and influence diagnostics help identify
+observations that merit further examination, not observations
+that should automatically be excluded from a sample.
+
+\subsection{Testing restrictions and comparing specifications}
+
+The methods \pythcode{add()}, \pythcode{omit()},
+\pythcode{coeffsum()} and \pythcode{restrict()} make it possible
+to test economically meaningful hypotheses on an estimated model.
+For example, the hypothesis that both interest rate coefficients
+are zero can be written as $H_0:\beta_2=\beta_3=0$. This is a joint
+hypothesis, distinct from $H_0:\beta_2+\beta_3=0$.
+
+\begin{lstlisting}[style=pythonstylefoot]
+joint = m.omit(["IBO", "IDE"], test_only=True, silent=True)
+sum_test = m.coeffsum(["IBO", "IDE"], quiet=True)
+print(joint["pvalue"], sum_test["pvalue"])
+\end{lstlisting}\index{omit()}\index{coeffsum()}
+
+The more general \pythcode{restrict()} method accepts a Python list
+of restriction statements in the syntax of \gretl. For this OLS
+model the hypothesis that the income coefficient equals one can
+be tested as follows:
+
+\begin{lstlisting}[style=pythonstylefoot]
+r = m.restrict(["b[2] = 1"])
+print(r["test"], r["pvalue"])
+\end{lstlisting}\index{restrict()}
+
+Note that the restriction expressions are interpreted by \lgretl:
+\pythcode{b[2]} inside the string denotes the second coefficient
+(including the intercept), while \pythcode{m.coeff[1, 0]} uses
+zero-based Python indexing to access the same coefficient.
+The native restriction grammar is retained because it can express
+more general hypotheses than a list of variable names.
+
+For a model that excludes interest rate variables, an LM test of
+adding them can be performed without fitting the augmented model
+explicitly in Python:
+
+\begin{lstlisting}[style=pythonstylefoot]
+small = gretl.ols(["LRM", "const", "LRY"], data=d).fit()
+r = small.add(["IBO", "IDE"], lm=True)
+print(r["summary"])
+\end{lstlisting}\index{add()}
+
+Ordinary addition and omission tests return result bundles, not
+new fitted Python model objects. Use an explicit estimator call
+if the alternative model is needed for subsequent analysis.
+Automatic variable selection is a separate interface: for OLS,
+\pythcode{auto} can select variables using AIC, BIC, HQC or a
+significance level. With automatic selection the return value is
+instead a pair containing the result bundle and the selected
+model, for example:
+
+\begin{lstlisting}[style=pythonstylefoot]
+r, selected = m.omit(auto="BIC")
+print(selected)
+\end{lstlisting}
+
+Such selection is conditional on the original specification and
+candidate set. Conventional post-selection p-values should not be
+interpreted as if the specification had been fixed in advance.
+
+\subsection{Parameter stability}
+
+For OLS time-series models, the Chow test examines a specified
+break point, while the QLR test searches over admissible break
+points. The CUSUM and CUSUMSQ procedures are based on recursive
+residuals and provide a graphical assessment of parameter stability.
+
+\begin{lstlisting}[style=pythonstylefoot]
+r_chow = m.chow("1981:1")
+r_qlr = m.qlrtest(plot="none")
+print(r_chow["pvalue"], r_qlr["pvalue"])
+print(r_qlr["qlrbreak"])
+
+r_cusum, fig = m.cusum(plot="display")
+fig.savefig("model_cusum.pdf")
+\end{lstlisting}\index{chow()}\index{qlrtest()}\index{cusum()}
+
+The QLR break index identifies the observation at which the test
+statistic is maximized. It is not proof that a break occurred there.
+With CUSUM, the cumulative path and its confidence bands are central
+to interpretation; a reported scalar statistic need not encode the
+entire graphical test. Use \pythcode{squares=True} for CUSUMSQ.
+The date used for the Chow test above is illustrative; in an
+application it should be motivated independently of a search over
+possible breaks.
+
+\subsection{Panel and multivariate models}
+
+Model diagnostics are not limited to single-equation time-series
+regressions. On panel data, \pythcode{panspec()} applied to a pooled
+OLS model provides fixed-effects Wald, Breusch--Pagan LM and
+Hausman tests, while \pythcode{xdepend()} tests cross-sectional
+error dependence. The first two specification tests compare pooled
+OLS with fixed or random effects, respectively; the Hausman test
+assesses consistency of the random-effects estimator under its
+null hypothesis. The three statistics and p-values from
+\pythcode{panspec()} are recorded in vectors, rather than as a
+single test outcome.
+
+\begin{lstlisting}[style=pythonstylefoot]
+panel_data = gretl.get_data("penngrow.gdt")
+pool = gretl.ols(["Y", "const", "X"],
+                 data=panel_data).fit()
+r = pool.panspec()
+print(r["test"], r["pvalue"])
+\end{lstlisting}\index{panspec()}
+
+Other panel diagnostics include \pythcode{groupwise_heteroskedasticity()}
+for eligible estimators. For VARs and VECMs the available tests
+include serial correlation, ARCH and normality, using the native
+multivariate procedures rather than separate OLS tests for each
+equation. For example:
+
+\begin{lstlisting}[style=pythonstylefoot]
+d = gretl.get_data("denmark.gdt")
+v = gretl.var(2, ["LRM", "LRY"], data=d).fit()
+serial = v.autocorr(2)
+normal = v.normality()
+print(serial["summary"])
+print(normal["summary"])
+\end{lstlisting}
+
+The sample and lag orders in these examples are chosen to illustrate
+the API. In particular, multivariate diagnostics may report results
+for several equations as well as a joint result; the complete
+summary should be consulted. The model-specific methods and their
+options are documented in Section~\ref{sec:model-tests}. Additional
+diagnostics supplied by function packages can be used through the
+interface in Section~\ref{sec:gretl_contributed_packages}.
