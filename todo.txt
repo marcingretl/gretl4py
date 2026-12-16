@@ -2,8 +2,13 @@ BUGS:
 
 1. '[auto]' option for package function parameters
 
+2. libgretl: investigate the NULL dataset dereference in geneval.c when sum()
+   is evaluated on a matrix in a native function-package call without a dataset
+
+3. Verify forecast example F04 against native hansl (t2=45 instead of 55)
+
 TODOS:
 
-1. improve plotting
+1. Continue improving plotting support and coverage
 
-2. finalize API for mle, nls, gmm and system estimators
+2. Finalize API for mle, nls, gmm and system estimators (planned for 0.8)

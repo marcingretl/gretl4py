@@ -1,20 +1,48 @@
-version 0.64:
-    - reworked the build system to use Meson/Ninja exclusively, removing the legacy `install.py` script and improving cross-platform support
-    - fixed a bug in `GretlMatrix::from_matrix_()` affecting complex matrices
-    - fixed element-wise in-place exponentiation (**=) with scalar and matrix exponents
-    - improved error handling in matrix arithmetic operations and Matrix.summary()
-    - fixed negative indexing in Matrix.__getitem__() to return scalar values instead of 1×1 matrices
-    - some doc updates
-    - fix potential memory-leaks when generating gretl objects
-    - MPI support added
-    - adding gretl arrays via genr (must be passed as list of items)
-    - new plotting apparatus (via gp-executor)
-    - new gretlDataset::hflags() method
-    - new gretl.Model_var::set_cholesky_order() method
-    - new gretl.Model_NSE methods: ::confidence_intervals(), ::bootstrap()
-    - new GretlDataset::freq() method
-    - fix setting 'dotdir' (lack of trailing separator) which resulted in errors with R code execution
-    - bds() and difftest() fixes
+version 0.70 (unreleased):
+    - major consolidation release since 0.63, focused on API consistency, reliability, documentation and reproducibility
+
+    Public API and estimation:
+    - formalize the public Python API, including the native kmeans() function alongside the kmeans add-on
+    - improve model-state checks, explicit dataset selection and support for quiet estimation
+    - fix integer lag orders and powers in AR, GARCH and MPOLS model specifications
+    - improve distribution-function parameter validation and dataset-independent operations
+    - rework fcast() for single-equation and multivariate models: return a forecast bundle (or a matrix of outcome probabilities) and an optional Matplotlib figure; strengthen argument validation
+    - add OLS ANOVA, confidence intervals and bootstrap support for applicable models (bootstrap for OLS and WLS); correct residual correlogram computation and expose Model.corrgm()
+    - add set_cholesky_order() for VAR models
+    - improve named statistical-test interfaces and add/omit option handling; fix bds() and difftest(), including null-list handling
+
+    Matrices, datasets and bundles:
+    - normalize matrix slicing and negative indices according to Python semantics; return scalars for single-element indexing, validate dimensions and handle empty matrices safely
+    - fix complex matrix construction and powers, element-wise in-place exponentiation (**=) with scalar and matrix exponents, mixed real/complex in-place arithmetic and reflected scalar division
+    - improve error handling in matrix arithmetic and Matrix.summary()
+    - improve NumPy conversion safety, pandas orientation and exception-safe ownership of matrix data
+    - add Dataset.hflags() and Dataset.freq()
+    - improve dataset copying and temporary-object handling; fix potential memory leaks in dataset, bundle and other native-object operations
+    - support lazy virtual matrix and series members in bundles, including preservation of their defining expressions when copying
+    - support creation of gretl arrays via genr() from Python lists, including recursive list conversion; improve function-package exports and call semantics
+
+    Graphics:
+    - replace the previous plotting infrastructure with gp-executor and Matplotlib, eliminating the need for a separate gnuplot installation; support native dataset, matrix and model plots, statistical tests, hansl scripts and contributed function packages
+    - provide the Model.plot proxy, including fitted values, residuals, correlograms, periodograms, Q-Q plots, confidence ellipses and leverage diagnostics, as applicable
+    - support VAR/VECM impulse responses, forecast error variance decompositions, residuals, inverse roots and VECM error-correction plots
+    - extend matrix and dataset plotting, including confidence bands and multiple-plot handling
+    - expose automatic figure display controls and run_gnuplot(); support plot export and backend-dependent display
+    - preserve LC_NUMERIC during plotting initialization and extend package-plot integration tests
+
+    Runtime, build and reliability:
+    - introduce MPI support for compatible function packages; expose set_mpi_launcher() and support platform-specific MPI runtime staging and installation
+    - migrate native builds exclusively to Meson/Ninja and remove the legacy install.py; improve native library and plugin staging, wheel packaging and cleanup of obsolete Windows DLLs
+    - improve Windows and macOS compatibility, including Qt-based plotting backends and Windows ABI handling
+    - reduce shared error state in native wrapper classes and improve temporary user-variable lifetime management
+    - fix missing trailing path separators in gretldir and dotdir, including the failure when executing R code
+    - update bundled add-ons and extend bundled datasets and runtime resources; require libgretl ABI version 57 or later
+
+    Documentation, examples and testing:
+    - reorganize stable and experimental demonstrations and consolidate reproducible benchmarks against statsmodels and NumPy
+    - separate regression tests from examples; validate public exports and expand estimator, matrix, dataset, package and memory-stress regression coverage
+    - isolate tests and figure generation from source-checkout imports; extend the contributed-package plotting audit
+    - revise the PDF manual and README, covering installation, estimation, forecasting, statistical tests, function packages and graphics
+    - migrate the manual to LuaLaTeX with OpenType fonts and generate vector figures and numerical tables from executable examples
 
 version 0.63:
     - model-based tests: fix bug where 'varlist' was passed as list
