@@ -89,13 +89,14 @@ wtp        = gretl.get_data('wtp.gdt')
 
 gretl.show_data_status()
 print("\n")
-longley.set_as_default()
 
 #####################################
 # ar                                #
 #####################################
+# Residual lag orders are integers.
 res = gretl.ar(
-    [[1,2], 'employ const prdefl gnp armfrc'] # is equivalent to: '1 2 ; employ const prdefl gnp armfrc'
+    [[1, 2], ["employ", "const", "prdefl", "gnp", "armfrc"]],
+    data=longley
 ).fit()
 assert res.maxlag == ar_maxlag
 print(res)
@@ -103,19 +104,19 @@ print(res)
 #####################################
 # ar1                               #
 #####################################
-res = gretl.ar1('employ const prdefl gnp').fit()
+res = gretl.ar1(["employ", "const", "prdefl", "gnp"], data=longley).fit()
 assert round(res.rho_gls, 10) == ar1_rho_gls
 print(res)
 
 #####################################
 # sarima                            #
 #####################################
-bjg.set_as_default()
 res = gretl.arima(
     depvar='lg',
     order=(0,1,2),
     seasonal=(0,1,1),
-    nc=True
+    nc=True,
+    data=bjg
 ).fit()
 assert np.isnan(res.uhat[0])
 print(res)
@@ -123,10 +124,11 @@ print(res)
 #####################################
 # biprobit                          #
 #####################################
-greene25_1.set_as_default()
-# [3, 1, 0, 4, 7, ';', 0, 4, 5, 8, 9] is equivalent to: 'anydrg cardhldr const age avgexp ; const age income ownrent selfempl'
+# The two nested lists specify the two equations.
 res = gretl.biprobit(
-    [[3, 1, 0, 4, 7], [0, 4, 5, 8, 9]] # is equivalent to: [3, 1, 0, 4, 7, ';', 0, 4, 5, 8, 9]
+    [["anydrg", "cardhldr", "const", "age", "avgexp"],
+     ["const", "age", "income", "ownrent", "selfempl"]],
+    data=greene25_1
 ).fit()
 assert_fp_close(res.bic, biprobit_bic, "biprobit BIC")
 print(res)
@@ -155,12 +157,11 @@ print(res)
 #####################################
 # duration                          #
 #####################################
-kennan.set_as_default()
-res = gretl.duration('Ti 0 Prod').fit()
+res = gretl.duration(["Ti", "const", "Prod"], data=kennan).fit()
 assert res.iters == duration_iters
 print(res)
 
-res = gretl.duration('Ti 0 Prod', exponential=True).fit()
+res = gretl.duration(["Ti", "const", "Prod"], exponential=True, data=kennan).fit()
 assert res.iters == duration_ex_iters
 print(res)
 
@@ -175,7 +176,7 @@ mrw.new_series("linv = log(i_y/100)")
 mrw.new_series("lschool = log(school/100)")
 mrw.sample("nonoil", dummy=True)
 
-res = gretl.quantreg(tau=0.75, varlist=[11, 0, 10, 14, 13, 15], data=mrw).fit() #"dlny const ly60 linv lngd lschool"
+res = gretl.quantreg(tau=0.75, varlist=["dlny", "const", "ly60", "linv", "lngd", "lschool"], data=mrw).fit()
 assert_fp_close(res.bic, quantreg_bic, "quantreg BIC")
 print(res)
 mrw.sample(full=True)
@@ -183,8 +184,7 @@ mrw.sample(full=True)
 #####################################
 # garch                             #
 #####################################
-b_g.set_as_default()
-res = gretl.garch('1 1 ; Y').fit()
+res = gretl.garch([[1, 1], ["Y"]], data=b_g).fit()
 assert_fp_close(res.bic, garch_bic, "garch BIC")
 print(res)
 
@@ -203,22 +203,25 @@ wtp.sample('depvar == 4', restrict=True, replace=True)
 wtp.new_series(name='lo', value='bidh')
 wtp.sample(full=True)
 
-res = gretl.intreg('lo hi const age female income', data=wtp).fit()
+res = gretl.intreg(["lo", "hi", "const", "age", "female", "income"], data=wtp).fit()
 assert_fp_close(res.bic, intreg_bic, "intreg BIC")
 print(res)
 
 #####################################
 # heckit                            #
 #####################################
-mroz87.set_as_default()
-res = gretl.heckit('WW const AX WE CIT ; LFP const WA FAMINC WE').fit()
+res = gretl.heckit(
+    [["WW", "const", "AX", "WE", "CIT"],
+     ["LFP", "const", "WA", "FAMINC", "WE"]],
+    data=mroz87
+).fit()
 assert_fp_close(res.bic, heckit_bic, "heckit BIC")
 print(res)
 
 #####################################
 # hsk                               #
 #####################################
-res = gretl.hsk('price ~ 0 + sqft + bedrms', data=data4_1).fit()
+res = gretl.hsk(["price", "const", "sqft", "bedrms"], data=data4_1).fit()
 assert_fp_close(res.bic, hsk_bic, "hsk BIC")
 print(res)
 
@@ -226,7 +229,7 @@ print(res)
 # lad                               #
 #####################################
 gretl.set('seed', 1234)
-res = gretl.lad('employ ~ const + prdefl + gnp', data=longley).fit()
+res = gretl.lad(["employ", "const", "prdefl", "gnp"], data=longley).fit()
 assert_fp_close(res.bic, lad_bic, "lad BIC")
 print(res)
 
@@ -234,7 +237,7 @@ print(res)
 # logistic                          #
 #####################################
 gretl.set('seed', 1234)
-res = gretl.logistic('employ ~ const + prdefl + gnp', data=longley).fit()
+res = gretl.logistic(["employ", "const", "prdefl", "gnp"], data=longley).fit()
 assert_fp_close(res.bic, logistic_bic, "logistic BIC")
 print(res)
 
@@ -248,7 +251,7 @@ print(res)
 #####################################
 # tsls                              #
 #####################################
-res = gretl.tsls('Y Y(-1) X ; 0 X Y(-2)', data=penngrow).fit()
+res = gretl.tsls([["Y", "Y(-1)", "X"], ["const", "X", "Y(-2)"]], data=penngrow).fit()
 assert_fp_close(res.ess, tsls_ess, "tsls ESS")
 print(res)
 
@@ -256,7 +259,7 @@ print(res)
 # VAR                               #
 #####################################
 res = gretl.var(
-    order=2, ylist='LRM LRY', xlist='IBO IDE',
+    2, ["LRM", "LRY"], xlist=["IBO", "IDE"],
     data=denmark, trend=True, seasonals=True
 ).fit()
 assert_fp_close(res.ldet, var_ldet, "VAR log-det")
@@ -266,7 +269,7 @@ print(res)
 # VECM                              #
 #####################################
 res = gretl.vecm(
-    order=2, rank=1, ylist='LRM LRY', xlist='IBO IDE',
+    2, 1, ["LRM", "LRY"], xlist=["IBO", "IDE"],
     data=denmark, rc=True, seasonals=True
 ).fit()
 assert_fp_close(res.lnl, vecm_lnl, "VECM log-likelihood")
@@ -275,6 +278,6 @@ print(res)
 #####################################
 # wls                               #
 #####################################
-res = gretl.wls('year employ const prdefl gnp', data=longley).fit()
+res = gretl.wls(["year", "employ", "const", "prdefl", "gnp"], data=longley).fit()
 assert_fp_close(res.bic, wls_bic, "WLS BIC")
 print(res)

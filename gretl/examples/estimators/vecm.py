@@ -9,10 +9,8 @@ def run_example():
 
     # Estimate VECM model.
     m1 = gretl.vecm(
-        order=2,
-        rank=1,
-        ylist="LRM LRY",
-        xlist="IBO IDE",
+        2, 1, ["LRM", "LRY"],
+        xlist=["IBO", "IDE"],
         rc=True,
         seasonals=True,
         data=d1,
@@ -86,7 +84,7 @@ def run_example():
 
     # Generate the IRF plot using libgretl and gptranslate.
     fig = irf2.plot(
-        "1",
+        [1],
         time_series=True,
         with_lp=True,
         band=band

@@ -52,7 +52,7 @@ def run_example():
     print(m)
 
     # ARIMAX
-    m = gretl.arima(depvar="LRY", order=(1, 1, 1), indepvars="IBO", data=d2).fit()
+    m = gretl.arima(depvar="LRY", order=(1, 1, 1), indepvars=["IBO"], data=d2).fit()
     print(m)
     m.plot.fitted_actual()
 

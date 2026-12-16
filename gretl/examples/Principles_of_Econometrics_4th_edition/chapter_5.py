@@ -28,30 +28,30 @@ def run_example():
     print("Table 5.1 Observations on Monthly Sales, Price, and Advertising in Big Andy's Burger Barn")
     andy.head()
     andy.tail(3)
-    gretl.summary(simple=True)
+    andy.summary(simple=True)
 
     ############################################
     # 5.2. Estimating the Parameters of the Multiple Regression Model
     ############################################
     print("\n5.2. Estimating the Parameters of the Multiple Regression Model")
     print("\n5.2.2. Least Squares Estimates Using Hamburger Chain Data")
-    m1 = gretl.ols(formula='sales ~ const + price + advert').fit()                  # (5.6)
+    m1 = gretl.ols(formula=['sales', 'const', 'price', 'advert'], data=andy).fit()                  # (5.6)
     print(m1)
     # alternative ways of defining a model
-    m2 = gretl.ols('sales ~ 0 + price + advert').fit()
-    m3 = gretl.ols('sales const price advert').fit()
-    m4 = gretl.ols('sales 0 price advert').fit()
-    m5 = gretl.ols('1 const 2 3').fit()
-    m6 = gretl.ols('1 0 2 3').fit()
-    m7 = gretl.ols('1 ~ const + 2 + 3').fit()
-    m8 = gretl.ols('1 ~ 0 + 2 + 3').fit()
+    m2 = gretl.ols('sales ~ 0 + price + advert', data=andy).fit()
+    m3 = gretl.ols('sales const price advert', data=andy).fit()
+    m4 = gretl.ols('sales 0 price advert', data=andy).fit()
+    m5 = gretl.ols('1 const 2 3', data=andy).fit()
+    m6 = gretl.ols('1 0 2 3', data=andy).fit()
+    m7 = gretl.ols('1 ~ const + 2 + 3', data=andy).fit()
+    m8 = gretl.ols('1 ~ 0 + 2 + 3', data=andy).fit()
 
     # using gretl list
     andy.new_list(name='Xes1', value='price advert')
     andy.new_list(name='Xes2', value='2 3')
 
-    m9 = gretl.ols('sales const Xes1').fit()
-    m10 = gretl.ols('1 0 Xes2').fit()
+    m9 = gretl.ols('sales const Xes1', data=andy).fit()
+    m10 = gretl.ols('1 0 Xes2', data=andy).fit()
 
     # coefficients estimates
     for i in range(0,3):
@@ -103,7 +103,7 @@ def run_example():
     print("\n5.6. Polynomial Equations")
     print("\n5.6.2. Extending the Model for Hamburger Barn Sales")
     andy.square('advert')
-    msq = gretl.ols(formula='sales ~ const + price + advert + sq_advert').fit()      # (5.24)
+    msq = gretl.ols(formula='sales ~ const + price + advert + sq_advert', data=andy).fit()      # (5.24)
     print(msq)
 
     ############################################
@@ -114,15 +114,15 @@ def run_example():
     print("Table 5.4 Pizza Expenditure Data")
     pizza.print(varlist="pizza income age", range="1:5")
     pizza.new_series('ageincome = age * income')
-    PZ_1 = gretl.ols('pizza const age income', simple=True).fit()                   # (5.27)
-    PZ_2 = gretl.ols('pizza const age income ageincome', simple=True).fit()         # (5.28)
+    PZ_1 = gretl.ols(['pizza', 'const', 'age', 'income'], simple=True, data=pizza).fit()                   # (5.27)
+    PZ_2 = gretl.ols(['pizza', 'const', 'age', 'income', 'ageincome'], simple=True, data=pizza).fit()         # (5.28)
     print(PZ_1)
     print(PZ_2)
 
     print("\n5.7.1. Log-Linear Model")
     cps4s.set_as_default()
     cps4s.square('educ exper', cross=True)
-    CPS = gretl.ols('ln(wage) const educ exper educ_exper', simple=0).fit()          # (5.30)
+    CPS = gretl.ols('ln(wage) const educ exper educ_exper', simple=0, data=cps4s).fit()          # (5.30)
     print(CPS)
 
 if __name__ == "__main__":

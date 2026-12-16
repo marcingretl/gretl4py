@@ -7,7 +7,7 @@ def run_example():
 
     # Estimate Tobit model with left and right censoring.
     m1 = gretl.tobit(
-        "apt ~ const + read + math + proggeneral + progvocational",
+        ["apt", "const", "read", "math", "proggeneral", "progvocational"],
         llimit=400,
         rlimit=600.7,
         data=d1,

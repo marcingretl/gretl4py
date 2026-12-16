@@ -35,7 +35,7 @@ def run_example():
     print(bk)
 
     # Christiano–Fitzgerald filter.
-    cf = gretl.cffilt(x="LRM")
+    cf = gretl.cffilt(x="LRM", data=d)
     print("\nChristiano-Fitzgerald filter results:")
     print(cf)
 

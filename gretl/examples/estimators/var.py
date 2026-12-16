@@ -9,9 +9,8 @@ def run_example():
 
     # Estimate VAR model.
     m1 = gretl.var(
-        order=2,
-        ylist="LRM LRY",
-        xlist="IBO IDE",
+        2, ["LRM", "LRY"],
+        xlist=["IBO", "IDE"],
         trend=True,
         seasonals=True,
         impulse_responses=True,
@@ -82,7 +81,7 @@ def run_example():
     
     # Plot the IRF using lines and points.
     fig = irf2.plot(
-        "1",
+        [1],
         time_series=True,
         with_lp=True,
         band=band

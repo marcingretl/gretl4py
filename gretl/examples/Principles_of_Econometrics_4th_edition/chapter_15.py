@@ -18,7 +18,7 @@ def run_example():
   except FileNotFoundError:
     print("Installing the 'hausman_taylor' package...")
     gretl.pkg("install", "hausman_taylor")
-    package = gretl.include("hausman_taylor")
+    HT = gretl.include("hausman_taylor")
 
   # force libgretl to use the decimal point character
   gretl.set('force_decpoint', 'on')
@@ -42,9 +42,10 @@ def run_example():
   ############################################
   print("\n15.2. Pooled Model")
   print("\n15.2.2. Pooled Least Squares Estimates of Wage Equation")
-  spec = 'lwage const educ exper exper2 tenure tenure2 black south union'
-  POLS = gretl.panel(formula=spec, pooled=True).fit()
-  POLS_robust = gretl.panel(formula=spec, pooled=True, robust=True).fit()
+  spec = ['lwage', 'const', 'educ', 'exper', 'exper2', 'tenure',
+          'tenure2', 'black', 'south', 'union']
+  POLS = gretl.panel(formula=spec, pooled=True, data=nls_panel).fit()
+  POLS_robust = gretl.panel(formula=spec, pooled=True, robust=True, data=nls_panel).fit()
   print("\nTable 15.2 Pooled Least Squares Estimates of Wage Equation")
   mdls = [POLS, POLS_robust]
   gretl.modeltab(mdls)
@@ -56,10 +57,10 @@ def run_example():
   print("\n15.3.1. The Least Squares Dummy Variable Estimator for Small N")
   nls_panel.sample(1, 10, unit=True)
   nls_panel.dummify("id")
-  LSQD_10 = gretl.ols(formula="lwage exper exper2 tenure tenure2 union Did_*", simple=True).fit()            # (15.9)
+  LSQD_10 = gretl.ols(formula="lwage exper exper2 tenure tenure2 union Did_*", simple=True, data=nls_panel).fit()            # (15.9)
   print(LSQD_10)
   print("Table 15.4 Pooled Least Squares Estimates pf Wage Equation for N=10")
-  LSQD_10_nd = gretl.ols(formula="lwage const exper exper2 tenure tenure2 union", simple=True).fit()
+  LSQD_10_nd = gretl.ols(formula=['lwage', 'const', 'exper', 'exper2', 'tenure', 'tenure2', 'union'], simple=True, data=nls_panel).fit()
   print(LSQD_10_nd)
   F = ((LSQD_10.ess - LSQD_10_nd.ess) / (LSQD_10_nd.ncoeff - LSQD_10.ncoeff)) / (LSQD_10.ess / (LSQD_10.T - LSQD_10.ncoeff))   # (15.10)
   pval = gretl.pvalue(c='F', x=F, params=[9,35])
@@ -76,22 +77,22 @@ def run_example():
 
   print("\n15.3.2a. Fixed Effects Estimates of Wage Equation for N=10")
   nls_panel.sample(1, 10, unit=True)
-  LSQ_10_dev = gretl.ols(formula="lwage_bar exper_bar exper2_bar tenure_bar tenure2_bar union_bar",
-                        simple=True).fit()
-  FE_10 = gretl.panel(formula="lwage const exper exper2 tenure tenure2 union").fit()
-  LSQ_10_dev_coeffs = LSQ_10_dev.coeff
-  LSQ_10_dev_stderrs = LSQ_10_dev.stderr
+  LSQ_10_dev = gretl.ols(formula=['lwage_bar', 'exper_bar', 'exper2_bar', 'tenure_bar', 'tenure2_bar', 'union_bar'],
+                        simple=True, data=nls_panel).fit()
+  FE_10 = gretl.panel(formula=['lwage', 'const', 'exper', 'exper2', 'tenure', 'tenure2', 'union'], data=nls_panel).fit()
+  LSQ_10_dev_coeffs = LSQ_10_dev.coeff.to_numpy().ravel()
+  LSQ_10_dev_stderrs = LSQ_10_dev.stderr.to_numpy().ravel()
   LSQ_10_dev_coeffs_aligned = np.insert(LSQ_10_dev_coeffs, 0, None)
   LSQ_10_dev_stderrs_aligned = np.insert(LSQ_10_dev_stderrs, 0, None)
   data = list(zip(FE_10.parnames, LSQ_10_dev_coeffs_aligned,
-                  LSQ_10_dev_stderrs_aligned, FE_10.coeff.numpy_view, FE_10.stderr.numpy_view))
+                  LSQ_10_dev_stderrs_aligned, FE_10.coeff.numpy_view.ravel(), FE_10.stderr.numpy_view.ravel()))
   print(tabulate(data, headers=["Variable", "Coefficient", "Std. Error", "Coefficient", "Std. Error"],
                 tablefmt="plain", floatfmt=".4f"))
   nls_panel.sample(full=True)
 
   print("\n15.3.3. Fixed Effects Estimates of Wage Equation from Complete Panel")
-  FE_nd = gretl.panel(formula="lwage const exper exper2 tenure tenure2 south union").fit()
-  FE_nd_r = gretl.panel(formula="lwage const exper exper2 tenure tenure2 south union", robust=True).fit()
+  FE_nd = gretl.panel(formula=['lwage', 'const', 'exper', 'exper2', 'tenure', 'tenure2', 'south', 'union'], data=nls_panel).fit()
+  FE_nd_r = gretl.panel(formula=['lwage', 'const', 'exper', 'exper2', 'tenure', 'tenure2', 'south', 'union'], robust=True, data=nls_panel).fit()
   gretl.modeltab([FE_nd, FE_nd_r])
 
   ############################################
@@ -99,8 +100,8 @@ def run_example():
   ############################################
   print("\n15.4. The Random Effects Model")
   print("\n15.4. Random Effects Estimation of the Wage Equation")
-  RE = gretl.panel(formula=spec, random_effects=True, matrix_diff=True).fit()
-  RE_r = gretl.panel(formula=spec, random_effects=True, robust=True).fit()
+  RE = gretl.panel(formula=spec, random_effects=True, matrix_diff=True, data=nls_panel).fit()
+  RE_r = gretl.panel(formula=spec, random_effects=True, robust=True, data=nls_panel).fit()
   print("\nTable 15.4 Random Effects Estimates of Wage Equation")
   gretl.modeltab([RE, RE_r])
   print(f'\nalpha_hat = {RE.theta:.4f}')
@@ -115,10 +116,12 @@ def run_example():
   HT.show_functions()
   EXO = ['exper', 'exper2', 'tenure', 'tenure2', 'union', 'black']
   NDO = ['south', 'educ']
-  HT_e = gretl.hausman_taylor(y='lwage', Lexo=EXO, Lndo=NDO, verbosity=0)               # (15.38)
+  HT_e = gretl.hausman_taylor(y='lwage', Lexo=EXO, Lndo=NDO, verbosity=0, data=nls_panel)               # (15.38)
   print("\nTable 15.10 Hausman-Taylor Estimates of Wage Equation")
   gretl.ht_print(HT_e)
-  exit()
+  # The subsequent SUR example uses the experimental system() API.
+  # Leave it deferred until the 0.8 API review.
+  return
 
   ############################################
   # 15.7 Sets of Regression Equations

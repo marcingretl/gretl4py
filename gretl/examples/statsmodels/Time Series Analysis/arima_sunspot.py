@@ -1,5 +1,6 @@
 import matplotlib.pyplot as plt
 import pandas as pd
+import numpy as np
 import statsmodels.api as sm
 from scipy import stats
 from statsmodels.tsa.arima.model import ARIMA
@@ -7,9 +8,10 @@ from statsmodels.graphics.api import qqplot
 
 import gretl
 import sys
+from pathlib import Path
 import time
 
-sys.path.append('../')
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import helper_func as hf
 
 
@@ -91,7 +93,7 @@ def main():
     t0 = time.perf_counter()
 
     gr_arma20 = gretl.arima(
-        y="SUNACTIVITY",
+        depvar="SUNACTIVITY",
         order=(2, 0, 0),
         data=gr_dta
     ).fit()
@@ -154,7 +156,7 @@ def main():
     t0 = time.perf_counter()
 
     gr_arma30 = gretl.arima(
-        y="SUNACTIVITY",
+        depvar="SUNACTIVITY",
         order=(3, 0, 0),
         data=gr_dta
     ).fit()
@@ -210,7 +212,7 @@ def main():
     ax = fig.add_subplot(111)
 
     qqplot(
-        pd.Series(resid),
+        np.asarray(resid, dtype=np.float64).ravel(),
         line="q",
         ax=ax,
         fit=True

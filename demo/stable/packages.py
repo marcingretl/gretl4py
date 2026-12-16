@@ -20,25 +20,22 @@ def run_example():
     print('##################################################')
     CRIT.show_functions()
     # OLS
-    m1 = gretl.ols(formula="1 0 2 3 4 5 6 7", data=d1, simple=True).fit()
+    m1 = gretl.ols([1, 0, 2, 3, 4, 5, 6, 7], data=d1, simple_print=True).fit()
     print(m1)
-    gretl.genr(name='ess', value=m1.ess)
-    gretl.genr(name='k', value=m1.ncoeff)
-    res1 = gretl.criteria(n=m1.T, k="k", ess="ess") # arbitrary parameters order!!!!
+    res1 = gretl.criteria(n=m1.T, k=m1.ncoeff, ess=m1.ess) # arbitrary parameters order!!!!
     print(res1)
 
     # let's try out BMA
     print('##################################################')
     print(f'\t\tBMA')
     print('##################################################')
-    d2.set_as_default()
     OPT = gretl.Bundle()
     # Python uses ** for exponentiation (not ^).
     OPT['Nrep'] = 10**5
     OPT['model_prior'] = "binomial"
     OPT['Nrank'] = 5
-    res2 = gretl.BMA(Y="GDP_growth", X_list='2..13', quiet=True, Options=OPT)
-    gretl.BMA_Print(res2)
+    res2 = gretl.BMA(Y="GDP_growth", X_list=list(range(2, 14)), data=d2, quiet=True, Options=OPT)
+    gretl.BMA_Print(res2, data=d2)
 
     # let's try out StrucTiSM
     print('##################################################')
@@ -47,11 +44,11 @@ def run_example():
     StrucTiSM.show_functions()
     setup = gretl.STSM_setup(data=d1, y="gnp", epsilon=True, trend=1, slope=1)
     print(setup)
-    err = gretl.STSM_estimate(mod=setup)
+    err = gretl.STSM_estimate(mod=setup, data=d1)
     if err:
         print(f'STSM_estimate() error: {err}')
     else:
-        comps = gretl.STSM_components(mod=setup)
+        comps = gretl.STSM_components(mod=setup, data=d1)
         print(f'components: {comps}')
 
     # let's try out extra

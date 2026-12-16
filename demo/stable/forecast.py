@@ -26,7 +26,7 @@ def run_example():
     # ============================================================
     print("\n=== OLS ===")
 
-    m1 = gretl.ols(formula="1 0 2 3", data=d1).fit()
+    m1 = gretl.ols([1, 0, 2, 3], data=d1).fit()
     #print(m1)
 
     # Forecast over a specified observation range.
@@ -124,7 +124,7 @@ def run_example():
     # VAR
     print("\n=== VAR ===")
 
-    m4 = gretl.var(1, "g lg", data=d2, quiet=True).fit()
+    m4 = gretl.var(1, ["g", "lg"], data=d2, quiet=True).fit()
     #print(m4)
 
     # Select an endogenous variable for forecasting.
@@ -143,7 +143,7 @@ def run_example():
     # VECM
     print("\n=== VECM ===")
 
-    m5 = gretl.vecm(1, 1, "g lg", data=d2, quiet=True).fit()
+    m5 = gretl.vecm(1, 1, ["g", "lg"], data=d2, quiet=True).fit()
 
     b7, f7 = m5.fcast("g", plot="display")
 
@@ -156,7 +156,7 @@ def run_example():
     print("\n=== OLS: exponentiated forecasts ===")
     d4 = gretl.get_data("denmark.gdt")
     d4.sample("1974:1", "1984:4")
-    m_log = gretl.ols("LRM 0 LRY IBO IDE", data=d4).fit()
+    m_log = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"], data=d4).fit()
     d4.sample(full=True)
 
     # Automatic bias correction for forecasts on the original level scale.
@@ -177,7 +177,7 @@ def run_example():
     # Use libgretl's first-difference transformation to retain parent metadata.
     d5.diff("LRM LRY IBO IDE")
     d5.sample("1974:1", "1984:4")
-    m_diff = gretl.ols("d_LRM 0 d_LRY d_IBO d_IDE", data=d5).fit()
+    m_diff = gretl.ols(["d_LRM", "const", "d_LRY", "d_IBO", "d_IDE"], data=d5).fit()
     d5.sample(full=True)
     b_integrated, f_integrated = m_diff.fcast(out_of_sample=True,
                                                integrate=True, plot="display")
@@ -191,7 +191,7 @@ def run_example():
 
     # Estimate a multinomial logit model.
     m6 = gretl.logit(
-        "Y ~ const + Z1 + Z2",
+        ["Y", "const", "Z1", "Z2"],
         multinomial=True,
         data=d3
     ).fit()

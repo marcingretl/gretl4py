@@ -22,21 +22,22 @@ def run_example():
   ############################################
   print("\n14.3.2. Estimating ARCH Models")
   byd.summary()
-  ARCH_1 = gretl.garch('0 1 ; r').fit()                               # (14.4a-14.4b)
+  ARCH_1 = gretl.garch([[0, 1], ['r']], data=byd).fit()                               # (14.4a-14.4b)
   print(ARCH_1)
 
   ############################################
   # 14.4. Extensions
   ############################################
   print("\n14.4.1. The GARCH Model -- Generalized ARCH")
-  GARCH_1_1 = gretl.garch('1 1 ; r').fit()                            # (14.4a-14.4b)
+  GARCH_1_1 = gretl.garch([[1, 1], ['r']], data=byd).fit()                            # (14.4a-14.4b)
   print(GARCH_1_1)
 
   print("\n14.4.2. Allowing For an Asymmetric Effect")
-  byd.new_list(name='X', value='const')
+  # Preserve the explicit empty Hansl list required by gig_setup.
   byd.new_list(name='Y', value='null')
-  GARCH_1_1_asym_setup = gretl.gig_setup(y='r', type=3, X='X', Y='Y', ARlags=0)
-  GARCH_1_1_asym = gretl.gig_estimate(model=GARCH_1_1_asym_setup, verbose=1)
+  GARCH_1_1_asym_setup = gretl.gig_setup(y='r', type=3, X=['const'], Y='Y',
+                                       ARlags=0, data=byd)
+  GARCH_1_1_asym = gretl.gig_estimate(model=GARCH_1_1_asym_setup, verbose=1, data=byd)
 
 if __name__ == "__main__":
     run_example()

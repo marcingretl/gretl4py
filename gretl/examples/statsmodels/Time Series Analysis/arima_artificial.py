@@ -5,9 +5,10 @@ from statsmodels.tsa.arima.model import ARIMA
 
 import gretl
 import sys
+from pathlib import Path
 import time
 
-sys.path.append('../')
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import helper_func as hf
 
 
@@ -100,7 +101,7 @@ def main():
     t0 = time.perf_counter()
 
     gr_model = gretl.arima(
-        y="y",
+        depvar="y",
         order=(2, 0, 2),
         nc=True,
         opg=True,
@@ -123,16 +124,9 @@ def main():
     # comparison
     # ============================================================
 
-    hf.summary_res(
-    gr_results,
-    sm_results,
-    drop_last=True
-    )
-
-    hf.runtime_ratio(
-        sm_time,
-        gr_time
-    )
+    if Do_StatsModels:
+        hf.summary_res(gr_results, sm_results, drop_last=True)
+        hf.runtime_ratio(sm_time, gr_time)
 
 
 if __name__ == "__main__":

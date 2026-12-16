@@ -48,7 +48,7 @@ def run_example():
         d = gretl.get_data("AnglinGencay.gdt", frompkg="BayTool", quiet=True)
 
         y = "price"
-        X = "const lot_size n_bedroom n_bathroom n_storeys"
+        X = ["const", "lot_size", "n_bedroom", "n_bathroom", "n_storeys"]
 
         # Independent Normal–Inverse Gamma prior
         prior = gretl.Bundle()
@@ -57,7 +57,7 @@ def run_example():
         # IMPORTANT:
         # gretl.Matrix must be used here (NOT Python list),
         # otherwise it becomes a gretl list, not a matrix.
-        prior["beta_mean"] = gretl.Matrix([[0], [10], [5000], [10000], [10000]])            # this is because BayTool reguires column vector
+        prior["beta_mean"] = gretl.Matrix([[0], [10], [5000], [10000], [10000]])            # BayTool requires a column vector
         prior["beta_vcv"] = gretl.Matrix.diag([10000**2, 25, 2500**2, 5000**2, 5000**2])
         prior["precision_mean"] = 4e-08
         prior["precision_df"] = 5
@@ -67,7 +67,7 @@ def run_example():
         opt["forecast"] = gretl.Matrix([1, 5000, 2, 2, 1])
 
         start_timer()
-        out = gretl.BT_lm(y, X, prior, opt)
+        out = gretl.BT_lm(y, X, prior, opt, data=d)
         print_timer()
         
         gretl.BT_paramplot(out)
@@ -83,7 +83,7 @@ def run_example():
         d = gretl.get_data("diabetes.gdt", frompkg="BayTool", quiet=True)
 
         y = "y"
-        X = "age sex bmi map tc ldl hdl tch ltg glu"
+        X = ["age", "sex", "bmi", "map", "tc", "ldl", "hdl", "tch", "ltg", "glu"]
 
         # Hyperprior on shrinkage parameter
         prior = gretl.Bundle()
@@ -97,6 +97,7 @@ def run_example():
             X,
             prior,
             gretl.Bundle(stdize=0),
+            data=d,
         )
         print_timer()
 
@@ -111,19 +112,19 @@ def run_example():
         d = gretl.get_data("Fair_Koop.gdt", frompkg="BayTool", quiet=True)
 
         y = "affair"
-        X = "const male ys_married kids religious ed happy"
+        X = ["const", "male", "ys_married", "kids", "religious", "ed", "happy"]
 
         # Weakly informative Normal prior
         prior = gretl.Bundle()
         prior["beta_mean"] = gretl.Matrix(7, 1)
-        prior["beta_vcv"] = 100 * gretl.Matrix(7)
+        prior["beta_vcv"] = 100 * gretl.Matrix.eye(7)
 
         opt = gretl.Bundle()
         opt["iter"] = 2000
         opt["burn"] = 500
 
         start_timer()
-        out = gretl.BT_probit(y, X, prior, opt)
+        out = gretl.BT_probit(y, X, prior, opt, data=d)
         print_timer()
 
         return out
@@ -137,11 +138,11 @@ def run_example():
         d = gretl.get_data("nlsy_Koop_tobit.gdt", frompkg="BayTool", quiet=True)
 
         y = "weeks"
-        X = "const afqt hi kids ed"
+        X = ["const", "afqt", "hi", "kids", "ed"]
 
         prior = gretl.Bundle()
         prior["beta_mean"] = gretl.Matrix(5, 1)
-        prior["beta_vcv"] = 100 * gretl.Matrix(5)
+        prior["beta_vcv"] = 100 * gretl.Matrix.eye(5)
         prior["sigma_a"] = 3
         prior["sigma_b"] = 1 / 40
 
@@ -150,7 +151,7 @@ def run_example():
         opt["rlimit"] = 52
 
         start_timer()
-        out = gretl.BT_tobit(y, X, prior, opt)
+        out = gretl.BT_tobit(y, X, prior, opt, data=d)
         print_timer()
 
         return out

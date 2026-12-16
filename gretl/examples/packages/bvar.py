@@ -32,14 +32,14 @@ def run_example():
     # ------------------------------------------------------------
     d = gretl.get_data("koopkoro.gdt", frompkg="BVAR")
 
-    # Three-variable system (as space-separated string)
-    y = "1 2 3"
+    # Three-variable system (series IDs).
+    y = [1, 2, 3]
 
     # ------------------------------------------------------------
     # Step 1: Model setup
     # ------------------------------------------------------------
     # Conjugate Bayesian VAR with lag order 4
-    model = gretl.BVAR_setup(y, 4, "conj")
+    model = gretl.BVAR_setup(y, 4, "conj", data=d)
 
     # ------------------------------------------------------------
     # Step 2: Prior specification

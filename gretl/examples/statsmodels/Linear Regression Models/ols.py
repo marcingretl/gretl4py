@@ -1,4 +1,5 @@
 import sys
+from pathlib import Path
 import time
 
 import matplotlib.pyplot as plt
@@ -7,7 +8,7 @@ import pandas as pd
 import statsmodels.api as sm
 import gretl
 
-sys.path.append("../")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import helper_func as hf
 
 np.random.seed(9876789)
@@ -42,7 +43,7 @@ def example_ols():
 
     # ---------------- statsmodels ----------------
     if SHOW_STATSMODELS:
-        t1 = hf.benchmark_fit(lambda: sm.OLS(y, X).fit())
+        t1 = hf.benchmark_fit(lambda: sm.OLS(y, X_sm).fit())
 
         sm_results = sm.OLS(y, X_sm).fit()
         print(sm_results.summary())
@@ -53,16 +54,16 @@ def example_ols():
     hf.linenr(5)
 
     d2 = gretl.get_data(gretl.nparray2dict(X, Y=y, with_const=False))
-    t2 = hf.benchmark_fit(lambda: gretl.ols("y ~ const + x1 + x2", data=d2).fit())
+    t2 = hf.benchmark_fit(lambda: gretl.ols(["y", "const", "x1", "x2"], data=d2).fit())
 
-    g_results = gretl.ols("y ~ const + x1 + x2", data=d2).fit()
+    g_results = gretl.ols(["y", "const", "x1", "x2"], data=d2).fit()
     print(g_results)
 
     hf.runtime(t2)
 
-    hf.summary_res(g_results, sm_results, "first")
-
-    hf.runtime_ratio(t1, t2)
+    if SHOW_STATSMODELS:
+        hf.summary_res(g_results, sm_results, "first")
+        hf.runtime_ratio(t1, t2)
 
 
 # ============================================================
@@ -104,18 +105,18 @@ def example_nonlinear():
         gretl.nparray2dict(X, Y=y, with_const=True, const_pos=4)
     )
 
-    t2 = hf.benchmark_fit(lambda: gretl.ols("y ~ const + x1 + x2 + x3", data=data).fit())
+    t2 = hf.benchmark_fit(lambda: gretl.ols(["y", "const", "x1", "x2", "x3"], data=data).fit())
 
-    g_results = gretl.ols("y ~ const + x1 + x2 + x3", data=data).fit()
+    g_results = gretl.ols(["y", "const", "x1", "x2", "x3"], data=data).fit()
 
     print(g_results)
     #print("yhat:\n", g_results.yhat)
 
     hf.runtime(t2)
 
-    hf.summary_res(g_results, sm_results, "last")
-
-    hf.runtime_ratio(t1, t2)
+    if SHOW_STATSMODELS:
+        hf.summary_res(g_results, sm_results, "last")
+        hf.runtime_ratio(t1, t2)
 
 
 # ============================================================
@@ -166,18 +167,18 @@ def example_dummy_variables():
         plt.plot(x, iv_u, "r--")
         plt.title('statsmodels')
 
-        hf.runtime(t0, t1)
+        hf.runtime(t1 - t0)
 
     # ---------------- gretl ----------------
     hf.linenr(13)
 
     data = gretl.get_data(
-        gretl.nparray2dict(X, Y=y, with_const=True, const_pos=3)
+        gretl.nparray2dict(X, Y=y, with_const=True, const_pos=4)
     )
 
     t0 = time.perf_counter()
 
-    g_results = gretl.ols("y ~ const + x1 + x2 + x3", data=data).fit()
+    g_results = gretl.ols(["y", "const", "x1", "x2", "x3"], data=data).fit()
 
     t1 = time.perf_counter()
 
@@ -194,7 +195,7 @@ def example_dummy_variables():
     plt.plot(x, iv_u, "r--")
     plt.title('gretl4py')
 
-    hf.runtime(t0, t1)
+    hf.runtime(t1 - t0)
     plt.show()
 
 
@@ -221,26 +222,26 @@ def example_multicollinearity():
 
         print(sm_results.summary())
 
-        hf.runtime(t0, t1)
+        hf.runtime(t1 - t0)
 
     # ---------------- gretl ----------------
     hf.linenr(21)
 
     df = pd.concat([X, y], axis=1)
     d4 = gretl.get_data(gretl.df2dict(df, 1))
-    d4.set_as_default()
 
     t0 = time.perf_counter()
 
     g_results = gretl.ols(
-        "TOTEMP ~ const + GNPDEFL + GNP + UNEMP + ARMED + POP + YEAR"
+        ["TOTEMP", "const", "GNPDEFL", "GNP", "UNEMP", "ARMED", "POP", "YEAR"],
+        data=d4
     ).fit()
 
     t1 = time.perf_counter()
 
     print(g_results)
 
-    hf.runtime(t0, t1)
+    hf.runtime(t1 - t0)
 
 
 # ============================================================
@@ -268,24 +269,24 @@ def example_drop_observation():
     df = pd.concat([X, y], axis=1)
     d4 = gretl.get_data(gretl.df2dict(df, 1))
 
-    d4.sample(1, 14)
-
     g_full = gretl.ols(
-        "TOTEMP ~ const + GNPDEFL + GNP + UNEMP + ARMED + POP + YEAR"
+        ["TOTEMP", "const", "GNPDEFL", "GNP", "UNEMP", "ARMED", "POP", "YEAR"],
+        data=d4
     ).fit()
 
     d4.sample(1, 14)
 
     g_reduced = gretl.ols(
-        "TOTEMP ~ const + GNPDEFL + GNP + UNEMP + ARMED + POP + YEAR"
+        ["TOTEMP", "const", "GNPDEFL", "GNP", "UNEMP", "ARMED", "POP", "YEAR"],
+        data=d4
     ).fit()
 
     print(
         "Parameter change (%):\n",
         [
             100 * (a - b) / b
-            for a, b in zip(g_reduced.coeff.numpy_view,
-                            g_full.coeff.numpy_view)
+            for a, b in zip(g_reduced.coeff.numpy_view.ravel(),
+                            g_full.coeff.numpy_view.ravel())
         ]
     )
 
