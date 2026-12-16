@@ -61,8 +61,16 @@ def main():
                     with path.open("rb") as handle:
                         if handle.read(5) != b"%PDF-":
                             raise RuntimeError(f"Not a PDF: {path}")
-                    fig.savefig(path.with_suffix(".svg"), format="svg",
+                    svg_path = path.with_suffix(".svg")
+                    fig.savefig(svg_path, format="svg",
                                 bbox_inches="tight", metadata={"Date": None})
+                    # Matplotlib leaves trailing spaces in SVG path data.
+                    svg_text = svg_path.read_text(encoding="utf-8")
+                    svg_path.write_text(
+                        "\n".join(line.rstrip(" \t")
+                                  for line in svg_text.splitlines()) + "\n",
+                        encoding="utf-8",
+                    )
                 finally:
                     plt.close(fig)
 
