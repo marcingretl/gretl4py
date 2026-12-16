@@ -39,6 +39,17 @@ Figure~\ref{fig:statsmodels_numbering_example_gretl4py}.
 	\label{fig:statsmodels_numbering_example_gretl4py}
 \end{figure}
 
+The shared comparison helper uses one-dimensional NumPy arrays for
+coefficient and standard-error vectors. In particular, it uses
+\pythcode{numpy_view.ravel()} rather than treating a vector as a
+single-column two-dimensional NumPy array. See
+Section~\ref{sec:matrix_numpy_interop} for the distinction between native
+matrix dimensions and exported NumPy shapes. The Sunspots example
+passes a numeric NumPy array to the \pkg{statsmodels} Q--Q plot,
+using \pythcode{np.asarray(resid, dtype=np.float64).ravel()}.
+These conversions are at the interface to the external library, not
+part of native estimation.
+
 Currently, we provide examples for:
 \begin{itemize}
   \item Linear Regression Models:
