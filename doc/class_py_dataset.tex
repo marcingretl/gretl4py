@@ -875,12 +875,12 @@ freq(var: str, **options) -> tuple[gretl.Bundle, Figure | None]
 \par\smallskip\noindent\textbf{Keyword options.}\par
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{nbins=n}{--nbins}{specify the number of bins}
-	\item[]\maptoopt{.min=minval}{--min}{specify the lower limit of the first bin}
+	\item[]\maptoopt{min=minval}{--min}{specify the lower limit of the first bin}
 	\item[]\maptoopt{binwidth=width}{--binwidth}{specify the bin width}
 	\item[]\maptoopt{normal=True}{--normal}{test for the normal distribution}
 	\item[]\maptoopt{gamma=True}{--gamma}{test for the gamma distribution}
 	\item[]\maptoopt{silent=True}{--silent}{suppress printed output}
-	\item[]\maptoopt{plot=mode-.or-filename}{--plot}{control graphical output}
+	\item[]\maptoopt{plot=mode-or-filename}{--plot}{control graphical output}
 \end{itemize}
 \par\smallskip\noindent\textbf{Examples.}\par
 \begin{lstlisting}[style=pythonstylefoot]
@@ -1105,7 +1105,7 @@ hurst(series: str, plot: str = "") -> tuple[gretl.Matrix, Figure | None]
 \modelmapto[clean]{hurst ~series}
 \par\smallskip\noindent\textbf{Keyword options.}\par
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
-	\item[]\maptoopt{plot=mode-.or-filename}{--plot}{control graphical output}
+	\item[]\maptoopt{plot=mode-or-filename}{--plot}{control graphical output}
 \end{itemize}
 \par\smallskip\noindent\textbf{Examples.}\par
 \begin{lstlisting}[style=pythonstylefoot]
@@ -1393,7 +1393,7 @@ Performs the Levin-Lin-Chu panel unit-root test.
 \begin{lstlisting}[style=pythonstylefoot]
 levinlin(order: int | list, series: str, **options) -> gretl.Bundle
 \end{lstlisting}
-\modelmapto{levinlin order ~series}{levinlin}
+\modelmapto{levinlin order series}
 \par\smallskip\noindent\textbf{Keyword options.}\par
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
 	\item[]\maptoopt{nc=True}{--nc}{test without a constant}
@@ -1620,7 +1620,7 @@ panplot(plotvar: str | list, **options) -> Figure | None
 		group plots in a grid ($N \leq 16$)}
 	\item[]\maptoopt{stack=True}{--stack}{arrange individual
 		group plots vertically ($N \leq 6$)}
-	\item[]\maptoopt{otots=True}{--boxplots}{produce separate
+	\item[]\maptoopt{boxplots=True}{--boxplots}{produce separate
 		boxplots for individual groups ($N \leq 150$)}
 	\item[]\maptoopt{boxplot=True}{--boxplot}{produce a single
 		boxplot summarizing all groups}
@@ -2061,7 +2061,7 @@ Generates multiple pairwise graphs of one variable
 	particularly for examining relationships between variables.
 	
 	This method corresponds to the \lgretl command
-	\gretlcmd{scatters}. See also \pythcode{::tsplots()}
+	\gretlcmd{scatters}. See also \pythcode{tsplots()}
 	(\ref{met:gretldataset::tsplots})
 	for plotting multiple time series and the \gretlcmd{gridplot}
 	command for more flexible arrangements of multiple plots.
@@ -2510,7 +2510,7 @@ xcorrgm(series1: str, series2: str, order: int = 0, **options)
 \modelmapto{xcorrgm series1 series2 [ order ]}
 \par\smallskip\noindent\textbf{Keyword options.}\par
 \begin{itemize}\setlength{\itemsep}{0.3em}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
-	\item[]\maptoopt{plot=mode-.or-filename}{--plot}{control graphical output}
+	\item[]\maptoopt{plot=mode-or-filename}{--plot}{control graphical output}
 	\item[]\maptoopt{quiet=True}{--quiet}{suppress printed output}
 \end{itemize}
 \par\smallskip\noindent\textbf{Examples.}\par
