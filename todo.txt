@@ -1,13 +1,13 @@
 BUGS:
 
-1. '[auto]' option for package function parameters
-
-2. libgretl: investigate the NULL dataset dereference in geneval.c when sum()
-   is evaluated on a matrix in a native function-package call without a dataset
-
+1. libgretl: finalize NULL dataset handling in geneval.c and
+   restore correct numerical results with restricted samples.
+   Acceptance criterion: all 45 tests in
+   tests/test_geneval_null_dataset.py must pass.
 
 TODOS:
 
-1. Continue improving plotting support and coverage
+1. Continue improving plotting support and coverage.
 
-2. Finalize API for mle, nls, gmm and system estimators (planned for 0.8)
+2. Finalize the API for MLE, NLS, GMM and system estimators
+   (planned for release 0.80).
