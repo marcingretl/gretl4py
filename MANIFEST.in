@@ -7,7 +7,6 @@ recursive-include gretl *.py
 recursive-include gretl/lib *
 recursive-include gretl/lib/data *.bin *.gz
 recursive-include gretl/data *.csv *.gdt
-recursive-include gretl/tmp *
 recursive-include gretl/examples *
 recursive-include gretl/functions *
 recursive-include gretl/scripts *
@@ -19,6 +18,9 @@ include gretl/gp-executor*
 # MPI executable and bundled MPI runtime
 include gretl/gretlmpi*
 recursive-include gretl/mpi *
+
+# Runtime temporary files must never be distributed.
+prune gretl/tmp
 
 # Exclude all bytecode, caches, and temp files
 global-exclude __pycache__ *.py[cod] *.pyo .DS_Store

@@ -11,6 +11,7 @@ import sysconfig
 from pathlib import Path
 
 from setuptools import setup
+from setuptools.command.bdist_wheel import bdist_wheel
 from setuptools.dist import Distribution
 
 
@@ -32,7 +33,7 @@ def get_version():
 
 
 def check_binary():
-    """Ensure that the prebuilt Python extension exists."""
+    """Require exactly the native extension and executables for this platform."""
     suffix = sysconfig.get_config_var("EXT_SUFFIX")
 
     if not suffix:
@@ -47,12 +48,52 @@ def check_binary():
         )
 
 
-# Only require a prebuilt binary when building a wheel.
-if "bdist_wheel" in sys.argv:
-    check_binary()
+    unexpected = sorted(
+        p.name for p in PACKAGE_DIR.iterdir()
+        if p.name.startswith("_gretl")
+        and p.suffix.lower() in (".so", ".pyd", ".dll", ".dylib")
+        and p != binary
+    )
+    exe_suffix = ".exe" if sys.platform == "win32" else ""
+    other_suffix = "" if exe_suffix else ".exe"
+    for name in ("gp-executor", "gretlmpi"):
+        other = PACKAGE_DIR / (name + other_suffix)
+        if other.exists() or other.is_symlink():
+            unexpected.append(other.name)
+    if unexpected:
+        raise RuntimeError(
+            "Stale or foreign-platform binaries in gretl/: "
+            + ", ".join(unexpected)
+            + "\nUse a clean staging tree for the intended Python and platform."
+        )
+    translator = PACKAGE_DIR / ("gp-executor" + exe_suffix)
+    if not translator.is_file():
+        raise RuntimeError(f"Missing staged plotting translator: {translator}")
+
+
+class CheckedWheel(bdist_wheel):
+    """Reject cached setuptools output rather than silently reusing it."""
+
+    def run(self):
+        check_binary()
+        if self.skip_build:
+            raise RuntimeError("--skip-build is not supported for gretl4py wheels")
+        build = self.get_finalized_command("build")
+        for directory in (Path(build.build_lib), Path(self.bdist_dir)):
+            if directory.is_symlink() or (
+                directory.exists() and (
+                    not directory.is_dir() or any(directory.iterdir())
+                )
+            ):
+                raise RuntimeError(
+                    f"Setuptools staging directory is not empty: {directory}\n"
+                    "Remove only the obsolete setuptools output or use a clean checkout."
+                )
+        super().run()
 
 
 setup(
     version=get_version(),
     distclass=BinaryDistribution,
+    cmdclass={"bdist_wheel": CheckedWheel},
 )
