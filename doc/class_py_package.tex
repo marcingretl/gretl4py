@@ -93,7 +93,9 @@ functions; otherwise supply one function name or a space-separated list of
 names. An unrecognized name raises \pythcode{ValueError}.}
 \modelnotes{The displayed types are native \hansl types, not Python type
 annotations. For complete native signatures and default specifications, use
-\pythcode{show_signatures()}.}
+\pythcode{show_signatures()}. Both methods describe the native function,
+not the wrapper's additional control keywords (see
+Section~\ref{sec:package_control_keywords}).}
 
 \modelapi{show\_signatures()}\label{met:gretlpackage::show_signatures}
 \begin{lstlisting}[style=pythonstylefoot]
@@ -119,20 +121,48 @@ arguments may be supplied in any order.
 gretl.function_name(*args, **kwargs) -> object
 \end{lstlisting}
 This is the general calling convention, not a literal function named
-\pythcode{function_name}. In addition to function-specific parameters,
-the wrapper recognizes the following control keywords:
+\pythcode{function_name}. The wrapper maps positional arguments to native
+parameter names and merges them with the supplied keyword arguments.
+Too many positional arguments, duplicate assignments and unknown
+keywords (other than the control keywords below) raise
+\pythcode{ValueError}. Native arguments are then processed in their
+original declaration order.
+
+\paragraph{Wrapper control keywords.}\label{sec:package_control_keywords}
+In addition to function-specific parameters, the wrapper recognizes
+these keywords even if they do not occur in the native signature:
 \begin{description}
     \item[\pythcode{data}] A \pythcode{gretl.Dataset} to use for the call.
-    Otherwise the default dataset is used, if available.
-    \item[\pythcode{quiet}, \pythcode{silent}] If set to the Python Boolean
-    \pythcode{True}, suppress printing the function's captured native
-    output. They do not suppress plot generation or change the function's
-    return value.
+    If omitted, the current default dataset is used, if available.
+    Supplying a dataset for one call does not change the default.
+    \item[\pythcode{quiet}, \pythcode{silent}] Either keyword, when
+    supplied with the Python Boolean \pythcode{True}, suppresses the
+    wrapper's printing of captured native output. This mechanism alone
+    does not suppress plot generation or change the return value.
 \end{description}
-These names are reserved by the wrapper; they are not forwarded as native
-function parameters. Some packages require a dataset, while others can be
-used without one. A series argument is normally supplied by its name in
-the selected dataset, and native list arguments can be supplied using a
+These keywords have a special meaning in the wrapper. If the native
+function also declares a parameter of the same name, the argument
+processing still considers that parameter. For example, the
+\texttt{criteria} package declares a native Boolean \pythcode{quiet}
+parameter: passing \pythcode{quiet=True} by keyword also suppresses
+printing at the wrapper level. A positional Boolean supplied to a
+native parameter named \pythcode{quiet} does not itself activate the
+wrapper's keyword-based output suppression. Avoid assuming that a
+native verbosity parameter and wrapper-level output control are always
+independent.
+
+Some packages require a dataset, while others can be used without one.
+The default dataset is selected when the call starts; it need not be
+that used for the preceding package call. The native dataset is supplied
+separately from the function arguments. Consequently, even a function
+whose only native parameter is a bundle may need the original dataset
+(for example, when resolving series IDs stored in the bundle).
+The default can be changed explicitly with
+\pythcode{d.set_as_default()}, but using \pythcode{data=d} for each
+related call avoids dependence on that shared state.
+
+A series argument is normally supplied by its name in the selected
+dataset, and native list arguments can be supplied using a
 Python list or a string identifying the required variables.
 
 Native matrix and bundle arguments can be passed as \pythcode{gretl.Matrix}

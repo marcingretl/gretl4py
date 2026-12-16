@@ -21,7 +21,7 @@ def run_example():
     print("\n6.1. Testing Joint Hypotheses")
     print("\n6.1.1. Testing the Effect of Advertising: the F-Test")
     andy.new_series(name='advertsq', value='advert^2')
-    andy_u = gretl.ols('sales const price advert advertsq').fit()
+    andy_u = gretl.ols(['sales', 'const', 'price', 'advert', 'advertsq'], data=andy).fit()
     andy_u_omit = andy_u.omit(varlist='advert advertsq', silent=True)
     print(andy_u_omit['summary'])
     print(f'keys available for a user: {andy_u_omit.keys()}')
@@ -36,7 +36,7 @@ def run_example():
     print("\n6.1.4. More General F-Tests")
     andy.new_series(name='sales_advert', value='sales - advert')
     andy.new_series(name='advertsq_advert', value='advertsq - 3.8*advert')
-    andy_r = gretl.ols('sales_advert const price advertsq_advert').fit()
+    andy_r = gretl.ols(['sales_advert', 'const', 'price', 'advertsq_advert'], data=andy).fit()
     F_val = (andy_r.ess - andy_u.ess) / (andy_u.ess / andy_u.df)
     p_val = gretl.pvalue('F', x=F_val, params=[1, andy_u.df])
     print(f'F = {F_val:.5}, p-value = {p_val:.4}')
@@ -46,7 +46,7 @@ def run_example():
     ############################################
     print("\n6.2. The Use of Nonsample Information")
     beer.set_as_default()
-    BQ = gretl.ols('ln(q) const ln(pb) ln(pl) ln(pr) ln(i)').fit()
+    BQ = gretl.ols('ln(q) const ln(pb) ln(pl) ln(pr) ln(i)', data=beer).fit()
     BQ.restrict(impose=['b[2] + b[3] + b[4] + b[5] = 0'])           # (6.19)
 
     ############################################
@@ -55,16 +55,16 @@ def run_example():
     print("\n6.3. Model Speficication")
     print("\n6.3.1. Omitted Variables")
     edu_inc.set_as_default()
-    FAM_hewe = gretl.ols(formula='faminc const he we', simple=True).fit()       # (9.20)
+    FAM_hewe = gretl.ols(formula=['faminc', 'const', 'he', 'we'], simple=True, data=edu_inc).fit()       # (9.20)
     print(FAM_hewe)
-    FAM_he = gretl.ols(formula='faminc const he', simple=True).fit()            # (9.21)
+    FAM_he = gretl.ols(formula=['faminc', 'const', 'he'], simple=True, data=edu_inc).fit()            # (9.21)
     print(FAM_he)
     edu_inc.corr()
-    FAM_kl = gretl.ols(formula='faminc const he we kl6', simple=True).fit()     # (9.24)
+    FAM_kl = gretl.ols(formula=['faminc', 'const', 'he', 'we', 'kl6'], simple=True, data=edu_inc).fit()     # (9.24)
     print(FAM_kl)
 
     print("\n6.3.2. Irrelevant Variables")
-    FAM_irr = gretl.ols(formula='faminc const he we kl6 xtra*', simple=True).fit()
+    FAM_irr = gretl.ols(formula='faminc const he we kl6 xtra*', simple=True, data=edu_inc).fit()
     print(FAM_irr)
 
     print("\n6.3.4. Model Selection Criteria")
@@ -86,8 +86,8 @@ def run_example():
     ############################################
     print("\n6.4. Poor Data, Collinearity, and Insignificance")
     cars.set_as_default()
-    CARS_1 = gretl.ols('mpg const cyl', simple=True).fit()
-    CARS_2 = gretl.ols('mpg const cyl eng wgt', simple=True).fit()
+    CARS_1 = gretl.ols(['mpg', 'const', 'cyl'], simple=True, data=cars).fit()
+    CARS_2 = gretl.ols(['mpg', 'const', 'cyl', 'eng', 'wgt'], simple=True, data=cars).fit()
     print(CARS_1)
     print(CARS_2)
     cars.corr()

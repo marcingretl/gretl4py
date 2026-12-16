@@ -6,7 +6,7 @@ def run_example():
     d = gretl.get_data("data4-1")
 
     # Estimate a heteroskedasticity-corrected model.
-    m = gretl.hsk("price const sqft bedrms", data=d).fit()
+    m = gretl.hsk(["price", "const", "sqft", "bedrms"], data=d).fit()
     print(m)
 
 

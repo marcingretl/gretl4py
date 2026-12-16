@@ -94,18 +94,15 @@ class Context:
     @property
     def ols(self):
         if self._ols is None:
-            # Trigger dataset creation before fitting; estimators use the
-            # current libgretl dataset associated with the Python session.
-            _ = self.data
-            self._ols = self.gretl.ols("LRM 0 LRY IBO IDE").fit()
+            self._ols = self.gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"],
+                                       data=self.data).fit()
         return self._ols
 
     @property
     def var(self):
         if self._var is None:
-            _ = self.data
             # This is the established 4-variable Denmark VAR example.
-            self._var = self.gretl.var(4, "1 2 3 4").fit()
+            self._var = self.gretl.var(4, [1, 2, 3, 4], data=self.data).fit()
         return self._var
 
     @property

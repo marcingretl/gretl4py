@@ -5,7 +5,8 @@ def run_example():
     # Load dataset.
     d1 = gretl.get_data("b-g.gdt")
 
-    spec = "1 1 ; Y"
+    # GARCH orders are integers.
+    spec = [[1, 1], ["Y"]]
 
     # Estimate GARCH(1,1) model.
     m = gretl.garch(spec, data=d1).fit()

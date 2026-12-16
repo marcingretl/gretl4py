@@ -45,8 +45,8 @@ def run_example():
     # Model uncertainty in cross-country growth regressions
     d = gretl.get_data("FLS_41t72", frompkg="BMA")
 
-    # Candidate regressors (2..42 = column range in dataset)
-    factors = "2..42"
+    # Candidate regressors: series IDs 2 through 42.
+    factors = list(range(2, 43))
 
     # ------------------------------------------------------------
     # MC3 configuration
@@ -68,6 +68,7 @@ def run_example():
         "GDP_growth",
         factors,
         opts,
+        data=d,
     )
 
     print_timer()

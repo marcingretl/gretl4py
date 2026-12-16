@@ -19,7 +19,8 @@ def run_example():
     d = gretl.get_data("sw_ch14.gdt")
 
     # Inflation transformation: annualized log-difference
-    d.new_series(name="infl", value="400*ldiff(PUNEW)")
+    d.ldiff("PUNEW")
+    d.new_series(name="infl", value="400 * ld_PUNEW")
 
     # Rename unemployment series for clarity
     d.rename("LHUR", "unemp")
@@ -32,7 +33,7 @@ def run_example():
     # SVAR model setup
     # ------------------------------------------------------------
     # Structural VAR with identification type "C", lag order 3
-    model = gretl.SVAR_setup("C", X, Z, 3)
+    model = gretl.SVAR_setup("C", X, Z, 3, data=d)
 
     # Forecast horizon for impulse responses / FEVD
     model["horizon"] = 36
@@ -46,7 +47,7 @@ def run_example():
     # Estimation
     # ------------------------------------------------------------
     gretl.set("stopwatch")
-    gretl.SVAR_estimate(model)
+    gretl.SVAR_estimate(model, data=d)
 
     print(f"Time (SVAR estimation) = {gretl.get_accessor('$stopwatch'):.2g}")
     
@@ -74,7 +75,7 @@ def run_example():
     #     f"time = {gretl.get_accessor('$stopwatch'):.2g}"
     # )
     
-    # All lots are saved in plots lists.
+    # Generated figures are available in the package's plots list.
     print(sv.plots)    
 
     return model, fevd

@@ -291,7 +291,11 @@ operation, not by NumPy's general broadcasting rules.
 \pythcode{A / B} denotes right matrix division, not element-wise
 division. For a square, nonsingular matrix $B$, the result is
 $X=AB^{-1}$, or equivalently the solution of $XB=A$.
-Element-wise division can instead be carried out using NumPy.
+For element-wise division of matrices of the same shape, with
+nonzero denominators, use \pythcode{A * (1.0 / B)}: the reflected
+scalar division computes the element-wise reciprocal, and
+\pythcode{*} multiplies corresponding elements. No conversion to NumPy
+is required. Equivalently, one can use \pythcode{A * (B ** -1)}.
 Likewise, \pythcode{A ** 2} squares each element, not the matrix
 as a whole; the matrix square is \pythcode{A @ A}.
 
@@ -304,8 +308,10 @@ X = A / B
 P = A ** 2
 Q = A @ A
 np.testing.assert_allclose(np.asarray(X @ B), np.asarray(A))
-# Element-wise division via NumPy
-E = gretl.Matrix(np.asarray(A) / np.asarray(B))
+# Native element-wise division
+E = A * (1.0 / B)
+np.testing.assert_allclose(np.asarray(E),
+                           np.asarray(A) / np.asarray(B))
 \end{lstlisting}
 Scalar-left expressions \pythcode{s + A}, \pythcode{s - A},
 \pythcode{s * A} and \pythcode{s / A} are also supported;
@@ -897,6 +903,32 @@ b = a.reshape((A.rows, A.cols), order="F")
 assert a.shape == (3,)
 assert b.shape == (1, 3)
 \end{lstlisting}
+For a non-empty coefficient or standard-error vector, use
+\pythcode{numpy_view.ravel()} when a one-dimensional NumPy array is
+needed. Do not index such a view with two indices, as in
+\pythcode{v.numpy_view[:, 0]}. The following illustrates the calculation
+of coefficient-to-standard-error ratios using native matrix operations,
+followed by conversion to a one-dimensional array for reporting:
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+d = gretl.get_data("denmark.gdt", quiet=True)
+m = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"],
+               data=d, quiet=True).fit()
+coeff = m.coeff
+stderr = m.stderr
+ratios = coeff * (1.0 / stderr)
+table = list(zip(coeff.numpy_view.ravel(),
+                  stderr.numpy_view.ravel(),
+                  ratios.numpy_view.ravel()))
+\end{lstlisting}
+Here the standard errors are assumed nonzero. The calculation itself
+uses native matrices; the final export is intended for use by Python
+reporting tools. For a general two-dimensional matrix, flattening with
+\pythcode{ravel()} need not preserve column-major order and may copy
+storage. If orientation matters, retain or explicitly restore the
+original two-dimensional shape instead.
+
 NumPy arrays do not carry the matrix's row and column names.
 For a labelled export, use pandas:
 \begin{lstlisting}[style=pythonstylefoot]

@@ -223,12 +223,14 @@ model = gretl.BVAR_setup(y=dep, lag=4, type='conj', data=d)
 # Step 2 - prior customization
 OPT = gretl.Bundle()
 OPT['p_mean'] = 0
-gretl.BVAR_sigma_prior(mod=model, prior_type='AR')
-gretl.BVAR_alpha_prior(mod=model, prior_type='Minn', prior_opt=OPT)
+gretl.BVAR_sigma_prior(mod=model, prior_type='AR', data=d)
+gretl.BVAR_alpha_prior(mod=model, prior_type='Minn',
+                       prior_opt=OPT, data=d)
 
 # Step 3 - posterior simulation
 gretl.set('seed', 1234)
-res = gretl.BVAR_posterior(mod=model, wat='all', opt=gretl.Bundle(iter=10000))
+res = gretl.BVAR_posterior(mod=model, wat='all',
+                           opt=gretl.Bundle(iter=10000), data=d)
 res.print(tree=True)
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}\index{Bundle()}\index{show\_functions()}%
 \index{BVAR\_posterior()}\index{BVAR\_setup()}\index{BVAR\_sigma\_prior()}

@@ -20,12 +20,12 @@ def run_example():
   gdp_coint = gdp.coint(order=0, depvar='aus', indepvars='usa', nc=True, verbose=True)      # (13.7-13.8)
   print(f'tau = {gdp_coint["test"]:.3f}')
 
-  EC_au = gretl.ols('aus usa', simple=True).fit()
+  EC_au = gretl.ols(['aus', 'usa'], simple=True, data=gdp).fit()
   EC_au.save_uhat(name='EC')
   print(EC_au)
 
-  VEC_a = gretl.ols('diff(aus) const EC(-1)', simple=True).fit()                            # (13.9)
-  VEC_u = gretl.ols('diff(usa) const EC(-1)', simple=True).fit()
+  VEC_a = gretl.ols('diff(aus) const EC(-1)', simple=True, data=gdp).fit()                            # (13.9)
+  VEC_u = gretl.ols('diff(usa) const EC(-1)', simple=True, data=gdp).fit()
   print(VEC_a)
   print(VEC_u)
 
@@ -37,7 +37,7 @@ def run_example():
   fred_coint = fred.coint(depvar='c', indepvars='y', order=1, verbose=True)                 # (13.10)
   print(f'tau = {fred_coint["test"]:.3f}')
 
-  var1 = gretl.var(order=1, ylist='diff(c) diff(y)').fit()
+  var1 = gretl.var(order=1, ylist='diff(c) diff(y)', data=fred).fit()
   print(var1)
 
 if __name__ == "__main__":

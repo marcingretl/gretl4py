@@ -28,16 +28,18 @@ def run_example():
     # Run Bayesian Averaging of Classical Estimates (BACE).
     result = gretl.BACE(
         "psechoice",
-        "2..14",
+        list(range(2, 15)),
         gretl.Bundle(model_type="probit"),
+        data=d,
     )
 
     # Equivalent keyword-based call:
     #
     # result = gretl.BACE(
     #     Y="psechoice",
-    #     X_list="2..14",
+    #     X_list=list(range(2, 15)),
     #     Options=gretl.Bundle(model_type="probit"),
+    #     data=d,
     # )
 
     elapsed = gretl.get_accessor("$stopwatch")

@@ -22,9 +22,9 @@ def run_example():
     print("\n12.1. Stationary and Nonstationary Variables")
     print("Table 12.1")
     usa.sample('1984:2', '1996:4')
-    gretl.summary(simple=True)
+    usa.summary(simple=True)
     usa.sample('1997:1', '2009:4')
-    gretl.summary(simple=True)
+    usa.summary(simple=True)
     usa.sample(full=True)
 
     ############################################
@@ -32,7 +32,7 @@ def run_example():
     ############################################
     print("\n12.2. Spurious Regression")
     spurious.set_as_default()
-    SP = gretl.ols('rw1 const rw2', simple=True).fit()
+    SP = gretl.ols(['rw1', 'const', 'rw2'], simple=True, data=spurious).fit()
     print(SP)
 
     ############################################

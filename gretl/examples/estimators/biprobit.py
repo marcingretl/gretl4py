@@ -14,8 +14,8 @@ def run_example():
 
     # Print covariance matrix.
     m = gretl.biprobit(
-        "anydrg cardhldr const age avgexp ; "
-        "const age income ownrent selfempl",
+        [["anydrg", "cardhldr", "const", "age", "avgexp"],
+         ["const", "age", "income", "ownrent", "selfempl"]],
         vcv=True,
         data=d1,
     ).fit()
@@ -23,8 +23,8 @@ def run_example():
 
     # Compute robust covariance matrix.
     m = gretl.biprobit(
-        "anydrg cardhldr const age avgexp ; "
-        "const age income ownrent selfempl",
+        [["anydrg", "cardhldr", "const", "age", "avgexp"],
+         ["const", "age", "income", "ownrent", "selfempl"]],
         robust=True,
         data=d1,
     ).fit()
@@ -32,8 +32,8 @@ def run_example():
 
     # Use the outer product of gradients (OPG).
     m = gretl.biprobit(
-        "anydrg cardhldr const age avgexp ; "
-        "const age income ownrent selfempl",
+        [["anydrg", "cardhldr", "const", "age", "avgexp"],
+         ["const", "age", "income", "ownrent", "selfempl"]],
         opg=True,
         data=d1,
     ).fit()
@@ -41,8 +41,8 @@ def run_example():
 
     # Save fitted latent indices.
     m = gretl.biprobit(
-        "anydrg cardhldr const age avgexp ; "
-        "const age income ownrent selfempl",
+        [["anydrg", "cardhldr", "const", "age", "avgexp"],
+         ["const", "age", "income", "ownrent", "selfempl"]],
         save_xbeta=True,
         data=d1,
     ).fit()
@@ -51,8 +51,8 @@ def run_example():
 
     # Display verbose estimation output.
     m = gretl.biprobit(
-        "anydrg cardhldr const age avgexp ; "
-        "const age income ownrent selfempl",
+        [["anydrg", "cardhldr", "const", "age", "avgexp"],
+         ["const", "age", "income", "ownrent", "selfempl"]],
         verbose=True,
         data=d1,
     ).fit()

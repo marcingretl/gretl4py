@@ -20,24 +20,26 @@ def run_example():
     djclose = gretl.get_data("djclose.gdt")
 
     # Construct log returns: 100 * log-difference
-    djclose.new_series("rr = 100*ldiff(djclose)")
+    djclose.ldiff("djclose")
+    djclose.new_series("rr", "100 * ld_djclose")
 
     # ------------------------------------------------------------
     # GIG workflow: structured estimation API
     # ------------------------------------------------------------
     # Setup GARCH model object (no mean regressors)
-    gig_model = gretl.gig_setup("rr")
+    gig_model = gretl.gig_setup("rr", data=djclose)
 
     # Estimate model
-    gretl.gig_estimate(gig_model)
-    gretl.gig_plot(gig_model)
+    gretl.gig_estimate(gig_model, data=djclose)
+    gretl.gig_plot(gig_model, data=djclose)
 
     # ------------------------------------------------------------
     # Native gretl GARCH comparison
     # ------------------------------------------------------------
     # Standard GARCH(1,1) with Normal errors
     native_model = gretl.garch(
-        "1 1 ; rr",
+        [[1, 1], ["rr"]],
+        data=djclose,
         nc=True,      # no constant in mean equation
         robust=True,  # robust covariance estimation
     ).fit()

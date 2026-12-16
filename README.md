@@ -411,7 +411,7 @@ gretl/examples/packages/
 The repository also contains a combined package demonstration in:
 
 ```text
-demo/packages.py
+demo/stable/packages.py
 ```
 
 These examples are intended to show not only how a package is loaded, but also how

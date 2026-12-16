@@ -43,7 +43,7 @@ def run_example():
     d = gretl.get_data("mroz87.gdt", quiet=True)
 
     # Covariates for labor force participation model
-    X = "KL6 WA WE HA HE HW MTR UN CIT AX"
+    X = ["KL6", "WA", "WE", "HA", "HE", "HW", "MTR", "UN", "CIT", "AX"]
 
     # ------------------------------------------------------------
     # Model specification
@@ -58,8 +58,9 @@ def run_example():
     options["seed"] = 1_234_567
 
     # use MPI if available
-    if gretl.about()["sysinfo"]["mpi"]:
-        options["mpi"] = gretl.about()["sysinfo"]["ncores"]
+    sysinfo = gretl.about()["sysinfo"]
+    if sysinfo["mpi"]:
+        options["mpi"] = sysinfo["ncores"]
     else:
         options["mpi"] = 1
 
@@ -75,6 +76,7 @@ def run_example():
         n_iter,
         burn_in,
         options,
+        data=d,
     )
 
     print_timer()

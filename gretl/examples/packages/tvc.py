@@ -38,6 +38,7 @@ def run_example():
         "dU",
         L,
         plt=True,
+        data=d,
     )
 
     # Alternative specification with scaling ratios:
@@ -47,6 +48,7 @@ def run_example():
     #     L,
     #     ratios=gretl.Matrix([1, 0.8]),
     #     plt=True,
+    #     data=d,
     # )
 
     # ------------------------------------------------------------

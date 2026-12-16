@@ -5,7 +5,8 @@ def run_example():
     # Load dataset.
     d1 = gretl.get_data("mroz87.gdt")
 
-    formula = "WW const AX WE CIT ; LFP const WA FAMINC WE"
+    formula = [["WW", "const", "AX", "WE", "CIT"],
+               ["LFP", "const", "WA", "FAMINC", "WE"]]
 
     # Estimate Heckman selection model.
     m = gretl.heckit(formula, data=d1).fit()

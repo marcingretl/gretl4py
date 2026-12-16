@@ -36,12 +36,16 @@ def summary_res(res_gretl: gretl.Model, res_sm, const_pos="first", drop_last=Fal
     if const_pos not in ("first", "last"):
         raise RuntimeError("const_pos takes 'first' or 'last' only")
 
+    if const_pos == 'last':
+        sm_params = np.r_[sm_params[-1], sm_params[:-1]]
+        sm_bse = np.r_[sm_bse[-1], sm_bse[:-1]]
+
     res_coeff = gretl.Matrix(rows, 2)
     res_stderr = gretl.Matrix(rows, 2)
 
     # gretl
-    res_coeff.numpy_view[:, 1] = res_gretl.coeff.numpy_view[:, 0]
-    res_stderr.numpy_view[:, 1] = res_gretl.stderr.numpy_view[:, 0]
+    res_coeff.numpy_view[:, 1] = res_gretl.coeff.numpy_view.ravel()
+    res_stderr.numpy_view[:, 1] = res_gretl.stderr.numpy_view.ravel()
 
     # statsmodels
     res_coeff.numpy_view[:, 0] = sm_params

@@ -174,11 +174,28 @@ sample script can be executed using \pythcode{pkg.run_sample()}.
 A native parameter list determines the order of positional arguments and
 the names of keyword arguments. Positional and keyword arguments can be
 mixed, provided that no parameter receives two values. Keywords are often
-preferable for long econometric specifications. The wrapper reserves
-\pythcode{data}, \pythcode{quiet} and \pythcode{silent}; these are not
-passed as native function arguments. In particular,
-\pythcode{quiet=True} suppresses captured textual output from the wrapper
-rather than changing the package's own native verbosity parameter.
+preferable for long econometric specifications.
+
+\subsubsection{Function arguments and execution context}
+The exported Python callables accept \pythcode{*args} and
+\pythcode{**kwargs}. For example, these two calls to the installed
+\texttt{criteria} package supply identical native arguments:
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+pkg = gretl.include("criteria")
+a = gretl.criteria(100.0, 50, 3)
+b = gretl.criteria(100.0, k=3, n=50)
+\end{lstlisting}
+Native parameter names are case-sensitive. The keywords
+\pythcode{data}, \pythcode{quiet} and \pythcode{silent} also have
+special meanings in the Python wrapper, regardless of whether the native
+function declares such parameters. They select the dataset and control
+printing of captured output, respectively. Neither
+\pythcode{show_functions()} nor \pythcode{show_signatures()} lists these
+wrapper controls unless the corresponding name is itself a native
+parameter. For exact semantics, including name collisions, see
+Section~\ref{sec:package_control_keywords}.
 
 \subsubsection{Working with Python objects}
 
@@ -280,7 +297,7 @@ placing its results in Python's native model hierarchy. For comparison,
 \gretlpy also provides the native GARCH estimator:
 
 \begin{lstlisting}[style=pythonstylefoot]
-native = gretl.garch([["1", "1"], ["rr"]], data=d,
+native = gretl.garch([[1, 1], ["rr"]], data=d,
                     nc=True, robust=True).fit()
 print(native)
 \end{lstlisting}
@@ -315,8 +332,28 @@ gretl.set("seed", 1000000)
 
 result = gretl.BMA(Y="GDP_growth", X_list=list(range(2, 14)),
                    data=d, Options=options)
-print(result)
+gretl.BMA_Print(result, data=d)
 \end{lstlisting}
+
+The reporting function has a native signature of the form
+\gretlcmd{BMA_Print(bundle *MODEL)}. Although no dataset parameter
+appears in that signature, the reporting code uses the native dataset
+when reconstructing lists of variables from the result bundle.
+Passing \pythcode{data=d} to both calls therefore ensures that the
+series IDs refer to the same dataset. The wrapper does not retain the
+selected dataset as the default for subsequent calls, and a result
+bundle does not necessarily carry its original execution context.
+This matters particularly when several datasets are open at once.
+
+For example, the reporting call can also be expressed using a native
+parameter name and a dictionary of wrapper controls:
+\begin{lstlisting}[style=pythonstylefoot]
+controls = {"data": d, "quiet": True}
+gretl.BMA_Print(MODEL=result, **controls)
+\end{lstlisting}
+Here the native parameter \pythcode{MODEL} is supplied by name,
+while the dictionary is expanded into Python keyword arguments.
+The wrapper suppresses its captured text for this second call.
 
 The function name, option keys and meaning of the returned members are
 specific to \texttt{BMA}; they are not general keywords imposed by

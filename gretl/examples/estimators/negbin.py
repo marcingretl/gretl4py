@@ -5,10 +5,10 @@ def run_example():
     # Load dataset.
     d1 = gretl.get_data("rac3d.gdt")
 
-    # Different ways to specify negative binomial model.
-    m1 = gretl.negbin("DVISITS ~ const + SEX + AGE", data=d1).fit()
-    m2 = gretl.negbin("DVISITS const SEX AGE", data=d1).fit()
-    m3 = gretl.negbin("13 0 1 2", data=d1).fit()
+    # Specify negative binomial model using series names, a formula string, or series IDs.
+    m1 = gretl.negbin(["DVISITS", "const", "SEX", "AGE"], data=d1).fit()
+    m2 = gretl.negbin("DVISITS ~ const + SEX + AGE", data=d1).fit()
+    m3 = gretl.negbin([13, 0, 1, 2], data=d1).fit()
 
     print(m1)
     print(m2)
@@ -16,7 +16,7 @@ def run_example():
 
     # Use NegBin type 1 specification.
     m = gretl.negbin(
-        "DVISITS ~ const + SEX + AGE",
+        ["DVISITS", "const", "SEX", "AGE"],
         model1=True,
         data=d1,
     ).fit()
@@ -24,7 +24,7 @@ def run_example():
 
     # Compute robust covariance matrix.
     m = gretl.negbin(
-        "DVISITS ~ const + SEX + AGE",
+        ["DVISITS", "const", "SEX", "AGE"],
         robust=True,
         data=d1,
     ).fit()
@@ -32,7 +32,7 @@ def run_example():
 
     # Use the outer product of gradients (OPG).
     m = gretl.negbin(
-        "DVISITS ~ const + SEX + AGE",
+        ["DVISITS", "const", "SEX", "AGE"],
         opg=True,
         data=d1,
     ).fit()
@@ -40,7 +40,7 @@ def run_example():
 
     # Print covariance matrix.
     m = gretl.negbin(
-        "DVISITS ~ const + SEX + AGE",
+        ["DVISITS", "const", "SEX", "AGE"],
         vcv=True,
         data=d1,
     ).fit()
@@ -48,7 +48,7 @@ def run_example():
 
     # Display verbose estimation output.
     m = gretl.negbin(
-        "DVISITS ~ const + SEX + AGE",
+        ["DVISITS", "const", "SEX", "AGE"],
         verbose=True,
         data=d1,
     ).fit()

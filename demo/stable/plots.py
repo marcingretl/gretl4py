@@ -5,8 +5,8 @@ d1 = gretl.get_data("bjg")
 d2 = gretl.get_data("denmark")
 
 m1 = gretl.arima(depvar="lg", order=(1,1,1,), data=d1).fit()
-m2 = gretl.ols("1 0 2", data=d1).fit()
-m3 = gretl.var(4, "IDE IBO LRY LRM", data=d2).fit()
+m2 = gretl.ols([1, 0, 2], data=d1).fit()
+m3 = gretl.var(4, ["IDE", "IBO", "LRY", "LRM"], data=d2).fit()
 
 m1.plot.fitted_actual('lg')
 m1.plot.residuals()

@@ -18,19 +18,20 @@ d.rename('LHUR', 'unemp')
 X = ['unemp', 'infl']
 Z = ['const']
 
-Mod = gretl.SVAR_setup(type_string='C', lY=X, lX=Z, varorder=3)
+Mod = gretl.SVAR_setup(type_string='C', lY=X, lX=Z,
+                       varorder=3, data=d)
 Mod['horizon'] = 36
-gretl.SVAR_restrict(b=Mod, code='C', rR=1, c=2)
+gretl.SVAR_restrict(b=Mod, code='C', rR=1, c=2, data=d)
 
 gretl.set('stopwatch')
-gretl.SVAR_estimate(obj=Mod)
+gretl.SVAR_estimate(obj=Mod, data=d)
 print(f"Time (Cmodel) = {gretl.get_accessor('$stopwatch'):.2g}")
 
-fevdmat = gretl.FEVD(SVARobj=Mod)
+fevdmat = gretl.FEVD(SVARobj=Mod, data=d)
 print(fevdmat)
 
 gretl.set('stopwatch')
-bfail = gretl.SVAR_boot(obj=Mod, rep=1024, alpha=0.90)
+bfail = gretl.SVAR_boot(obj=Mod, rep=1024, alpha=0.90, data=d)
 print(f"Number of failed bootstrap iterations = {int(bfail):d}, "
 f"Time (bootstrap) = {gretl.get_accessor('$stopwatch'):.2g}")
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}\index{show\_functions()}%
@@ -55,7 +56,7 @@ tvc.show_functions()
 d = gretl.get_data('OkunGer.gdt', frompkg='TVC', quiet=True)
 L = ['gGDP', 'intercept']
 
-P = gretl.TVCestimate('dU', L)
+P = gretl.TVCestimate('dU', L, data=d)
 gretl.set('echo', 'on')
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}\index{show\_functions()}%
 \index{TVCestimate()}
