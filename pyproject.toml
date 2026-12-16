@@ -43,11 +43,12 @@ Documentation = "https://gretl.sourceforge.net/gretl4py.html"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["gretl", "gretl.*"]
-exclude = ["**/__pycache__"]
+exclude = ["**/__pycache__", "gretl.tmp", "gretl.tmp.*"]
 
 [tool.setuptools.package-data]
 "gretl" = [
-    "_gretl*",
+    "_gretl*.so",
+    "_gretl*.pyd",
     "_bundled_addons.txt",
     "_gretl4py_addons.py",
     "_gretl4py_classes.py",

@@ -48,8 +48,8 @@ The overall architecture is:
 
 gretl4py provides:
 
-- Econometric estimation, including OLS, weighted and least-absolute-deviation regression, IV/2SLS, maximum likelihood, GMM, quantile regression, regularized regression, and various limited-dependent-variable models.
-- Time-series and multivariate methods, including AR/ARIMA, GARCH-type models, VAR and VECM models, structural VAR functionality, and related tests.
+- Native econometric estimation, including OLS, weighted and least-absolute-deviation regression, IV/2SLS, quantile regression, and various limited-dependent-variable models. General nonlinear least-squares, maximum-likelihood, GMM and system interfaces are preliminary.
+- Time-series and multivariate methods, including AR/ARIMA, GARCH, VAR and VECM models, and related tests.
 - Panel-data methods, including dynamic-panel and instrumental-variable estimators.
 - Mixed-frequency modelling, including MIDAS regression.
 - Econometric tests, covering unit roots, cointegration, heteroskedasticity, autocorrelation, specification, parameter restrictions, structural stability, and other commonly used procedures.
@@ -57,9 +57,9 @@ gretl4py provides:
 - Bundles and other gretl objects, allowing Python code to interact directly with objects used by `libgretl`.
 - NumPy and pandas interoperability, including conversion to NumPy arrays and pandas DataFrames and, where appropriate, zero-copy views of matrix data.
 - gretl's hansl language, allowing Python programs to execute hansl code and exchange user-defined variables with `libgretl`.
-- [gretl function packages](https://packages.gretlconference.org/), making functionality implemented in hansl packages directly usable from Python.
-- LIBSVM-based machine-learning functionality available through gretl.
-- Plotting support integrated with matplotlib.
+- [gretl function packages](https://packages.gretlconference.org/), making specialized methods, including Bayesian model averaging, structural VARs, regularized regression and machine learning, directly usable from Python.
+- MPI-based computations through compatible function packages and native gretl runtimes, without requiring mpi4py.
+- Matplotlib figures from native gretl plots, including model diagnostics and impulse responses, through [gptranslate](https://github.com/marcingretl/gptranslate).
 
 The package is designed to allow users to combine the econometric functionality of gretl with the broader Python ecosystem, including NumPy, pandas, matplotlib, and other scientific and statistical libraries.
 
@@ -118,12 +118,13 @@ environment.
 From outside the source checkout:
 
 ```bash
-python -c "import gretl; print(gretl.__file__); gretl.about(True)"
+python -c "import gretl; print(gretl.__file__); gretl.about(1)"
 ```
 
 Check that the imported module and reported runtime paths refer to the intended
 installation. The bundled plotting translator (`gp-executor`) is initialized
-on import; a separate gnuplot installation is not needed. A successful import
+on import; a separate gnuplot installation is not needed for supported plot
+specifications. A successful import
 alone does not verify all native plugins, graphical backends or MPI support.
 
 For platform-specific requirements and distributions, see the
@@ -138,19 +139,18 @@ A typical gretl4py workflow consists of loading a dataset, estimating a model, a
 ```python
 import gretl
 
-data = gretl.get_data("bjg.gdt")
-
-model = gretl.ols(
-    [1, 0, 2],
-    data=data
-).fit()
+data = gretl.get_data("denmark.gdt", quiet=True)
+model = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"],
+                  data=data, quiet=True).fit()
 
 print(model)
 ```
 
-The exact estimator interface depends on the model being estimated. The `gretl`
-module exposes both high-level estimator functions and corresponding gretl model
-objects.
+The model estimates a money-demand equation using the Danish dataset distributed
+with gretl. The list specifies the dependent variable followed by the regressors;
+`const` denotes the intercept. Python lists of series names or IDs are preferred
+where supported. Estimators may also accept formula strings or native gretl
+specifications. Passing `data=` explicitly avoids dependence on the default dataset.
 
 ---
 
@@ -198,7 +198,8 @@ The `gretl.Matrix` class provides a Python interface to gretl's native matrix ob
 Matrices support:
 
 - Python-style indexing and slicing;
-- matrix operations;
+- real and complex matrix arithmetic, including element-wise operations and
+  matrix multiplication with `@`;
 - row and column names;
 - conversion to NumPy;
 - conversion to pandas;
@@ -251,9 +252,15 @@ the available estimators include:
 - dynamic-panel estimators
 - MIDAS regression
 - VAR and VECM
-- structural VAR models
-- regularized regression, including LASSO, Ridge and Elastic Net
-- maximum-likelihood and GMM-based estimation
+- general nonlinear least squares, maximum likelihood, GMM and system estimation
+  (preliminary interfaces)
+
+Additional methods, such as structural VARs (`SVAR`) and regularized regression
+(`regls`, including LASSO, Ridge and Elastic Net), are available through gretl
+function packages rather than native estimator factories. See the Function
+packages section below. The preliminary general estimation interfaces (`nls()`,
+`mle()`, `gmm()` and `system()`) are distinct from specialized estimators such as
+MIDAS and dynamic-panel GMM.
 
 The resulting objects are instances of gretl4py model classes and provide access to
 estimation results, coefficients, covariance matrices, residuals, fitted values,
@@ -264,9 +271,9 @@ For example:
 ```python
 import gretl
 
-data = gretl.get_data("bjg.gdt")
-
-model = gretl.ols([1, 0, 2], data=data).fit()
+data = gretl.get_data("denmark.gdt", quiet=True)
+model = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"],
+                  data=data, quiet=True).fit()
 
 print(model.coeff)
 print(model.vcv)
@@ -275,6 +282,15 @@ print(model.vcv)
 The available methods depend on the particular model class. For example, VAR and VECM
 models provide functionality specific to multivariate time-series analysis,
 including impulse-response analysis.
+
+### Forecasting
+
+For supported models, `model.fcast()` returns a pair containing the forecast
+results and an optional Matplotlib Figure. The usual numerical result is a
+`gretl.Bundle`, with the forecast matrix under `"fcast"` and standard errors,
+interval bounds and other metadata when available. For ordered or multinomial
+response models, `all_probs=True` returns a matrix of outcome probabilities
+instead. See the manual for model-specific options and restrictions.
 
 ---
 
@@ -297,7 +313,48 @@ These include tests for, among other things:
 - panel-data dependence and specification.
 
 Tests may operate either on a dataset or on a fitted model, depending on the
-particular procedure.
+particular procedure. Use the dedicated test methods documented in the manual;
+the older generic `test()` interfaces are deprecated.
+
+---
+
+## Plotting
+
+gretl4py translates the gnuplot scripts produced by libgretl into Matplotlib
+code using its bundled `gp-executor`. Supported plotting methods return a
+`matplotlib.figure.Figure` that can be customized, displayed or exported.
+Interactive display depends on the Matplotlib backend and its GUI event loop.
+
+For example, the following script generates a joint 95% confidence ellipse and
+exports it as PDF and SVG. On Linux, select the `Agg` backend before importing
+gretl for a non-interactive workflow.
+
+```python
+import gretl
+import matplotlib.pyplot as plt
+
+data = gretl.get_data("denmark.gdt", quiet=True)
+model = gretl.ols(["LRM", "const", "LRY", "IBO", "IDE"],
+                  data=data, quiet=True).fit()
+
+previous = gretl.get_plot_auto_show()
+gretl.set_plot_auto_show(False)
+try:
+    fig = model.plot.confidence_ellipse("LRY", "IBO", alpha=0.05)
+    try:
+        fig.savefig("confidence_ellipse.pdf", bbox_inches="tight")
+        fig.savefig("confidence_ellipse.svg", bbox_inches="tight")
+    finally:
+        plt.close(fig)
+finally:
+    gretl.set_plot_auto_show(previous)
+```
+
+Automatic figure display and the printing of estimation results are independent.
+For interactive use, select an appropriate backend and allow its event loop to
+run (for example, with `plt.show()`). Existing gnuplot scripts can also be
+rendered with `gretl.run_gnuplot()`; not every gnuplot feature is supported.
+The manual contains examples of dataset, matrix, model and package plots.
 
 ---
 
@@ -335,12 +392,13 @@ module. For example:
 ```python
 import gretl
 
+# BMA must already be installed (see above).
 bma = gretl.include("BMA")
 
 data = gretl.get_data("FLS_41t72.gdt", frompkg="BMA")
 
 opt = gretl.Bundle()
-opt["Nrep"] = 10**5
+opt["Nrep"] = 1000  # illustrative run, not a substantive empirical analysis
 opt["model_prior"] = "binomial"
 opt["Nrank"] = 5
 
@@ -352,8 +410,14 @@ result = gretl.BMA(
     Options=opt
 )
 
-gretl.BMA_Print(result)
+gretl.BMA_Print(result, data=data)
 ```
+
+The same dataset is supplied to estimation and reporting: the result bundle may
+contain series IDs that must be resolved against the original dataset. The `data=`
+keyword selects the dataset for the current call without changing the default.
+The wrapper also accepts `quiet=True` or `silent=True` to suppress printing of
+captured native output; these options do not by themselves disable plotting.
 
 Here `list(range(2, 14))` supplies series IDs 2 through 13 directly.
 For new Python code, prefer Python lists of series names or IDs where
@@ -386,9 +450,27 @@ print(gretl.combinations(m.numpy_view, 1))
 This allows package functions to participate naturally in Python workflows while
 retaining the functionality implemented in the original hansl package.
 
+### Virtual bundle members
+
+Bundles can also contain virtual matrices and series defined by hansl
+expressions. These are evaluated on retrieval rather than stored as numerical
+results:
+
+```python
+import gretl
+
+b = gretl.Bundle(X=gretl.Matrix([[1, 2], [3, 4], [5, 6]]),
+                 XX="virtual_matrix:X'X")
+print(b["XX"])
+```
+
+Changing `b["X"]` changes the result of subsequent evaluations of `b["XX"]`.
+Previously retrieved results remain independent. Direct dependencies on other
+virtual members and expressions requiring an external dataset are not supported.
+
 ### Packages demonstrated by gretl4py
 
-The repository currently contains package examples for:
+Examples in the repository illustrate packages such as:
 
 | Package | Main functionality |
 |---|---|
@@ -458,10 +540,14 @@ numpy_array = matrix.to_numpy()
 numpy_view = matrix.numpy_view
 
 dataframe = matrix.to_pandas()
+dataframe_view = matrix.to_pandas(view=True)  # or matrix.pandas_view
 ```
 
-`to_numpy()` and `to_pandas()` create independent objects. In contrast, `numpy_view`
-exposes the underlying matrix storage directly and therefore avoids a data copy.
+`to_numpy()` and `to_pandas()` (with its default `view=False`) create independent
+copies. In contrast, `numpy_view` exposes the underlying matrix storage directly
+without copying. The pandas view interface uses a NumPy view when possible, but
+pandas does not guarantee that subsequent operations or assignments will retain
+shared storage. Consult the manual for ownership and lifetime considerations.
 
 Datasets can be converted to pandas DataFrames with:
 
@@ -589,7 +675,18 @@ user-defined variables, hansl interoperability, forecasting, VAR/VECM functional
 function packages, filters, nonlinear models, and other gretl4py features.
 
 The examples and demonstrations are often the best starting point for seeing how a
-particular feature is intended to be used.
+particular feature is intended to be used. The `demo/stable/` directory contains
+maintained demonstrations; `demo/unstable/` contains work in progress, and
+`demo/diagnostics/` contains diagnostic scripts.
+
+### Performance benchmarks
+
+The `demo/speed/` directory contains reproducible benchmark scripts for ARMA,
+ARIMA, probit and matrix operations. They compare selected workloads against
+statsmodels or NumPy. Some scripts require generated input files; follow the
+README in that directory. Run the benchmarks using the installed package and
+comparable numerical settings. Timings depend on the machine, BLAS implementation,
+thread configuration and estimator convergence; they are not universal speedups.
 
 ---
 
@@ -626,7 +723,7 @@ The MPI runtime itself is platform-dependent:
   MPI libraries and the worker must match the target architecture.
 
 The launcher is normally selected during initialization. Inspect
-`gretl.about(True)` and `gretl.about()["sysinfo"]["mpi"]`, or select a compatible
+`gretl.about(1)` and `gretl.about()["sysinfo"]["mpi"]`, or select a compatible
 launcher with `gretl.set_mpi_launcher(path)`. This does not change the MPI library
 used by the worker. Package-level parallel computation does not require mpi4py.
 
@@ -680,7 +777,10 @@ The main documentation is available at:
 The current PDF documentation is available from the
 [SourceForge files area](https://sourceforge.net/projects/gretl/files/gretl4py/gretl4py.pdf/download).
 
-The documentation is actively evolving alongside the Python API.
+The manual includes installation and build instructions, API signatures,
+econometric examples, statistical tests, function packages, MPI and plotting.
+Reference plots and numerical tables can be reproduced from the installed
+package using `make figures` in `doc/` on Linux. See `doc/figures/README.md`.
 
 The source code, examples, demonstrations, and development history are available in
 the [gretl4py repository](https://sourceforge.net/p/gretl/gretl4py/).
@@ -699,9 +799,12 @@ licenses. See the accompanying license files and the gretl documentation for det
 
 ## Development status
 
-gretl4py is under active development. The Python interface continues to evolve as
-more of the functionality provided by `libgretl` is exposed through a native Python
-API.
+gretl4py is under active development. Release 0.70 consolidates the Python
+interface, examples and documentation and introduces three major changes
+relative to the previous public release (0.63): MPI support, a new plotting
+infrastructure based on gp-executor and Matplotlib, and an exclusively
+Meson/Ninja-based native build system. The general NLS, MLE, GMM and
+system-estimation interfaces remain preliminary.
 
 The project aims to keep the Python interface consistent and Pythonic while retaining
 close correspondence with gretl's established econometric functionality.

@@ -430,8 +430,10 @@ The \classpymatrix provides the following public attributes:
 \begin{lstlisting}[style=pythonstylefoot]
 .pandas_view -> pandas.core.frame.DataFrame
 \end{lstlisting}
-\generaldesc{This property is equivalent to
-	\pythcode{A.to_pandas(view=True)} for matrix \pythcode{A}.
+\generaldesc{For matrix \pythcode{A}, the equivalent call is:
+
+	\pythcode{A.to_pandas(view=True)}.
+
 	It constructs a \pythcode{pandas.DataFrame} using a NumPy
 	view of the underlying matrix data when possible, preserving
 	the original row and column dimensions and any available

@@ -47,11 +47,13 @@ series. In the variable groups, integers still identify dataset series.
 The examples below prefer Python lists of series names or IDs,
 with an explicit dataset argument. String specifications remain useful
 for specialized native syntax, such as MIDAS and dynamic-panel GMM.
-The examples cover the native estimators documented for release 0.7.%
+The examples cover the native estimators documented for release 0.70.%
 \footnote{By ``native'' we mean an estimator implemented directly
 	in \lgretl, as opposed to econometric methods (estimators,
 	tests, etc.) available as contributed packages
 	(see Section~\ref{sec:classpypackage}).}
+Run each listing to obtain the numerical output for the installed version;
+\pythcode{print(m)} displays the fitted model summary.
 
 All these factories return model objects without estimating them.
 The general interfaces \pythcode{nls()}, \pythcode{mle()},
@@ -69,8 +71,7 @@ The other examples assume that the indicated dataset is available to
 \gretlfpycmd{ar()}%
 \index{get\_data()}
 \estdesc{To perform the generalized Cochrane-Orcutt iterative
-	procedure, the following minimal code snippet can be used.
-	The corresponding results are presented in Figure~\ref{fig:ar_results}.}
+	procedure, the following minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -81,15 +82,13 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/ar.py'} for details.}
 
-\examplefig{ar}{\label{fig:ar_results}}
 
 \gretlfpycmd{ar1()}%
 \index{get\_data()}
 \estdesc{To perform feasible GLS estimates for a model in
 	which the error term is assumed to follow a first-order
 	autoregressive process, the following minimal code snippet
-	can be used. The corresponding results are presented
-	in Figure~\ref{fig:ar1_results}.}
+	can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
   
@@ -99,7 +98,6 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/ar1.py'} for details.}
 
-\examplefig{ar1}{\label{fig:ar1_results}}
 
 \gretlfpycmd{arima()}%
 \index{get\_data()}
@@ -114,13 +112,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/arima.py'} for details.}
 
-\examplefig{arima}{\label{fig:arima_results}}
 
 \gretlfpycmd{biprobit()}%
 \index{get\_data()}
 \estdesc{To perform bivariate probit model estimation,
-	the following minimal code snippet can be used. The
-	corresponding results are presented in Figure~\ref{fig:biprobit_results}.}
+	the following minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -134,14 +130,12 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/biprobit.py'} for details.}
 
-\examplefig{biprobit}{\label{fig:biprobit_results}}
 
 \gretlfpycmd{dpanel()}%
 \index{get\_data()}
 \estdesc{Carries out estimation of dynamic panel data models
 	(that is, panel models including one or more lags of the
-	dependent variable) using either the GMM-DIF or GMM-SYS method.
-	The corresponding results are presented in Figure~\ref{fig:dpanel_results}.}
+	dependent variable) using either the GMM-DIF or GMM-SYS method.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -153,13 +147,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/dpanel.py'} for details.}
 
-\examplefig{dpanel}{\label{fig:dpanel_results}}
 
 \gretlfpycmd{duration()}%
 \index{get\_data()}
 \estdesc{To perform duration model estimation, the following
-	minimal code snippet can be used. The corresponding
-	results are presented in Figure~\ref{fig:duration_results}.}
+	minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -169,13 +161,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/duration.py'} for details.}
 
-\examplefig{duration}{\label{fig:duration_results}}
 
 \gretlfpycmd{garch()}%
 \index{get\_data()}
 \estdesc{To perform $GARCH(1,1)$ model estimation, the
-	following minimal code snippet can be used. The corresponding
-	results are presented in Figure~\ref{fig:garch_results}.}
+	following minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -185,13 +175,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/garch.py'} for details.}
 
-\examplefig{garch}{\label{fig:garch_results}}
 
 \gretlfpycmd{heckit()}%
 \index{get\_data()}
 \estdesc{To perform Heckman-type selection model estimation,
-	the following minimal code snippet can be used. The corresponding
-	results are presented in Figure~\ref{fig:heckit_results}.}
+	the following minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -202,14 +190,12 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/heckit.py'} for details.}
 
-\examplefig{heckit}{\label{fig:heckit_results}}
 
 \gretlfpycmd{hsk()}%
 \index{get\_data()}
 \estdesc{This is applicable where heteroskedasticity is present
 	in the form of an unknown function of the regressors which
-	can be approximated by a quadratic relationship. The corresponding
-	results are presented in Figure~\ref{fig:hsk_results}.}
+	can be approximated by a quadratic relationship.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -219,12 +205,10 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/hsk.py'} for details.}
 
-\examplefig{hsk}{\label{fig:hsk_results}}
 
 \gretlfpycmd{intreg()}%
 \index{get\_data()}
-\estdesc{Estimates an interval regression model. The corresponding
-	results are presented in Figure~\ref{fig:intreg_results}.}
+\estdesc{Estimates an interval regression model.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -247,15 +231,13 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/intreg.py'} for details.}
 
-\examplefig{intreg}{\label{fig:intreg_results}}
 
 \gretlfpycmd{lad()}%
 \index{get\_data()}
 \estdesc{To calculate a regression that minimizes the sum
 	of the absolute deviations of the observed from the fitted
 	values of the dependent variable, the following minimal code
-	snippet can be used. The corresponding results are
-	presented in Figure~\ref{fig:lad_results}.}
+	snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -265,13 +247,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/lad.py'} for details.}
 
-\examplefig{lad}{\label{fig:lad_results}}
 
 \gretlfpycmd{logistic()}%
 \index{get\_data()}
 \estdesc{To perform Logistic regression estimation, the
-	following minimal code snippet can be used. The corresponding
-	results are presented in Figure~\ref{fig:logistic_results}.}
+	following minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -281,13 +261,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/logistic.py'} for details.}
 
-\examplefig{logistic}{\label{fig:logistic_results}}
 
 \gretlfpycmd{logit()}%
 \index{get\_data()}
 \estdesc{To perform logit regression estimation, the following
-	minimal code snippet can be used. The corresponding
-	results are presented in Figure~\ref{fig:logit_results}.}
+	minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -297,13 +275,12 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/logit.py'} for details.}
 
-\examplefig{logit}{\label{fig:logit_results}}
 
 \gretlfpycmd{midasreg()}%
 \index{get\_data()}
 \estdesc{Carries out least-squares estimation (either NLS or OLS,
 	depending on the specification) of a MIDAS (Mixed Data Sampling)
-	model. The corresponding results are presented in Figure~\ref{fig:midasreg_results}.}
+	model.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -319,14 +296,12 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/midasreg.py'} for details.}
 
-\examplefig{midasreg}{\label{fig:midasreg_results}}
 
 \gretlfpycmd{mpols()}%
 \index{get\_data()}
 \estdesc{To perform multiple precision floating-point
 	arithmetic OLS estimation, the following minimal code
-	snippet can be used. The corresponding results are presented
-	in Figure~\ref{fig:mpols_results}.}
+	snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -336,13 +311,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/mpols.py'} for details.}
 
-\examplefig{mpols}{\label{fig:mpols_results}}
 
 \gretlfpycmd{negbin()}%
 \index{get\_data()}
 \estdesc{To perform Negative Binomial model estimation,
-	the following minimal code snippet can be used. The
-	corresponding results are presented in Figure~\ref{fig:negbin_results}.}
+	the following minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -352,13 +325,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/negbin.py'} for details.}
 
-\examplefig{negbin}{\label{fig:negbin_results}}
 
 \gretlfpycmd{ols()}%
 \index{get\_data()}
 \estdesc{To perform OLS estimation, the following minimal
-	code snippet can be used. The corresponding results are
-	presented in Figure~\ref{fig:ols_results}.}
+	code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -368,13 +339,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/ols.py'} for details.}
 
-\examplefig{ols}{\label{fig:ols_results}}
 
 \gretlfpycmd{panel()}%
 \index{get\_data()}
 \estdesc{To perform panel model estimation, the following
-	minimal code snippet can be used. The corresponding
-	results are presented in Figure~\ref{fig:panel_results}.}
+	minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -384,13 +353,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/panel.py'} for details.}
 
-\examplefig{panel}{\label{fig:panel_results}}
 
 \gretlfpycmd{poisson()}%
 \index{get\_data()}
 \estdesc{To perform Poisson regression estimation, the
-	following minimal code snippet can be used. The corresponding
-	results are presented in Figure~\ref{fig:poisson_results}.}
+	following minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -400,13 +367,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/poisson.py'} for details.}
 
-\examplefig{poisson}{\label{fig:poisson_results}}
 
 \gretlfpycmd{probit()}%
 \index{get\_data()}
 \estdesc{To perform probit regression estimation, the following
-	minimal code snippet can be used. The corresponding
-	results are presented in Figure~\ref{fig:probit_results}.}
+	minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -416,7 +381,6 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/probit.py'} for details.}
 
-\examplefig{probit}{\label{fig:probit_results}}
 
 \gretlfpycmd{quantreg()}
 \estdesc{Estimate the conditional median of a dependent variable,
@@ -436,8 +400,7 @@ multiple quantiles.}
 \gretlfpycmd{tobit()}%
 \index{get\_data()}
 \estdesc{To estimate a censored regression (Tobit) model, the following
-	minimal code snippet can be used. The corresponding
-	results are presented in Figure~\ref{fig:tobit_results}.}
+	minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -448,14 +411,12 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/tobit.py'} for details.}
 
-\examplefig{tobit}{\label{fig:tobit_results}}
 
 \gretlfpycmd{tsls()}%
 \index{get\_data()}
 \estdesc{To perform Instrumental Variables (IV) estimation
 	using two-stage least squares (TSLS), the following
-	minimal code snippet can be used. The corresponding
-	results are presented in Figure~\ref{fig:tsls_results}.}
+	minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -466,12 +427,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/tsls.py'} for details.}
 
-\examplefig{tsls}{\label{fig:tsls_results}}
 
 \gretlfpycmd{var()}%
 \index{get\_data()}
 \estdesc{Sets up and estimates (using OLS) a vector autoregression
-	(VAR). The corresponding results are presented in Figure~\ref{fig:var_results}.}
+	(VAR).}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -481,12 +441,10 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/var.py'} for details.}
 
-\examplefig{var}{\label{fig:var_results}}
 
 \gretlfpycmd{vecm()}%
 \index{get\_data()}
-\estdesc{Sets up and estimates vector error-correction model (VECM).
-	The corresponding results are presented in Figure~\ref{fig:vecm_results}.}
+\estdesc{Sets up and estimates vector error-correction model (VECM).}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -496,13 +454,11 @@ print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/vecm.py'} for details.}
 
-\examplefig{vecm}{\label{fig:vecm_results}}
 
 \gretlfpycmd{wls()}%
 \index{get\_data()}
 \estdesc{To perform weighted least squares (WLS) estimation,
-	the following minimal code snippet can be used. The corresponding
-	results are presented in Figure~\ref{fig:wls_results}.}
+	the following minimal code snippet can be used.}
 \begin{lstlisting}[style=pythonstylefoot]
 import gretl
 
@@ -511,5 +467,3 @@ m = gretl.wls(['year', 'employ', 'const', 'prdefl', 'gnp'], data=d).fit()
 print(m)
 \end{lstlisting}
 \generaldesc{See \texttt{`examples/estimators/wls.py'} for details.}
-
-\examplefig{wls}{\label{fig:wls_results}}

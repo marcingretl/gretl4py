@@ -419,7 +419,11 @@ prepare_mpi = custom_target(
   input: files('scripts/prepare_mpi_runtime.py'),
   output: 'mpi-prepared.stamp',
   command: [python, '@INPUT@'] + mpi_args,
+  # The Windows runtime target may also stage msmpi.dll. Finish it first.
+  depends: prepare_runtime,
   build_by_default: true,
+  # Installed runtime binaries may change outside the Meson build tree.
+  build_always_stale: true,
 )
 
 # Install the MPI artifacts staged for the current platform. Always run the

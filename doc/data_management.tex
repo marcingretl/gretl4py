@@ -50,9 +50,7 @@ function (see \ref{get_data()}). Using this function, data in all
 supported formats may be loaded, and it is the only supported
 interface for dataset loading (that is, direct calls to the
 \classpydataset constructors are not allowed). In the simplest
-case, i.e.\ when a user wants to load a dataset bundled%
-\footnote{All datasets bundled with each \gretlpy distribution
-	are listed~\error{XXX}.}
+case, i.e.\ when a user wants to load a dataset bundled
 with a \gretlpy build, it is sufficient to run the following snippet%
 \footnote{Note that the call \pythcode{gretl.get_data('bjg.gdt')}
 	is equivalent to
@@ -71,9 +69,8 @@ The following functions are designed to load external
 data files into a dictionary compatible with \gretlpy.
 For further details, refer to Section~\ref{sec:data_management_python}.
 
-\noindent Note that the preferred method for loading \texttt{csv}
-files is through either \texttt{attach\_gretl\_data()}
-or \texttt{get\_gretl\_data()}.
+\noindent For CSV files that do not require preprocessing, use
+\pythcode{gretl.get_data()} directly.
 
 \gretlfpycmd{nparray2dict()}
 \estdesc{To load the contents of an existing \pkg{numpy}

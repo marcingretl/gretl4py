@@ -3,8 +3,8 @@
 
 \makeindex
 
-\graphicspath{{png/}}
-\DeclareGraphicsExtensions{.png}
+\graphicspath{{figures/generated/}}
+\DeclareGraphicsExtensions{.pdf,.png}
 
 \hyphenation{libgretl}
 
@@ -75,8 +75,9 @@
 \newcommand{\installpy}{\texttt{install.py}\xspace}
 %\newcommand{\est}[1]{\bigskip\noindent\gretlcmd{#1}\index{#1()}}
 \newcommand{\test}[1]{\gretlcmdf{#1}\index{#1}}
-\newcommand{\estdesc}[1]{\smallskip\begin{minipage}[t]{0.89\columnwidth}%
-	\small#1\end{minipage}\vspace{3pt}}
+\newcommand{\estdesc}[1]{%
+    \par\smallskip\begingroup\small\noindent #1\par\endgroup
+    \nopagebreak[3]\smallskip}
 \newcommand{\noRformula}{%
 	\hspace*{17pt}%
 	\begin{minipage}[t]{0.89\columnwidth}\small%
@@ -84,7 +85,9 @@
 		like formula as outlined in Equation~\ref{eq:Rstyle}.
 		Instead, \pythcode{formula} takes \gretl's default syntax
 		as outlined in Equation~\ref{eq:Gstyle}.\end{minipage}}
-\newcommand{\gretlfpycmd}[1]{\vspace*{10pt}\noindent\protect\textcolor{red}{\pythcode{#1}}\index{#1}}
+\newcommand{\gretlfpycmd}[1]{%
+    \par\addvspace{10pt}\noindent\textcolor{apiblue}{\pythcodeb{#1}}%
+    \index{#1}\par\nopagebreak[3]}
 %\newcommand{\generaldesc}[1]{\hspace*{17pt}\begin{minipage}[t]{0.95\columnwidth}\small#1\end{minipage}}
 \newcommand{\generaldesc}[1]{%
 	% Use a page-breakable paragraph rather than a minipage for long descriptions.
@@ -116,14 +119,7 @@
 \newcommand{\classpymodelb}{\pythcodeb{gretl.Model} \pythcodeb{class}\xspace}
 \newcommand{\classpypackage}{\pythcode{gretl.Package} \pythcode{class}\xspace}
 \newcommand{\classpypackageb}{\pythcodeb{gretl.Package} \pythcodeb{class}\xspace}
-\newcommand{\examplefig}[2]{%
-	\begin{figure}[h!tb]
-		\centering
-		\includegraphics[width=0.6\columnwidth]{examples/#1}
-		\caption[Results of the \texttt{#1()} model estimation.]%
-		{Results of the \gretlfpycmd{#1()} model estimation.}
-		#2 % label
-	\end{figure}}
+
 \newcommand{\seegretlmanual}{see~\citet{gretl_manual}}
 \newcommand{\where}[1]{\hspace*{17pt}\begin{minipage}[t]{0.95\columnwidth}%
 		\footnotesize where #1\end{minipage}}

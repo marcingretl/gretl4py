@@ -3,6 +3,7 @@ PKG = gretl4py
 LATEX     = lualatex
 BIBTEX    = bibtex
 MAKEINDEX = makeindex
+PYTHON   ?= python3
 
 CHAPTERS = \
 	Introduction.tex \
@@ -43,11 +44,15 @@ SUPPORT = \
 	gretlwp.sty \
 	$(PKG).bib
 
-SRCS = $(PKG).tex $(CHAPTERS) $(SOURCES) $(SUPPORT)
+FIGURES = $(wildcard figures/generated/*.pdf figures/generated/*.png)
+
+TABLES = $(wildcard figures/generated/*.tex)
+
+SRCS = $(PKG).tex $(CHAPTERS) $(SOURCES) $(SUPPORT) $(FIGURES) $(TABLES)
 
 PDF = $(PKG).pdf
 
-.PHONY: all rebuild clean distclean
+.PHONY: all rebuild clean distclean figures
 
 all: $(PDF)
 
@@ -64,6 +69,9 @@ rebuild:
 	$(MAKEINDEX) $(PKG)
 	$(LATEX) -halt-on-error -file-line-error $(PKG)
 	$(LATEX) -halt-on-error -file-line-error $(PKG)
+
+figures:
+	$(PYTHON) -P figures/scripts/generate.py
 
 clean:
 	rm -f *.bbl *.blg *.ilg *.ind *.idx *.lof *.log *.out \

@@ -1,0 +1,246 @@
+\section{Statistical tests}\label{sec:statistical_tests}
+
+The native statistical tests in \gretlpy operate directly on
+\pythcode{gretl.Dataset} objects. They use the corresponding
+\lgretl routines and do not require conversion of the data to NumPy
+or the use of an external statistics package. Tests on estimated
+models are discussed separately in Section~\ref{sec:model_testing}.
+For the full set of arguments and options see the dataset reference
+(Section~\ref{sec:classpydataset}) and \citet{gretl_manual}.
+
+\subsection{Selecting a test and retrieving its results}
+
+Table~\ref{tab:dataset_tests_usage} summarizes the native dataset tests.
+The methods are named after the corresponding \gretl commands. The
+applicability of a method depends on the structure and properties of
+the data, not merely on the existence of the method.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Native statistical tests on datasets}
+\label{tab:dataset_tests_usage}
+\begin{tabular}{lp{0.65\linewidth}}
+\hline\hline
+Method & Purpose \\
+\hline
+\pythcode{adf()} & Augmented Dickey--Fuller unit-root test \\
+\pythcode{bds()} & Test of independence and identical distribution (BDS) \\
+\pythcode{coint()} & Engle--Granger cointegration test \\
+\pythcode{corrgm()} & Autocorrelations, partial autocorrelations and Ljung--Box test \\
+\pythcode{difftest()} & Sign, Wilcoxon rank-sum and signed-rank tests \\
+\pythcode{fractint()} & Fractional integration (long memory) \\
+\pythcode{johansen()} & Johansen cointegration rank tests \\
+\pythcode{kpss()} & KPSS stationarity test \\
+\pythcode{levinlin()} & Levin--Lin--Chu panel unit-root test \\
+\pythcode{meantest()} & Equality of means \\
+\pythcode{normtest()} & Normality tests \\
+\pythcode{runs()} & Runs test for randomness \\
+\pythcode{vartest()} & Equality of variances \\
+\hline\hline
+\end{tabular}
+\end{table}
+
+A successful call returns a \pythcode{gretl.Bundle}, or a pair containing
+that bundle and a Matplotlib Figure if graphical output is returned.
+Use the returned objects directly: the historical generic
+\pythcode{test()} interface and the \pythcode{tests} attribute are
+not the recommended interfaces for new applications.
+
+For example, the following code applies the Shapiro--Wilk normality
+test to the series \textit{g} in the supplied dataset \texttt{bjg.gdt}:
+
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+d = gretl.get_data("bjg.gdt")
+r = d.normtest("g", swilk=True, quiet=True)
+print(r["test"], r["pvalue"])
+print(r["summary"])
+\end{lstlisting}\index{normtest()}
+
+The result bundle records the test type, options, captured printed
+output (\pythcode{"summary"}), and the native test statistic and
+p-value (\pythcode{"test"} and \pythcode{"pvalue"}). The shape and
+availability of useful numerical results depend on the procedure.
+Some tests report several statistics, and a single scalar p-value
+need not summarize the entire procedure. Use \pythcode{r.keys()}
+to inspect the returned members and consult the procedure-specific
+output before interpreting them. The \pythcode{"options"} member
+records options passed to the native test interface; it is not a
+complete record of the dataset and sample used in the test.
+
+For a scalar p-value, a test of size $\alpha$ rejects its null
+hypothesis if $p < \alpha$. Failure to reject does not establish
+that the null hypothesis is true. When comparing multiple variables
+or specifications, the choice of hypotheses and the multiplicity
+of tests also matter.
+
+\subsection{Testing differences between samples}
+
+The methods \pythcode{meantest()}, \pythcode{vartest()} and
+\pythcode{difftest()} accept two named series. They also support
+splitting the observations of one series into two groups using a
+binary (0--1) grouping variable; for \pythcode{difftest()} this
+form is available only for the Wilcoxon rank-sum test.
+
+The following example uses the supplied \texttt{ooballot.gdt}
+dataset. The grouping variable is generated directly in the dataset
+using \pythcode{new\_series()}; there is no need to construct two
+separate datasets or introduce missing values manually.
+
+\begin{lstlisting}[style=pythonstylefoot]
+d = gretl.get_data("ooballot.gdt")
+d.new_series("group", "Vote > 1")
+
+r1 = d.meantest("CPI", split_by="group", unequal_vars=True)
+r2 = d.vartest("CPI", split_by="group", robust="median")
+r3 = d.difftest("CPI", split_by="group", rank_sum=True)
+
+for name, r in [("Means", r1), ("Variances", r2),
+                ("Rank sum", r3)]:
+    print(name, r["test"], r["pvalue"])
+\end{lstlisting}\index{meantest()}\index{vartest()}\index{difftest()}
+
+The first call uses the unequal-variance version of the two-sample
+$t$ test. The second uses a median-based robust test of equality of
+variances (Brown--Forsythe). The third compares the two independent
+samples by their ranks; it is not, in general, a test of equality of
+means or medians. An interpretation in terms of a location shift
+requires further assumptions on the distributions.
+
+For matched observations use two series and select an appropriate
+paired test: \pythcode{paired=True} for the means test, or
+\pythcode{signed_rank=True} for the Wilcoxon signed-rank test.
+Do not combine a second series with \pythcode{split_by}; the two
+forms of specifying samples are mutually exclusive. In particular,
+the grouping form is not an interface for paired observations.
+
+\subsection{Unit roots and cointegration}
+
+The ADF and KPSS tests provide complementary evidence about
+persistence in a time series. The ADF null hypothesis is a unit
+root, whereas the KPSS null hypothesis is stationarity around a
+constant (or around a deterministic trend when specified).
+Neither test alone proves the order of integration.
+
+For illustration, consider real money balances and real income
+in the quarterly Danish money demand dataset:
+
+\begin{lstlisting}[style=pythonstylefoot]
+d = gretl.get_data("denmark.gdt")
+variables = ["LRM", "LRY"]
+
+adf = d.adf(4, variables, c=True, test_down="AIC")
+kpss = d.kpss(4, variables)
+print(adf["summary"])
+print(kpss["summary"])
+\end{lstlisting}\index{adf()}\index{kpss()}
+
+Here the initial ADF lag order is four, with automatic reduction
+according to AIC; the KPSS order specifies the Bartlett smoothing
+window, not an autoregressive lag order. The deterministic terms
+and lag choices should be justified for the application. When a
+call covers several series, the printed results provide the
+individual test outcomes; do not interpret a single bundle p-value
+as a joint test of all the variables.
+
+To examine first differences without replacing the original series,
+we can use the native transformation method:
+
+\begin{lstlisting}[style=pythonstylefoot]
+d.diff(variables)
+adf_diff = d.adf(4, ["d_LRM", "d_LRY"], c=True)
+\end{lstlisting}
+
+Alternatively, both the ADF and KPSS methods support the option
+\pythcode{difference=True}, which tests first differences without
+requiring the user to create additional named series.
+
+For variables that are plausibly integrated of order one, we may
+then examine whether a stationary linear combination exists. The
+Engle--Granger procedure tests for cointegration using the
+residuals of a cointegrating regression; the Johansen procedure
+examines the cointegration rank of a VAR system.
+
+\begin{lstlisting}[style=pythonstylefoot]
+eg = d.coint(2, "LRM", ["LRY"])
+jh = d.johansen(2, ["LRM", "LRY"], uc=True)
+print(eg["summary"])
+print(jh["summary"])
+\end{lstlisting}\index{coint()}\index{johansen()}
+
+The order in the Johansen call is the order of the VAR in levels.
+The option \pythcode{uc=True} selects an unrestricted constant.
+The Engle--Granger and Johansen tests have different alternatives
+and need not give identical conclusions. In empirical work, lag
+length, deterministic specification and sample size are important;
+the above choices illustrate the interface, not a substantive
+conclusion about Danish money demand.
+
+For panel data, \pythcode{levinlin()} implements the
+Levin--Lin--Chu test under a common autoregressive coefficient
+assumption. The null hypothesis is that the panel series have
+unit roots, against the alternative of stationarity for all units.
+On a suitable panel dataset \pythcode{panel_data}, the call
+\pythcode{panel_data.levinlin(1, "y")} applies a common lag order
+of one to the series \textit{y}. The method also accepts a vector
+of lag orders for individual units. Check the panel structure,
+including the sample and missing observations, before applying
+panel unit-root tests.\index{levinlin()}
+
+\subsection{Serial dependence and distributional diagnostics}
+
+The correlogram combines numerical and graphical results. For a
+series with sample autocorrelations $\hat\rho_j$, the Ljung--Box
+statistic at lag $h$ is
+\begin{equation}
+ Q(h)=T(T+2)\sum_{j=1}^{h}\frac{\hat\rho_j^2}{T-j},
+\end{equation}
+where \textit{T} is the number of observations. Its null hypothesis
+is that the autocorrelations through lag \textit{h} are jointly zero.
+Absence of autocorrelation does not in general imply independence.
+
+The following code requests a Figure while disabling automatic
+on-screen display. It uses the native difference and correlogram
+methods, and the Figure is saved through the Matplotlib interface.
+
+\begin{lstlisting}[style=pythonstylefoot]
+d = gretl.get_data("denmark.gdt")
+d.diff("LRM")
+
+previous = gretl.get_plot_auto_show()
+gretl.set_plot_auto_show(False)
+try:
+    r, fig = d.corrgm("d_LRM", 8, plot="display")
+    print(r["test"], r["pvalue"])
+    fig.savefig("dataset_correlogram.pdf")
+finally:
+    gretl.set_plot_auto_show(previous)
+\end{lstlisting}\index{corrgm()}
+
+Use \pythcode{plot="none"} to obtain the numerical bundle alone.
+The graphical interface is described in Section~\ref{sec:plotting}.
+
+Other distributional and dependence diagnostics include
+\pythcode{normtest()} (Doornik--Hansen, Shapiro--Wilk, Lilliefors
+or Jarque--Bera), \pythcode{runs()} (signs or signs of changes),
+\pythcode{fractint()} (zero fractional integration order), and
+\pythcode{bds()} (IID against general departures from IID).
+The BDS test reports a matrix of results with one column for each
+embedding dimension from two through the specified order. The first
+row contains statistics and the second row p-values:
+
+\begin{lstlisting}[style=pythonstylefoot]
+d = gretl.get_data("bjg.gdt")
+bds = d.bds(3, "g")
+R = bds["result"]
+print(R[0, :])   # test statistics
+print(R[1, :])   # p-values
+\end{lstlisting}\index{bds()}
+
+The matrix can be manipulated directly via the native Matrix API.
+The BDS test is sensitive to many departures from IID; rejection
+is not by itself evidence for a particular nonlinear model.
+Additional statistical and econometric procedures are available
+through the function-package interface described in
+Section~\ref{sec:gretl_contributed_packages}.

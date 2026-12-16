@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gretl-functions>
+<gretl-function-package name="autoprobe" no-data-ok="true" minver="2026a">
+<author>Test</author>
+<version>1.0</version>
+<date>2026-12-16</date>
+<description>Auto parameter probe</description>
+<help>
+Test auto parameters.
+</help>
+<gretl-function name="auto_probe" type="scalar">
+ <params count="2">
+  <param name="X" type="matrix" auto="true"/>
+  <param name="k" type="scalar" default="7"/>
+ </params>
+<code>if !exists(X)
+  X = {1;2;3}
+endif
+return rows(X)+k
+</code>
+</gretl-function>
+<gretl-function name="auto_gap" type="scalar">
+ <params count="3">
+  <param name="a" type="scalar" default="7"/>
+  <param name="X" type="matrix" auto="true"/>
+  <param name="k" type="scalar" default="9"/>
+ </params>
+<code>if !exists(X)
+  X = {1;2;3}
+endif
+return 100*a+10*rows(X)+k
+</code>
+</gretl-function>
+<gretl-function name="null_probe" type="scalar">
+ <params count="2">
+  <param name="X" type="matrix" optional="true"/>
+  <param name="k" type="scalar" default="7"/>
+ </params>
+<code>return exists(X) ? rows(X)+k : k
+</code>
+</gretl-function>
+<gretl-function name="default_gap" type="scalar">
+ <params count="2">
+  <param name="a" type="scalar" default="7"/>
+  <param name="k" type="scalar" default="9"/>
+ </params>
+<code>return 100*a+k</code>
+</gretl-function>
+<gretl-function name="required_gap" type="scalar">
+ <params count="2"><param name="a" type="scalar"/><param name="k" type="scalar" default="9"/></params>
+ <code>return 100*a+k</code>
+</gretl-function>
+<gretl-function name="typed_gap" type="scalar">
+ <params count="4"><param name="i" type="int" default="2"/><param name="b" type="bool" default="1"/><param name="a" type="scalar" default="NA"/><param name="k" type="scalar" default="9"/></params>
+ <code>return 100*i+10*b+missing(a)+k</code>
+</gretl-function>
+<gretl-function name="required_matrix" type="scalar">
+ <params count="2"><param name="X" type="matrix"/><param name="k" type="scalar" default="9"/></params>
+ <code>return rows(X)+k</code>
+</gretl-function>
+<sample-script>
+include autoprobe.gfn
+eval auto_probe()
+</sample-script>
+</gretl-function-package>
+</gretl-functions>

@@ -45,6 +45,7 @@
 \AtBeginDocument{\def\checkmark{\mbox{\gretlcheckfont\symbol{"2713}}}}
 \RequirePackage{microtype}
 
+\RequirePackage{xurl}
 \usepackage[colorlinks,pdfusetitle]{hyperref}
 \hypersetup{citecolor=magenta}
 \usepackage[authoryear]{natbib}

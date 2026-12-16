@@ -131,11 +131,11 @@ not ordinary Python variables. They can be used by \hansl code and
 exchanged with Python via the following functions:
 
 \begin{description}
-\item[\pythcode{gretl.genr(name, value)}]
+\item[\texttt{gretl.genr(name, value)}]
 Registers a Python value under a name in the \lgretl namespace.
-\item[\pythcode{gretl.get_uservar(varname)}]
+\item[\texttt{gretl.get\_uservar(varname)}]
 Retrieves a named object, removing it from the \lgretl namespace.
-\item[\pythcode{gretl.varlist(type="matrix")}]
+\item[\texttt{gretl.varlist(type="matrix")}]
 Prints the names of registered matrices; other types can also be
 selected. This is an inspection command, not a Python list-returning
 function.

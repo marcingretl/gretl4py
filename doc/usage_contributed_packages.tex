@@ -187,7 +187,44 @@ pkg = gretl.include("criteria")
 a = gretl.criteria(100.0, 50, 3)
 b = gretl.criteria(100.0, k=3, n=50)
 \end{lstlisting}
-Native parameter names are case-sensitive. The keywords
+Native parameter names are case-sensitive.
+
+Optional parameters need not be supplied just to reach a later parameter.
+For illustration, the regression-test package \texttt{autoprobe.gfn}
+(in \texttt{tests/packages/argument\_slots} in the source tree) contains
+functions with the following native parameter lists:
+\begin{lstlisting}[style=hanslfoot]
+auto_gap(scalar a[7], matrix X[auto], scalar k[9])
+default_gap(scalar a[7], scalar k[9])
+null_probe(matrix X[null], scalar k[7])
+\end{lstlisting}
+Load the test package from its directory to reproduce the following
+results:
+\begin{lstlisting}[style=pythonstylefoot]
+import gretl
+
+pkg = gretl.include("autoprobe.gfn")
+X = gretl.Matrix([[1.0], [2.0]])
+gretl.default_gap(k=5)           # 705
+gretl.default_gap(None, 5)       # 705
+gretl.auto_gap(k=5)              # 735
+gretl.auto_gap(8, None, k=5)     # 835
+gretl.auto_gap(k=5, X=X)         # 725
+gretl.null_probe(k=9)            # 9
+gretl.null_probe(None, 9)        # 9
+\end{lstlisting}
+Here the default values are applied to omitted scalar arguments, the
+\texttt{[auto]} parameter lets the native function choose a matrix,
+and omission of the \texttt{[null]} parameter makes the native
+\gretlcmd{exists(X)} test false. An explicit \pythcode{None} has the same effect as omitting
+the corresponding argument, but does not permit omitting a required
+parameter. For instance, the test function
+\gretlcmd{required_gap(scalar a, scalar k[9])} rejects both
+\pythcode{gretl.required_gap(k=5)} and
+\pythcode{gretl.required_gap(None, 5)}.
+See Section~\ref{sec:package_optional_arguments} for the general rules.
+
+The keywords
 \pythcode{data}, \pythcode{quiet} and \pythcode{silent} also have
 special meanings in the Python wrapper, regardless of whether the native
 function declares such parameters. They select the dataset and control

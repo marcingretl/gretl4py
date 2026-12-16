@@ -1,0 +1,130 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<gretl-functions>
+  <gretl-function-package name="nullprobe" no-data-ok="true" minver="2024a">
+    <author>Test</author>
+    <version>1.0</version>
+    <date>2026-12-16</date>
+    <description>Dataset-free matrix aggregation regression probes</description>
+    <help>Regression probes for matrix and scalar functions without a dataset.</help>
+    <gretl-function name="nullprobe_sum" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return sum(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_min" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return min(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_max" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return max(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_mean" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return mean(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_sd" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return sd(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_median" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return median(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_npv" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return npv(x, 0)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_npv_scalar" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return npv(5, 0)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_lrvar" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return lrvar(x, 1)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_meanc" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return meanc(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_sum_matrix" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return sum(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_var" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return var(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_sst" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return sst(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_sumall" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return sumall(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_skewness" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return skewness(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_kurtosis" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return kurtosis(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_gini" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return gini(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_nobs" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return nobs(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_isconst" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return isconst(x)</code>
+    </gretl-function>
+    <gretl-function name="nullprobe_isdummy" type="scalar">
+      <params count="1">
+        <param name="x" type="matrix" />
+      </params>
+      <code>return isdummy(x)</code>
+    </gretl-function>
+  </gretl-function-package>
+</gretl-functions>
