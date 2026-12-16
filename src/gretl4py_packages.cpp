@@ -266,20 +266,22 @@ void GretlPackage::unpack_kwargs_package_ (const std::string &func_name, fncall 
     double darg_value;      // value to be pushed on stack (if double)
     int err = 0;
 
+    auto func_ptr = func_get_ptr(func_name);
+
     for (const auto &[key, arg_no] : func_name_args) {
-        if (!kwargs.contains(key)) {
-            // if parameter is [optional] and _does not_ have [default] (i.e. does not have default value), we must set it to GRETL_TYPE_NONE
-            if (fn_param_optional(func_get_ptr(func_name), arg_no) && !fn_param_has_default(func_get_ptr(func_name), arg_no)) {
-                err = push_function_arg(func_call, key.c_str(), nullptr, GRETL_TYPE_NONE, nullptr);
-                if (err) handle_gretl_error(err);
-            }
+        if (!kwargs.contains(key) || kwargs[py::cast(key)].is_none()) {
+            // Preserve the parameter's position even when it is omitted.
+            // libgretl resolves NONE to a default, [auto] or [null],
+            // and rejects it if the parameter is required.
+            err = push_function_arg(func_call, key.c_str(), nullptr, GRETL_TYPE_NONE, nullptr);
+            if (err) handle_gretl_error(err);
             continue;
         }
         auto val = kwargs[py::cast(key)];
         PythonArgInfo arginfo = inspect_pyobject(val);
         arg_type = GRETL_TYPE_NONE;
         arg_value = nullptr;
-        auto key_type = static_cast<GretlType>(fn_param_type(func_get_ptr(func_name), arg_no));
+        auto key_type = static_cast<GretlType>(fn_param_type(func_ptr, arg_no));
 
         if (key_type == GRETL_TYPE_SERIES && dataset ) {
             // special case: for series we swap situation and
@@ -459,7 +461,8 @@ void GretlPackage::show_functions (const std::string &name)
                 type_str = "(";
                 py::print("  ", it.first, type_str.append(gretl_type_get_name(type)).append(")"),
                         (!default_value_str.empty() ? "default: " + default_value_str : "")
-                        + std::string((fn_param_optional(func_ptr, it.second) ? "[optional]" : "")));
+                        + std::string(fn_param_automatic(func_ptr, it.second) ? "[auto]" :
+                                      (fn_param_optional(func_ptr, it.second) ? "[optional]" : "")));
             }
             py::print();
         }
