@@ -86,7 +86,7 @@
 		Instead, \pythcode{formula} takes \gretl's default syntax
 		as outlined in Equation~\ref{eq:Gstyle}.\end{minipage}}
 \newcommand{\gretlfpycmd}[1]{%
-    \par\addvspace{10pt}\noindent\textcolor{apiblue}{\pythcodeb{#1}}%
+    \par\addvspace{10pt}\noindent\phantomsection\textcolor{apiblue}{\pythcodeb{#1}}%
     \index{#1}\par\nopagebreak[3]}
 %\newcommand{\generaldesc}[1]{\hspace*{17pt}\begin{minipage}[t]{0.95\columnwidth}\small#1\end{minipage}}
 \newcommand{\generaldesc}[1]{%
@@ -141,7 +141,7 @@
 
 % Model API reference style; keep the rest of the manual unchanged.
 \newcommand{\modelapi}[1]{%
-	\par\addvspace{10pt}\noindent
+	\par\addvspace{10pt}\noindent\phantomsection
 	{\color{apiblue}\ttfamily\bfseries\small #1}%
 	\index{#1}\par\nopagebreak[3]}
 \providecommand{\modelmapto}[2][]{%

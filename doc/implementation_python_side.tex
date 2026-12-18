@@ -173,7 +173,7 @@ If \textit{x} is of type:
 	it is converted internally to a real native matrix;
 	\item \pythcode{str}, it is interpreted as a \gretlcmd{series} name.
 	Only the string (series-name) overload uses the default dataset. To obtain CDFs for variables from different
-	datasets, please refer to \ref{met:gretldataset::cdf}.
+	datasets, please refer to \pythcode{Dataset.cdf()} (page~\pageref{met:gretldataset::cdf}).
 \end{itemize}
 The \textit{params} argument consists of zero or more additional scalar
 arguments required to specify the parameters of the distribution.
@@ -183,7 +183,7 @@ parameters explicitly; do not rely on implicit defaults. Distribution codes
 are restricted to a single character in release 0.70. The following list
 uses the supported single-character forms:
 \begin{footnotesize}\begin{itemize}
-	\item \textbf{Standard normal} (\texttt{d = z, n, N}): no additional arguments
+	\item \textbf{Standard normal} (\texttt{z}, \texttt{n}, or \texttt{N}): no additional arguments
 	\item \textbf{Bivariate normal} (\texttt{D}): special calling convention; see below
 	\item \textbf{Logistic} (\texttt{s}): no additional arguments
 	\item \textbf{Student's $t$} (\texttt{t}): degrees of freedom
@@ -251,7 +251,7 @@ For continuous distributions, returns the upper-tail critical value
 	the distribution \textit{X} is determined by the character \textit{c}:
 
 \begin{footnotesize}\begin{itemize}
-		\item \textbf{Standard normal} (\texttt{c = z, n, N}): no additional arguments
+		\item \textbf{Standard normal} (\texttt{z}, \texttt{n}, or \texttt{N}): no additional arguments
 		\item \textbf{Student's $t$} (\texttt{t}): degrees of freedom
 		\item \textbf{Chi-square} (\texttt{c}, \texttt{x}, or \texttt{X}): degrees of freedom
 		\item \textbf{Snedecor's $F$} (\texttt{f} or \texttt{F}): degrees of freedom (numerator); degrees of freedom (denominator)
@@ -263,7 +263,7 @@ For continuous distributions, returns the upper-tail critical value
 Note that \pythcode{gretl.critical()}
 uses the default dataset only when the input is a series name. To obtain critical
 values for variables from different datasets, please refer to
-\ref{met:gretldataset::critical}.
+\pythcode{Dataset.critical()} (page~\pageref{met:gretldataset::critical}).
 
 \modelapi{gretl.delete()}
 Deletes named libgretl user variables or series. This operation is
@@ -353,7 +353,7 @@ gretl.get_accessor('$stopwatch')
 Dataset-dependent accessors use the default dataset; general accessors
 	can be retrieved without loading data. To access accessors related to
 	different datasets or models, please refer to
-	\ref{met:gretldataset::get_accessor} or \ref{met:gretlmodel::get_accessor}.
+	\pythcode{Dataset.get_accessor()} (page~\pageref{met:gretldataset::get_accessor}) or \pythcode{Model.get_accessor()} (page~\pageref{met:gretlmodel::get_accessor}).
 
 \modelapi{gretl.get\_data()}\label{get_data()}
 Loads a new dataset or retrieves an existing registered dataset.
@@ -380,13 +380,13 @@ The type of \textit{src} determines the operation. Only file loading
 			\item spreadsheets: \texttt{xls}, \texttt{xlsx}, and \texttt{ods}.
 		\end{itemize}
 		\item \pythcode{src: dict}: in this case, \textit{src} is treated as
-			a \python['s] \pythcode{dict}, as defined in \ref{sec:gretl4py:data:dict}.
+			a \python['s] \pythcode{dict}, as defined in Appendix~\ref{sec:gretl4py:data:dict}.
 		\item \pythcode{src: int}: in this case, \textit{src} is treated as
-			the ID of an already registered dataset (see \ref{show_data_status}).
+			the ID of an already registered dataset (see \pythcode{gretl.show_data_status()} (page~\pageref{show_data_status})).
 	\end{itemize}
 	For a complete list of supported formats, please refer to \cite{gretl_manual}.\newline
 	Note: the first loaded dataset (or the next one if no default survives)
-	is automatically designated the default dataset (see \ref{sec:globalandindivodual()}).\newline
+	is automatically designated the default dataset (see Section~\ref{sec:globalandindivodual()}).\newline
 	Important: \pythcode{gretl.Dataset} is just
 	a reference to the underlying \cppcode{GretlDataset} \cpp object.
 	Thus, deleting the Python object removes your reference, but the
@@ -406,7 +406,7 @@ This function retrieves a \hansl user-defined variable
 	See Section~\ref{sec:userdefinedvariables} for details.
 
 \modelapi{gretl.include()}
-Intended for including gretl function packages (see \ref{sec:classpypackage}).
+Intended for including gretl function packages (see Section~\ref{sec:classpypackage}).
 
 \begin{lstlisting}[style=pythonstylefoot]
 gretl.include(filename: str) -> gretl.Package
@@ -438,7 +438,7 @@ For a continuous distribution, returns \textit{x}
 	of \textit{X} is determined by the string d:
 
 \begin{footnotesize}\begin{itemize}
-		\item \textbf{Standard normal} (\texttt{d = z, n, N}): no additional arguments
+		\item \textbf{Standard normal} (\texttt{z}, \texttt{n}, or \texttt{N}): no additional arguments
 		\item \textbf{Gamma} (\texttt{g} or \texttt{G}): shape; scale
 		\item \textbf{Student's $t$} (\texttt{t}): degrees of freedom
 		\item \textbf{Chi-square} (\texttt{c}, \texttt{x}, or \texttt{X}): degrees of freedom
@@ -449,10 +449,10 @@ For a continuous distribution, returns \textit{x}
 		\item \textbf{Standardized GED} (\texttt{E}): shape
 \end{itemize}\end{footnotesize}
 For details about the meaning of the arguments, please
-refer to \ref{func:gretl.cdf}. Note that \pythcode{gretl.invcdf()}
+refer to \pythcode{gretl.cdf()} (page~\pageref{func:gretl.cdf}). Note that \pythcode{gretl.invcdf()}
 uses the default dataset only when the input is a series name. To obtain
 inverted CDFs for variables from different datasets, please
-refer to \ref{met:gretldataset::invcdf}.
+refer to \pythcode{Dataset.invcdf()} (page~\pageref{met:gretldataset::invcdf}).
 
 \modelapi{gretl.kmeans()}\label{func:gretl.kmeans}
 Performs k-means clustering using the Hartigan--Wong algorithm.
@@ -567,7 +567,7 @@ Returns the density at \textit{x} (probability mass for a discrete
 	distribution) of the distribution identified by the code \textit{d}:
 
 \begin{footnotesize}\begin{itemize}
-		\item \textbf{Standard normal} (\texttt{d = z, n, N}): no additional arguments
+		\item \textbf{Standard normal} (\texttt{z}, \texttt{n}, or \texttt{N}): no additional arguments
 		\item \textbf{Student's $t$} (\texttt{t}): degrees of freedom
 		\item \textbf{Chi-square} (\texttt{c}, \texttt{x}, or \texttt{X}): degrees of freedom
 		\item \textbf{Snedecor's $F$} (\texttt{f} or \texttt{F}): degrees of freedom (numerator); degrees of freedom (denominator)
@@ -580,9 +580,9 @@ Returns the density at \textit{x} (probability mass for a discrete
 		\item \textbf{Poisson} (\texttt{p} or \texttt{P}): mean
 \end{itemize}\end{footnotesize}
 For details about the meaning of the arguments, please
-refer to \ref{func:gretl.cdf}. Note that \pythcode{gretl.pdf()}
+refer to \pythcode{gretl.cdf()} (page~\pageref{func:gretl.cdf}). Note that \pythcode{gretl.pdf()}
 uses the default dataset only when the input is a series name. To obtain PDFs
-for variables from different datasets, please refer to \ref{met:gretldataset::pdf}.
+for variables from different datasets, please refer to \pythcode{Dataset.pdf()} (page~\pageref{met:gretldataset::pdf}).
 
 \modelapi{gretl.pkg()}\label{func:gretl.pkg}
 This command provides a means of installing or
@@ -644,8 +644,8 @@ The \pythcode{gretl.print()} function can be used to
 	specified by \textit{lines}.\newline
 	Some object-specific options are provided by class-dedicated
 	printers. For example, \pythcode{tree=True} is available for
-	\classpybundlenosp; see also \ref{met:gretldataset::print} and
-	\ref{met:gretlbundle::print}.
+	\classpybundlenosp; see also \pythcode{Dataset.print()} (page~\pageref{met:gretldataset::print}) and
+	\pythcode{Bundle.print()} (page~\pageref{met:gretlbundle::print}).
 
 \modelapi{gretl.pvalue()}\label{func:gretl.pvalue}
 \textit{P}-value calculator.
@@ -673,7 +673,7 @@ Returns $P(X > x)$, where the distribution of
 	\textit{X} is determined by the character \textit{c}:
 
 \begin{footnotesize}\begin{itemize}
-		\item \textbf{Standard normal} (\texttt{d = z, n, N}): no additional arguments
+		\item \textbf{Standard normal} (\texttt{z}, \texttt{n}, or \texttt{N}): no additional arguments
 		\item \textbf{Student's $t$} (\texttt{t}): degrees of freedom
 		\item \textbf{Chi-square} (\texttt{c}, \texttt{x}, or \texttt{X}): degrees of freedom
 		\item \textbf{Snedecor's $F$} (\texttt{f} or \texttt{F}): degrees of freedom (numerator); degrees of freedom (denominator)
@@ -686,9 +686,9 @@ Returns $P(X > x)$, where the distribution of
 		\item \textbf{Generalized Error} (\texttt{E}): shape
 \end{itemize}\end{footnotesize}
 For details about the meaning of the arguments, please
-refer to \ref{func:gretl.cdf}. Note that \pythcode{gretl.pvalue()}
+refer to \pythcode{gretl.cdf()} (page~\pageref{func:gretl.cdf}). Note that \pythcode{gretl.pvalue()}
 uses the default dataset only when the input is a series name. To obtain \textit{P}-values
-for variables from different datasets, please refer to \ref{met:gretldataset::pvalue}.
+for variables from different datasets, please refer to \pythcode{Dataset.pvalue()} (page~\pageref{met:gretldataset::pvalue}).
 
 \modelapi{gretl.print\_module\_source()}\label{func:print_module_source}
 Imports an example module by its short name and prints its source.
@@ -774,7 +774,7 @@ The other uses are: with \gretlcmd{--to-file} to write
 	with \gretlcmd{--from-file} to read a script file containing
 	parameter settings and apply them to the current session; with
 	stopwatch to zero the gretl ``stopwatch'' which can be used to
-	measure CPU time (\seegretlmanual the entry for the
+	measure CPU time (see the entry in \citet{gretl_manual} for the
 	\gretlcmd{$stopwatch} accessor); or, if no arguments are supplied,
 	to print the current settings.
 
@@ -810,10 +810,10 @@ gretl.summary(varlist: str | list = "",
 \end{itemize}
 By default, the function computes summary statistics
 	for variables in the default dataset; see
-	\ref{met:gretldataset::summary} for details. Alternatively, the
+	\pythcode{Dataset.summary()} (page~\pageref{met:gretldataset::summary}) for details. Alternatively, the
 	\pythcode{matrix} option computes summary statistics for the columns
 	of the specified matrix; see
-	\ref{met:gretlmatrix::summary}. The \pythcode{matrix} option cannot
+	\pythcode{Matrix.summary()} (page~\pageref{met:gretlmatrix::summary}). The \pythcode{matrix} option cannot
 	be combined with \textit{varlist}.
 
 \modelapi{gretl.tdisagg()}\label{tdisagg}
@@ -840,7 +840,7 @@ Converts the time series stored in
 	keyword arguments, each a \pythcode{gretl.Bundle}. The former controls
 	the procedure; the latter is populated with additional results.\\
 	Note: for dataset-based applications, please use the
-	\classpydataset method~\ref{met:gretldataset::tdisagg}.
+	\pythcode{gretl.Dataset.tdisagg()} method (page~\pageref{met:gretldataset::tdisagg}).
 
 \modelapi{gretl.varlist()}
 Prints a listing of the series in the default dataset (if any).

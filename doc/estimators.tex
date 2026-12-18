@@ -3,8 +3,8 @@
 This section describes the factory functions provided by
 \gretlpy for accessing native \lgretl estimators. Each
 function creates and returns an instance of the corresponding
-model-specific class, derived from the abstract
-\classpymodel base class. These functions do not perform
+model-specific class, derived from the abstract base class
+\pythcode{gretl.Model}. These functions do not perform
 estimation themselves; instead, they construct a model
 specification that can subsequently be estimated by calling
 the \pythcode{fit()} method.
@@ -23,8 +23,8 @@ available for the respective commands in \lgretl. In addition,
 all estimator functions accept the optional keyword argument
 \pythcode{data}, which takes an instance of
 \classpydataset and specifies the dataset associated with
-the model. If \pythcode{data} is omitted, the currently
-default dataset is used (see \ref{sec:globalandindivodual()}
+the model. If \pythcode{data} is omitted, the current
+default dataset is used (see Section~\ref{sec:globalandindivodual()}
 for details).
 
 In the signatures below, \pythcode{**options} denotes keyword arguments
@@ -265,7 +265,7 @@ gretl.dpanel(p: int | list | numpy.ndarray, formula: str,
 	\pythcode{dpdstyle=True}, they are entered in levels.
 	The \pythcode{keep\_extra} option retains the GMM weight
 	and instrument matrices in the model results.
-	See also \seegretlmanual.}
+	See also \citet{gretl_manual}.}
 
 \gretlfpycmd{duration()}
 \estdesc{Specify a parametric duration model for estimation
