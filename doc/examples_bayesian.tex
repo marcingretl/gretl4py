@@ -51,7 +51,7 @@ opt = gretl.Bundle() # options
 opt["forecast"] = gretl.Matrix([1, 5000, 2, 2, 1]) # matrix of regressors for prediction
 gretl.set('stopwatch')
 out = gretl.BT_lm(y=y, X=X, prior=prior, opt=opt, data=d)
-print(f"Elapsed time in sec:: {gretl.get_accessor('$stopwatch'):.2f} sec.")
+print(f"Elapsed time in sec: {gretl.get_accessor('$stopwatch'):.2f} sec.")
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}\index{Bundle()}\index{show\_functions()}%
 \index{BT\_lm()}
 
@@ -164,11 +164,11 @@ print(f"Total execution time: {gretl.get_accessor('$stopwatch'):.2f} sec.")
 \end{lstlisting}\index{pkg()}\index{include()}\index{get\_data()}\index{set()}\index{Bundle()}\index{show\_functions()}%
 \index{bma\_glm()}
 
-\paragraph{BACE} The sample script contains a ordered
-probit model example applied to the so-called \textit{NELS}
+\paragraph{BACE} The sample script contains an example of an ordered
+probit model applied to the \textit{NELS}
 dataset used in \cite{HillGriffithsLim_principles_2017},
-which concerns a longitudinal study on eight-grade students
-in USA\footnote{This dataset is available at
+which concerns a longitudinal study of eighth-grade students
+in the USA\footnote{This dataset is available at
 	\url{http://www.principlesofeconometrics.com/poe5/poe5data.html}.
 	It is also available for \gretl, thanks to the work of Lee Adkins:
 	\url{http://www.learneconometrics.com/gretl/index.html}.}.

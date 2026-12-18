@@ -27,7 +27,7 @@ with the standard \gretlpy distribution and located in the
 		\texttt{csv}, \texttt{dta} (\pkg{Stata}), \texttt{wf1} (\pkg{Eviews}),
 		or spreadsheets (\texttt{xls}, \texttt{xlsx}, and \texttt{ods}).
 	\item as a \python['s] dictionary with the following entries
-	(see \ref{sec:gretl4py:data:dict} for details):
+	(see Appendix~\ref{sec:gretl4py:data:dict} for details):
 	\begin{lstlisting}[style=pythonstylefoot]
 {
 "varname":     <variable names (list)>,
@@ -46,7 +46,7 @@ Note: If the provided dataset contains a variable named
 
 \subsection{Loading a dataset}
 To load datasets, \gretlpy provides the \pythcodeidx{get\_data()}
-function (see \ref{get_data()}). Using this function, data in all
+function (see page~\pageref{get_data()}). Using this function, data in all
 supported formats may be loaded, and it is the only supported
 interface for dataset loading (that is, direct calls to the
 \classpydataset constructors are not allowed). In the simplest
@@ -84,7 +84,7 @@ data_dir = gretl.gretldir + '/examples/data_management/'
 np = genfromtxt(data_dir + 'longley.csv', delimiter=',')[1:, 1:]
 d = gretl.nparray2dict(np)
 \end{lstlisting}
-\generaldesc{See \texttt{`examples/data\_management/numpyarray2dict.py'} for details.}
+\generaldesc{See \texttt{`examples/data\_management/nparray2dict.py'} for details.}
 
 \gretlfpycmd{series2dict()}
 \estdesc{To load the contents of an existing \pkg{pandas}
@@ -118,15 +118,15 @@ The default dataset is defined according to the following rules:
 		as the default. As a consequence, the dataset loaded first
 		is always set as the default.
 	\item The user explicitly calls the \pythcodeidx{set\_as\_default()}
-		method (see \ref{met:gretldataset:set_as_default}).
+		method (see page~\pageref{met:gretldataset:set_as_default}).
 \end{itemize}
 
 The simplest way to verify whether a given dataset is set as the
 default is to check the value of the \pythcodeidx{is\_default}
-attribute (see \ref{attr:gretldataset:is_default}). Alternatively,
+attribute (see page~\pageref{attr:gretldataset:is_default}). Alternatively,
 the user may call the \pythcodeidx{show\_data\_status()} function,
 which prints all available \classpydataset instances (see
-\ref{show_data_status}).
+page~\pageref{show_data_status}).
 
 For details on the functions and methods for data management
 provided by \gretlpy, please refer to Section~\ref{sec:classpydataset}.

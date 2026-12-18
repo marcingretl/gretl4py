@@ -114,7 +114,7 @@ Indicates whether this is the default dataset.
 is_default -> bool
 \end{lstlisting}
 To set a dataset as the default, see
-	\ref{met:gretldataset:set_as_default}.
+	\pythcode{set_as_default()} (page~\pageref{met:gretldataset:set_as_default}).
 
 \modelapi{is\_panel}
 Checks whether the dataset is panel data.
@@ -415,7 +415,7 @@ cdf(d: str, series: str, param: object = None) -> gretl.Matrix
 \maptof{cdf(d, ~series)}{matrix}
 \maptof{cdf(d, param, ~series)}{matrix}
 \modelparameters{\textit{d} and \textit{param} are defined
-	as in \ref{func:gretl.cdf}.}
+	as in \pythcode{gretl.cdf()} (page~\pageref{func:gretl.cdf}).}
 
 \modelreturns{A \pythcode{gretl.Matrix} containing the numerical results.}
 
@@ -681,7 +681,7 @@ critical(d: str, series: str, param: object = None) -> gretl.Matrix
 \maptof{critical(d, ~series)}{scalar | matrix}
 \maptof{critical(d, param, ~series)}{scalar | matrix}
 \modelparameters{\textit{d} and \textit{param} are defined
-	as in \ref{func:gretl.cdf}.}
+	as in \pythcode{gretl.cdf()} (page~\pageref{func:gretl.cdf}).}
 
 \modelreturns{A \pythcode{gretl.Matrix} containing the numerical results.}
 
@@ -1201,7 +1201,7 @@ invcdf(d: str, series: str, param: object = None) -> gretl.Matrix
 \maptof{invcdf(d, ~series)}{matrix}
 \maptof{invcdf(d, param, ~series)}{matrix}
 \modelparameters{\textit{d} and \textit{param} are defined
-	as in \ref{func:gretl.invcdf}.}
+	as in \pythcode{gretl.invcdf()} (page~\pageref{func:gretl.invcdf}).}
 
 \modelreturns{A \pythcode{gretl.Matrix} containing the numerical results.}
 
@@ -1702,7 +1702,7 @@ pdf(d: str, series: str, param: object = None) -> gretl.Matrix
 \maptof{pdf(d, ~series)}{matrix}
 \maptof{pdf(d, param, ~series)}{matrix}
 \modelparameters{\textit{d} and \textit{param} are
-	defined as in \ref{func:gretl.pdf}.}
+	defined as in \pythcode{gretl.pdf()} (page~\pageref{func:gretl.pdf}).}
 
 \modelreturns{A \pythcode{gretl.Matrix} containing the numerical results.}
 
@@ -1796,11 +1796,11 @@ print(varlist: str | list = "", **options) -> None
 	\item[]\maptoopt{midas=True}{--midas}{\seegretlmanual}
 \end{itemize}
 This printer is similar to the general printer
-	(see \ref{func:gretl.print}), and most of its options are
+	(see \pythcode{gretl.print()} (page~\pageref{func:gretl.print})), and most of its options are
 	valid here. The only exception is \textit{data}, which is not
 	available in this context. Moreover, since this printer is
 	dedicated to datasets, it does not print user-defined
-	variables (see \ref{sec:userdefinedvariables}).\newline
+	variables (see Section~\ref{sec:userdefinedvariables}).\newline
 	The main difference between the general printer and this
 	class-dedicated one is that, by default, the general printer
 	operates on the default dataset, whereas this printer works
@@ -1817,9 +1817,8 @@ pvalue(d: str, series: str, param: object = None) -> gretl.Matrix
 \end{lstlisting}
 \maptof{pvalue(c, ~series)}{matrix}
 \maptof{pvalue(c, param, ~series)}{matrix}
-\modelparameters{\textit{c} and \textit{param} are defined
-	as in \ref{func:gretl.pvalue}}
-.
+\modelparameters{\textit{d} and \textit{param} are defined
+	as in \pythcode{gretl.pvalue()} (page~\pageref{func:gretl.pvalue}).}
 
 \modelreturns{A \pythcode{gretl.Matrix} containing the numerical results.}
 
@@ -2062,7 +2061,7 @@ Generates multiple pairwise graphs of one variable
 	
 	This method corresponds to the \lgretl command
 	\gretlcmd{scatters}. See also \pythcode{tsplots()}
-	(\ref{met:gretldataset::tsplots})
+	(page~\pageref{met:gretldataset::tsplots})
 	for plotting multiple time series and the \gretlcmd{gridplot}
 	command for more flexible arrangements of multiple plots.
 
@@ -2280,8 +2279,8 @@ Provides an easy way of plotting multiple time series,
 	names or ID numbers.
 	
 	This method corresponds to the \lgretl command
-	\gretlcmd{tsplots}. See also \pythcode{::scatters()}
-	(\ref{met:gretldataset::scatters}) for producing multiple
+	\gretlcmd{tsplots}. See also \pythcode{scatters()}
+	(page~\pageref{met:gretldataset::scatters}) for producing multiple
 	scatterplots for more flexible arrangements of multiple plots.
 
 \modelreturns{A Matplotlib Figure, or \pythcode{None} if no figure is returned.}
@@ -2363,7 +2362,7 @@ Exports the current dataset to a \python{} dictionary.
 to_dict() -> dict
 \end{lstlisting}
 Returns a \pythcode{dict} representing the current dataset
-	in the format described in Section~\ref{sec:gretl4py:data:dict}.
+	in the format described in Appendix~\ref{sec:gretl4py:data:dict}.
 	The dictionary contains the keys \pythcode{varname}, \pythcode{obs_labels},\newline
 \pythcode{data_array}, \pythcode{periodicity} and \pythcode{structure}. The array is a copy of the stored data, excluding the constant (series zero), with observations in rows and variables in columns. All stored observations are exported, regardless of the current contiguous sample range. Such a
 	dictionary can be used directly as a dataset input to \gretlpy.
