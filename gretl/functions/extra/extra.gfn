@@ -3,7 +3,7 @@
 <gretl-function-package name="extra" no-data-ok="true" minver="2026e" lives-in-subdir="true">
 <author email="&lt;use the mailing list or trackers&gt;">The gretl team</author>
 <version>2026e-git</version>
-<date>2024-03-07</date>
+<date>2026-12-09</date>
 <description>extra functions for hansl scripting</description>
 <tags>C88</tags>
 <help>
@@ -206,8 +206,10 @@ return vechA[e,]
 <description>right truncation value</description>
   </param>
  </params>
-<code>/* Generates truncated normal random values. Set 'below' and/or 'above'
-to NA to skip. Returns a column vector. */
+<code>/* -doc-
+Generates truncated normal random values. Set 'below' and/or 'above'
+to NA to skip. Returns a column vector.
+*/
 
 if !ok(m)
   funcerr &quot;You must pass a valid (non-nan) value for the mean.&quot;
@@ -225,7 +227,7 @@ return invcdf(z, u) .* sigma + m
   <param name="in" type="matrix"/>
   <param name="verbose" type="bool" default="0"/>
  </params>
-<code>/*
+<code>/* -doc-
 Computes some standard score measures for a 2x2
 contingency table of the form:
 Observed
@@ -309,7 +311,8 @@ return out
 <description>always use normal approx</description>
   </param>
  </params>
-<code>/* Tries to find the critical values (low/hi) where the
+<code>/* -doc-
+Tries to find the critical values (low/hi) where the
 two-sided area to the outside is as close as possible
 to the given prob.
 (Note that &quot;outside&quot; means including the critical values
@@ -360,7 +363,8 @@ endif
 <description>always use normal approx</description>
   </param>
  </params>
-<code>/* We return P(X &gt;= W), _not_ strict inequality!
+<code>/* -doc-
+We return P(X &gt;= W), _not_ strict inequality!
 (in contrast to an earlier version!)
 In the interior region not covered by the exact table, the true value is
 &gt;= 12.5% according to WPtable, so typically based on such a p-value
@@ -458,12 +462,13 @@ return PS
 <description>Vector of values</description>
   </param>
  </params>
-<code>/* Returns one mode (modal value) of the input data v. If that is multi-modal,
-details of internal computer arithmetic can influence which of the modes
+<code>/* -doc-
+Returns one mode (modal value) of the input data v. If that is multi-modal, details of internal computer arithmetic can influence which of the modes
 is actually found. Returns a 2-element column vector with the modal value
 and its absolute frequency. Returns a 2-element column vector with the
 modal value and its absolute frequency. If v is an empty matrix (comprises
-only nan values) a 1x1 matrix with nan is returned. */
+only nan values) a 1x1 matrix with nan is returned.
+*/
 
 matrix ret = mshape(NA, 1, 1)
 matrix v = vec(v)
@@ -937,7 +942,7 @@ return modorsys + _(initY = M[1], futureY = M[2], futureX = M[3])
 "resampling" "wildN" "wildR" "wildM" "moving blocks" </labels>
   </param>
  </params>
-<code>/*
+<code>/* -doc-
 Construct a new draw of residuals for bootstrapping, where U
 is a Txn matrix.
 U can be original residuals or can be some pre-processed input.
@@ -1156,7 +1161,8 @@ return ret
  <params count="1">
   <param name="key" type="string" optional="true" const="true"/>
  </params>
-<code>/* Function to get a bundle containing libset settings
+<code>/* -doc-
+Function to get a bundle containing libset settings
 (either all of them or one specific one). Added 2024-03-07.
 Correct handling of floating point values depends on git
 master as of 2024-03-06.
@@ -1255,6 +1261,41 @@ else
 endif
 
 return ret
+</code>
+</gretl-function>
+<gretl-function name="progressbar" type="void">
+ <params count="4">
+  <param name="iter" type="scalar" const="true"/>
+  <param name="total" type="scalar" const="true"/>
+  <param name="msg" type="string" optional="true" const="true"/>
+  <param name="width" type="scalar" default="40" const="true"/>
+ </params>
+<code>/* -doc-
+Displays a progress bar of the kind
+
+Message [ ██████████████████████████                            ] 50.00%
+*/
+
+scalar perc = iter/total
+scalar blk = width * perc
+if exists(msg)
+  out = msg ~ &quot; [ &quot;
+else
+  out = &quot; [ &quot;
+endif
+
+fblocks = floor(blk)
+gblocks = ceil(blk) - fblocks
+wblocks = width - fblocks - gblocks
+out ~= &quot;█&quot; * fblocks
+out ~= &quot;▒&quot; * gblocks
+out ~= &quot; &quot; * wblocks
+printf &quot;%s ] %5.2f%%\r&quot;, out, perc * 100
+flush
+
+if iter == total
+  printf &quot;\n&quot;
+endif
 </code>
 </gretl-function>
 <gretl-function name="is_anticlockwise" type="scalar" private="1">
@@ -1509,7 +1550,7 @@ return defarray(init_Y, future_Y, future_X)
 <description>number of trials</description>
   </param>
  </params>
-<code>/*
+<code>/* -doc-
 Upper and Lower Percentiles of the Wilcoxon Signed
 Rank Statistic W
 Returns a 3 x M matrix of critical values:
@@ -1672,6 +1713,9 @@ eval drawbootres(mnormal(10,3), _(moveblocklen=3), 5)
 print &quot;---- get_settings ------&quot; ##
 bundle gsb = get_settings()
 print gsb
+
+print &quot;---- progressbar ------&quot; ##
+progressbar(5, 20, &quot;done:&quot;, 60)
 
 ######## Examples that require a dataset ############
 

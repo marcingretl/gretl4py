@@ -3,7 +3,7 @@
 <gretl-function-package name="SVAR" needs-time-series-data="true" minver="2026e" lives-in-subdir="true">
 <author email="r.lucchetti@univpm.it">Riccardo &quot;Jack&quot; Lucchetti and Sven Schreiber</author>
 <version>2026e-git</version>
-<date>2024-10-20</date>
+<date>2026-12-05</date>
 <description>Structural VARs</description>
 <tags>C32</tags>
 <label>Structural VARs</label>
@@ -202,7 +202,8 @@ type = b.type
 n = b.n
 
 # check input for implemented restriction code
-if !instring(&quot;C lrC A B Adiag Bdiag&quot;, code) # code unknown
+valid_codes = defarray(&quot;C&quot;, &quot;lrC&quot;, &quot;A&quot;, &quot;B&quot;, &quot;Adiag&quot;, &quot;Bdiag&quot;)
+if nelem(instrings(valid_codes, code)) == 0 # code unknown
   printf &quot;Unknown code '%s' in SVAR_restrict.\n&quot;, code
   return 2
 
@@ -277,6 +278,11 @@ elif code == &quot;Bdiag&quot;
   else
     b.Rd1 = Rd | free_diag_Rd(n)
   endif
+endif
+
+if !err
+  # the restriction set has changed: drop stale cached matrices
+  clear_cached_Rd(&amp;b)
 endif
 
 ## Inform the user if the restriction failed.
@@ -369,6 +375,12 @@ endif
 
 n2 = b.n * b.n
 
+if b.type != 3 &amp;&amp; (b.type == 4 || rows(b.Rd1l) || b.calc_lr)
+  # check inserted by Claude: this should never happen in practice, but
+  # it's harmless anyway
+  errorif(!inbundle(b, &quot;VARpar&quot;), &quot;With long-run restrictions, the identification check needs the VAR estimates: run SVAR_estimate() instead (with checkident set)&quot;)
+endif
+
 if verbose
   printf &quot;\nConstraints in implicit form:\n&quot;
   if b.type == 3
@@ -452,7 +464,7 @@ elif type==2 || type==4
     matrix fullRd = obj.cleanfullRd
     # (obj.C1 and obj.fullRd already created by SVAR_ident then)
 
-  elif inbundle(obj, &quot;fullRd&quot;) &amp;&amp; inbundle(obj, &quot;C1&quot;)
+  elif inbundle(obj, &quot;fullRd&quot;) &amp;&amp; nelem(obj.fullRd) &amp;&amp; inbundle(obj, &quot;C1&quot;)
     matrix fullRd = obj.fullRd
 
   else
@@ -582,7 +594,7 @@ return err
 <gretl-function name="SVAR_boot" type="scalar">
  <params count="6">
   <param name="obj" type="bundleref"/>
-  <param name="rep" type="int" min="0" default="2000">
+  <param name="rep" type="int" min="1" default="16384">
 <description>bootstrap iterations</description>
   </param>
   <param name="alpha" type="scalar" min="0" max="1" default="0.9">
@@ -822,11 +834,16 @@ if !exists(jalpha)
   matrix jalpha = {}
 endif
 
-# syntax check
+### ------------------------------------------------------
+### syntax check
+### ------------------------------------------------------
 err = (dcase&lt;1) || (dcase&gt;5)
 errorif( err, sprintf(&quot;Invalid dcase value %d&quot;, dcase))
 
-# dimensions check
+### ------------------------------------------------------
+### sanity checks for beta and alpha
+### ------------------------------------------------------
+
 if dcase%2 # nice, huh?
   err = rows(jbeta) != n
 else
@@ -834,8 +851,12 @@ else
 endif
 errorif( err, sprintf(&quot;jbeta: has %d rows, should have %d&quot;, rows(jbeta), dcase%2 ? n : n+1))
 
+# we infer the cointegration rank from the number of columns of beta
 r = cols(jbeta)
-err = n &lt; r # should this be &lt;=? hmm.
+
+# coint rank can't be greater than system size; plus, we assume that
+# there's at least one permanent shock (so n==r is _not_ OK)
+err = n &lt;= r
 
 # rank check
 err = err || (rank(jbeta) &lt; r)
@@ -865,6 +886,8 @@ SVARobj.jcase = dcase
 SVARobj.jbeta = jbeta
 SVARobj.jalpha = jalpha
 SVARobj.free_a = free_a
+# the permanent/transitory restrictions depend on alpha and beta
+clear_cached_Rd(&amp;SVARobj)
 
 if verbose
   if dcase == 1
@@ -1043,8 +1066,8 @@ if obj.nboot
 endif
 
 scalar sfrom sto vfrom vto
-is_srange = range(snum, n, &amp;sfrom, &amp;sto)
-is_vrange = range(vnum, n, &amp;vfrom, &amp;vto)
+is_srange = plot_range(snum, n, &amp;sfrom, &amp;sto)
+is_vrange = plot_range(vnum, n, &amp;vfrom, &amp;vto)
 
 # do checks
 loop snum = sfrom .. sto
@@ -1094,7 +1117,7 @@ loop snum = sfrom..sto
       strings be = splitfname(outfilename)[2:3]	# gives 2-elem array, was basename
       if is_vrange	 # several v indices
         if is_srange # several s indices
-          tmpout = sprintf(&quot;%s_%d%d.%s&quot;, be[1], snum, vnum, be[2])
+          tmpout = sprintf(&quot;%s_%d_%d.%s&quot;, be[1], snum, vnum, be[2])
         else
           tmpout = sprintf(&quot;%s_%d.%s&quot;, be[1], vnum, be[2])
         endif
@@ -1271,42 +1294,12 @@ else # C or AB model
   # transform the R1-matrix to SVAR-style restrictions
   if exists(R1)
     apply_patternrestr(&amp;m, (type==3 ? &quot;B&quot; : &quot;C&quot;), R1)
-    # old:
-
-    #             r = rows(R1)
-    #             c = cols(R1)
-    #             errorif( r != n || c != n, &quot;wrong R1 dimensions&quot;)
-    #
-    #             string sBorC = type==3 ? &quot;B&quot; : &quot;C&quot;
-    #             loop i = 1..n
-    #                 loop j = 1..n
-    #                     scalar rij = R1[i,j]
-    #                     if ok(rij) # valid number = restricted element
-    #                         SVAR_restrict(&amp;m, sBorC, i, j, rij)
-    #                     endif
-    #                 endloop
-    #             endloop
   endif
 
   # still need to consider the A or longrun-C matrix
   # transform the R2-matrix to SVAR-style restrictions
   if exists(R2)
     apply_patternrestr(&amp;m, (type==3 ? &quot;A&quot; : &quot;lrC&quot;), R2)
-    # old:
-
-    #             r2 = rows(R2)
-    #             c2 = cols(R2)
-    #             errorif(r2 != n || c2 != n, &quot;wrong R2 dimension&quot;)
-    #
-    #             string sAorlrC = type == 3 ? &quot;A&quot; : &quot;lrC&quot;
-    #             loop i = 1..n
-    #                 loop j = 1..n
-    #                     scalar rij = R2[i,j]
-    #                     if ok(rij) # valid number = restricted element
-    #                         SVAR_restrict(&amp;m, sAorlrC, i, j, rij)
-    #                     endif
-    #                 endloop
-    #             endloop
   endif
 endif
 
@@ -1377,7 +1370,7 @@ endif
 <code>errorif(!inbundle(obj, &quot;type&quot;), &quot;Missing info, not a valid SVAR bundle&quot;)
 scalar n = obj.n
 scalar vfrom vto
-is_vrange = range(vnum, n, &amp;vfrom, &amp;vto)
+is_vrange = plot_range(vnum, n, &amp;vfrom, &amp;vto)
 matrix Fmat = FEVD(&amp;obj, drawix)
 
 # prepare title amendment in SR case
@@ -1428,7 +1421,7 @@ endloop
 # Interpret vnum==0 as meaning &quot;all 1..n&quot;
 scalar n = obj.n
 scalar vfrom vto
-is_vrange = range(vnum, n, &amp;vfrom, &amp;vto)
+is_vrange = plot_range(vnum, n, &amp;vfrom, &amp;vto)
 
 if outfilename == &quot;display&quot;
   string tmpout = &quot;display&quot;
@@ -1988,7 +1981,7 @@ matrix to_cum = mod.ncumul ? mod.cumul : {}
 ###
 
 # this bundle contains the necessary information for generating the rotations
-bundle b = _(B=B, Sigma=mod.Sigma, exoterms=rows(mod.mu),  df = mod.T - rows(B), T=mod.T)
+bundle b = _(B=B, Sigma=mod.Sigma, exoterms=rows(mod.mu), df = mod.T - rows(B), T=mod.T)
 
 # Handle the zero constraints for the mixed case, if any (note: this puts zc into b).
 # (Remark: We fixed the problem that purely exotic-restricted shocks weren't really
@@ -2082,7 +2075,7 @@ loop while good&lt;rep &amp;&amp; iter&lt;=maxiter
           #                         eval nelem(mod.exoticSR.eshocks[i])
           #                         eval mod.exoticSR.super[i]
 
-          if nelem(mod.exoticSR.eshocks[i] &gt; 1) || mod.exoticSR.super[i] == TRUE
+          if nelem(mod.exoticSR.eshocks[i]) &gt; 1 || mod.exoticSR.super[i] == TRUE
             out = exotic_inner_check(&amp;chk, i, mod, irfs)
           else
             out = 0
@@ -2141,7 +2134,7 @@ if good
   matrix mod.SRirfmeds  = IrfData.irfSRmeds # medians
 
   # also store everything in the main bundle if wanted
-  if inbundle(mod, storeSRirfs) &amp;&amp; mod.storeSRirfs
+  if inbundle(mod, &quot;storeSRirfs&quot;) &amp;&amp; mod.storeSRirfs
     # (idiom possible because for SR we require recent gretl)
     mod.acc_draws = drawn
   endif
@@ -2196,11 +2189,27 @@ startix = ini + 1	# offset for 1-based
 finix = startix + length
 matrix center = !disttarg ? mod.SRirfmeans : mod.SRirfmeds
 
-# pick the right position in the matrix:
-# (taking into account partial identification, i.e.
-#  less id'ed shocks than variables)
-scalar v_ix = instrings(mod.Ynames, vname)
-scalar s_ix = instrings(mod.SRid_snames, sname)
+# pick the right position in the matrix: (taking into account partial
+# identification, i.e. less id'ed shocks than variables)
+
+matrix tmp = instrings(mod.Ynames, vname)
+if rows(tmp) == 1
+  scalar v_ix = tmp
+elif rows(tmp) == 0
+  errorif(1, sprintf(&quot;%s is not a valid variable name&quot;, vname))
+else
+  errorif(1, &quot;shouldn't happen&quot;)
+endif
+
+matrix tmp = instrings(mod.SRid_snames, sname)
+if rows(tmp) == 1
+  scalar s_ix = tmp
+elif rows(tmp) == 0
+  errorif(1, sprintf(&quot;%s is not a valid shock name&quot;, sname))
+else
+  errorif(1, &quot;shouldn't happen&quot;)
+endif
+
 k = (s_ix - 1) * nelem(mod.Ynames) + v_ix
 
 center = center[,k]
@@ -2325,7 +2334,7 @@ if nelem(pos) != 1
 endif
 </code>
 </gretl-function>
-<gretl-function name="range" type="scalar" private="1">
+<gretl-function name="plot_range" type="scalar" private="1">
  <params count="4">
   <param name="a" type="int"/>
   <param name="n" type="int"/>
@@ -2453,7 +2462,7 @@ return max(abs(e)) &lt; 1.0e-12
 n2 = cols(Rd) - 1
 n = sqrt(n2)
 matrix e = 1 + seq(0,n2-1,n+1)
-return min(abs(Rd[,e])) == 0
+return max(abs(Rd[,e])) == 0
 </code>
 </gretl-function>
 <gretl-function name="mat_exp" type="matrix" private="1">
@@ -2496,29 +2505,20 @@ endif
 <gretl-function name="printStrMat" type="void" private="1">
  <params count="3">
   <param name="X" type="matrix" const="true"/>
-  <param name="V" type="matrix"/>
+  <param name="V" type="matrix" const="true"/>
   <param name="name" type="string"/>
  </params>
 <code>n = rows(X)
-matrix x = vec(X)
-
 matrix cfse = vec(X)
-matrix se = sqrt(diag(V))
-
-matrix numzero = selifr(seq(1,rows(se))', (se .&lt; 1.0e-15))
-if rows(numzero) &gt; 1
-  se[numzero] = 0.0
-endif
+matrix se = thresh(sqrt(diag(V)), 1.0e-15, 1)
 
 cfse ~= se
-string parnames = &quot;&quot;
+strings parnames = array(n*n)
 
+k = 1
 loop j = 1..n
   loop i = 1..n
-    parnames += sprintf(&quot;%s[%2d;%2d]&quot;, name, i, j)
-    if j&lt;n || i&lt;n
-      parnames += &quot;,&quot;
-    endif
+    parnames[k++] = sprintf(&quot;%s[%2d;%2d]&quot;, name, i, j)
   endloop
 endloop
 
@@ -4149,10 +4149,12 @@ if maxmod &lt; 0.9999
   if exists(bparams)
     bootstuff.bparams = bparams
   endif
+  # bootstrap average of simulated VAR parameters
   matrix Ab = avg_VARpar_boot(b, bootstuff)[1]
+  # bias correction
   matrix BC = b.VARpar - Ab
-  add_and_smash(&amp;Ab, BC) 	 # was H = ..., unused
-
+  Ab = b.VARpar
+  add_and_smash(&amp;Ab, BC)
 else	# not stationary
   matrix Ab = b.VARpar
 endif
@@ -4185,6 +4187,7 @@ if rows(stuff.Y0) != b.p
 endif
 
 loop i = 1..b.BCiter
+  # note: drawbootres was a private function, but since July 2023 is in extra
   matrix U = Uinit | drawbootres(stuff.innov, bparams, b.boottype)
   if cols(b.bmu) &gt; 0	# was mu
     U += b.bmu
@@ -4249,24 +4252,11 @@ matrix obj.bmu = bmu
 <gretl-function name="prepres" type="matrix" private="1">
  <params count="2">
   <param name="U" type="matrix" const="true"/>
-  <param name="boottype" type="int" min="1" max="5" default="1">
-<description>bootstrap type</description>
-<labels count="5">
-"resampling" "wildN" "wildR" "wildM" "moving blocks" </labels>
-  </param>
+  <param name="boottype" type="int" min="1" max="5" default="1"/>
  </params>
 <code># The input is demeaned (column-wise) only for
-# the resampling (type 1). It isn't done together with the
-# new draws to avoid repeating it many times.
-
-# (Can now have 'const matrix U' as gretl versions &gt;=2019d handle this fine
-#  when doing 'return U'.)
-
-if boottype == 1
-  return cdemean(U)
-else
-  return U
-endif
+# the resampling (type 1).
+return (boottype == 1) ? cdemean(U) : U
 </code>
 </gretl-function>
 <gretl-function name="boottypechoice" type="void" private="1">
@@ -4332,12 +4322,13 @@ endif
 
 i = 1
 failed = 0
-set loop_maxiter 16384
+
 loop while i &lt;= obj.nboot
   # clear previous bootstrap indicator
   bobj.step = 0
 
   # generate bootstrap disturbances (bmu may be zero)
+  # note: drawbootres was a private function, but since July 2023 is in extra
   matrix U = obj.bmu[obj.p + 1:, ] + drawbootres(innov, bparams, obj.boottype)
 
   # generate bootstrap data and store it in bootstrap object
@@ -4397,17 +4388,25 @@ loop while i &lt;= obj.nboot
     # bootstrap data, so the cleaning of the restrictions must
     # be re-done here.
 
-    if type != 3 &amp;&amp; inbundle(obj, &quot;cleanfullRd&quot;)
+    if inbundle(obj, &quot;cleanfullRd&quot;)
       bobj.fullRd = {}	 # reset
+      /*
+      ident() only re-creates cleanfullRd if this draw also contains
+      redundant restrtictions, so let's kill the original one just
+      in case
+      */
+      if inbundle(bobj, &quot;cleanfullRd&quot;)
+        delete bobj.cleanfullRd
+      endif
       id = ident(&amp;bobj, 0) # re-creates fullRd and possibly cleanfullRd
       if !id
         printf &quot;Ident problem in bootstrap draw %d\n&quot;, i
         funcerr &quot;Unexpected ID problem in bootstrap&quot;
       endif
-
-    elif type == 4 || nelem(obj.Rd1l) # long-run constraints
+    elif type == 4 || nelem(obj.Rd1l) || obj.calc_lr
+      # long-run constraints, or long-run matrix wanted:
+      # this also refreshes bobj.C1 from the bootstrap VARpar
       bobj.fullRd = get_full_Rd(&amp;bobj, 0)	# update fullRd
-
     endif
 
     if inbundle(bobj, &quot;cleanfullRd&quot;)
@@ -4707,6 +4706,25 @@ endif
 return err
 </code>
 </gretl-function>
+<gretl-function name="clear_cached_Rd" type="void" private="1">
+ <params count="1">
+  <param name="b" type="bundleref"/>
+ </params>
+<code>/*
+Clear previously-existing objects cached by SVAR_ident(), ident() or get_full_Rd(); this is needed when bootstrapping, to make sure they get rebuilt from the current Rd* matrices
+(and cointegration matrices), which may have changed.
+*/
+if inbundle(b, &quot;fullRd&quot;)
+  matrix b.fullRd = {}
+endif
+if inbundle(b, &quot;cleanfullRd&quot;)
+  delete b.cleanfullRd
+endif
+if inbundle(b, &quot;C1&quot;)
+  delete b.C1
+endif
+</code>
+</gretl-function>
 <gretl-function name="base_est" type="scalar" private="1">
  <params count="1">
   <param name="SVARobj" type="bundleref"/>
@@ -4739,7 +4757,7 @@ else
   matrix SVARobj.Sigma = Sigma
   matrix SVARobj.U = U
   SVARobj.step = 1
-  SVARobj.LL0 = T * (n* log(2*$pi) - 0.5 * log(det(Sigma)) - 0.5)
+  SVARobj.LL0 = -T/2 * (n*log(2*$pi) + log(det(Sigma)) + 1)
 
   # compatibility for pre-1.95 -- removed three years later for 2024c
 
@@ -4883,7 +4901,7 @@ matrix SVARobj.Sigma  = Sigma
 matrix SVARobj.U      = U
 matrix SVARobj.jalpha = jalpha
 SVARobj.step = 1
-SVARobj.LL0 = T* (n*log(2*$pi) - 0.5*log(det(Sigma)) - 0.5)
+SVARobj.LL0 = -T/2 * (n*log(2*$pi) + log(det(Sigma)) + 1)
 
 # compatibility for pre-1.95 -- removed three years later for 2024c
 
@@ -5090,7 +5108,7 @@ if !redrawn
 else
   # need to use the resids associated with re-drawn coefficients
   matrix mu = Bofonedraw[1 : Smod.k ,]
-  matrix VARpar = Bofonedraw[Smod.k + 1 : ,]
+  matrix VARpar = Bofonedraw[Smod.k + 1 : ,]'
   matrix resids = Smod.Y[Smod.p + 1 : ,] - Smod.mreg * Bofonedraw
 endif
 
@@ -5366,11 +5384,11 @@ loop i = 1..nshocks
 
   # The special SEMI_EXOT algorithm isn't used by default yet...
   if inbundle(mod, &quot;SEMI_EXOT&quot;) &amp;&amp; mod.SEMI_EXOT == TRUE
-    if contains(i, all_eshocks)	# shock i has one or more exotic restrictions
+    if contains(shocks[i], all_eshocks)	# shock i has one or more exotic restrictions
       # debug
       # print &quot;after first contains check&quot;
 
-      matrix semi_exotic_result = semi_exotic_check(i, mod, irfs)
+      matrix semi_exotic_result = semi_exotic_check(shocks[i], mod, irfs)
 
       # combine with id_matrix row; we cannot preserve the
       # -1s (sign flips) there for this shock
