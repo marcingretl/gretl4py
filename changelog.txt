@@ -1,4 +1,4 @@
-version 0.70 (unreleased):
+version 0.70:
     - major consolidation release since 0.63, focused on API consistency, reliability, documentation and reproducibility
 
     Public API and estimation:
