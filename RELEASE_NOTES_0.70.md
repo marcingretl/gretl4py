@@ -58,7 +58,7 @@ All official gretl4py 0.70 wheels use the same libgretl source revision across p
 
 | Component | Source revision or release |
 | --- | --- |
-| libgretl | `17aba68fb3bf276660758e54bf549e5bdd47003e` |
+| libgretl | `7f441023f7256f0f1463361b7ea90e277fe80a7f` |
 | gptranslate (`gp-executor`) | `0.20.0` |
 
 For the full list of changes, see `changelog.txt`.
