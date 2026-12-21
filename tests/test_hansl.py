@@ -134,7 +134,8 @@ def test_original_crash_scenario():
         'mle_path = gretl.gretldir + "/scripts/mle-advanced.inp"\n'
         'gretl.run_script(mle_path)\n'
         'gretl.run_hansl(f"include {mle_path}")\n'
-        'print("SURVIVED")\n'
+        'print("SURVIVED")\n',
+        timeout=300
     )
     assert "SURVIVED" in result.stdout, result.stderr
     assert result.returncode == 0
