@@ -91,7 +91,7 @@ def is_macho(path: Path) -> bool:
         return f.read(4) in (
             b'\xfe\xed\xfa\xce', b'\xce\xfa\xed\xfe',
             b'\xfe\xed\xfa\xcf', b'\xcf\xfa\xed\xfe',
-            b'\xca\xfe\xba\xbe', b'\xbe\xba\xfe',
+            b'\xca\xfe\xba\xbe', b'\xbe\xba\xfe\xca',
             b'\xca\xfe\xba\xbf', b'\xbf\xba\xfe\xca',
         )
 
@@ -102,9 +102,11 @@ def patch_macho(path: Path, libdir: Path) -> None:
         return
     relative_lib = os.path.relpath(libdir, path.parent)
     loader_lib = '@loader_path/' + relative_lib
-    output = subprocess.run(['otool', '-L', str(path)], check=True,
+    output = subprocess.run(['otool', '-arch', 'all', '-L', str(path)], check=True,
                             capture_output=True, text=True).stdout
-    for line in output.splitlines()[1:]:
+    for line in sorted(set(output.splitlines())):
+        if not line.startswith((" ", "\t")):
+            continue
         dep = line.strip().split(' (compatibility version', 1)[0]
         if not dep:
             continue
@@ -130,7 +132,7 @@ def stage_openmpi_macos(prefix: Path, mpi_dir: Path, target: Path) -> None:
     if shared_prefix:
         bindir = mpi_dir / 'bin'
         bindir.mkdir(parents=True, exist_ok=True)
-        launchers = ('mpiexec', 'mpirun', 'prterun', 'prted',
+        launchers = ('mpiexec', 'mpirun', 'prterun', 'prted', 'prte', 'prun',
                      'orted', 'orterun')
         for name in launchers:
             src = prefix / 'bin' / name
@@ -143,9 +145,9 @@ def stage_openmpi_macos(prefix: Path, mpi_dir: Path, target: Path) -> None:
             'libmpi*.dylib', 'libopen-pal*.dylib',
             'libopen-rte*.dylib', 'libpmix*.dylib',
             'libprrte*.dylib', 'liborte*.dylib',
-            'liboshmem*.dylib',
+            'liboshmem*.dylib', 'libhwloc*.dylib', 'libevent*.dylib',
         )
-        plugin_dirs = ('openmpi', 'pmix', 'prrte', 'orte')
+        plugin_dirs = ('openmpi', 'pmix', 'prrte', 'prte', 'orte', 'hwloc')
         for libname in ('lib', 'lib64'):
             srcdir = prefix / libname
             if not srcdir.is_dir():
@@ -160,11 +162,18 @@ def stage_openmpi_macos(prefix: Path, mpi_dir: Path, target: Path) -> None:
             for name in plugin_dirs:
                 copy_directory(srcdir / name, dstdir / name)
 
-        for name in ('openmpi', 'pmix', 'prrte', 'orte'):
+        for name in ('openmpi', 'pmix', 'prrte', 'prte', 'orte', 'hwloc'):
             copy_directory(prefix / 'share' / name,
                            mpi_dir / 'share' / name)
             copy_directory(prefix / 'etc' / name,
                            mpi_dir / 'etc' / name)
+        for name in ('openmpi-mca-params.conf', 'openmpi-totalview.tcl',
+                     'pmix-mca-params.conf', 'prte.conf',
+                     'prte-mca-params.conf', 'prte-default-hostfile'):
+            src = prefix / 'etc' / name
+            if src.is_file():
+                (mpi_dir / 'etc').mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, mpi_dir / 'etc' / name)
     else:
         # Dedicated OpenMPI prefix (e.g. /opt/openmpi).
         for dirname in ('bin', 'lib', 'lib64', 'share', 'etc'):
@@ -173,7 +182,7 @@ def stage_openmpi_macos(prefix: Path, mpi_dir: Path, target: Path) -> None:
         shutil.rmtree(mpi_dir / 'share' / dirname, ignore_errors=True)
     bindir = mpi_dir / 'bin'
     for entry in bindir.iterdir():
-        if entry.name not in ('mpiexec', 'mpirun', 'prterun', 'prted',
+        if entry.name not in ('mpiexec', 'mpirun', 'prterun', 'prted', 'prte', 'prun',
                               'orted', 'orterun') and entry.is_file():
             entry.unlink()
     for libname in ('lib', 'lib64'):
@@ -186,6 +195,17 @@ def stage_openmpi_macos(prefix: Path, mpi_dir: Path, target: Path) -> None:
                 if pkgdir.is_dir():
                     shutil.rmtree(pkgdir)
 
+    # OpenMPI 5 requires a private PRRTE runtime.
+    if (mpi_dir / 'lib/libopen-pal.80.dylib').is_file():
+        required = ('bin/prterun', 'bin/prte', 'bin/prted',
+                    'lib/libprrte.3.dylib', 'lib/libpmix.2.dylib',
+                    'share/openmpi/help-mpirun.txt', 'share/prte')
+        for name in required:
+            if not (mpi_dir / name).exists():
+                raise FileNotFoundError(f'Incomplete OpenMPI 5 runtime: {name}')
+        (mpi_dir / 'lib/libopen-pal.40.dylib').unlink(missing_ok=True)
+    for item in (mpi_dir / 'share').rglob('*-wrapper-data.txt'):
+        item.unlink()
     libdir = mpi_dir / 'lib'
     # Rewrite references to bundled libraries, including MCA/PMIx plugins.
     for path in [target, *bindir.rglob('*'), *libdir.rglob('*')]:

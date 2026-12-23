@@ -24,7 +24,7 @@ fig = d.plot("LRY", time_series=True, with_lines=True)
 fig.savefig("LRY.pdf", bbox_inches="tight")
 ```
 
-The example disables automatic display for the rest of the session. Use `gretl.set_plot_auto_show(True)` to turn it back on.
+The example disables automatic display for the rest of the session. Use `gretl.set_plot_auto_show(True)` to turn it back on. On Windows and macOS, direct plot translation requests QtAgg. PyQt5 5.15.10 has been tested on macOS Catalina; a compatible PySide6 binding can also be used on newer macOS releases.
 
 Depending on the model, `Model.plot` provides fitted values, residuals, correlograms, periodograms, Q–Q plots, confidence ellipses, and leverage diagnostics. VAR and VECM plots include impulse responses, forecast error variance decompositions, inverse roots, and residuals. VECM users can also plot error-correction terms.
 
@@ -37,7 +37,7 @@ Depending on the model, `Model.plot` provides fitted values, residuals, correlog
 
 ## Function packages and MPI
 
-Compatible contributed packages can now use MPI. Use `gretl.set_mpi_launcher()` to select the launcher if the default is unsuitable for your system.
+Compatible contributed packages can now use MPI. The official macOS universal2 wheels bundle a relocatable Open MPI runtime, including PRRTE and PMIx resources, so no separate Open MPI installation is required on Intel or Apple Silicon. Use `gretl.set_mpi_launcher()` to select the launcher if the default is unsuitable for your system.
 
 Package calls preserve argument positions when optional arguments are omitted or passed as `None`. This matters when you supply a later argument by keyword and leave an earlier one unspecified. The revised manual explains how these cases map to gretl function parameters.
 

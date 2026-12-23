@@ -108,8 +108,13 @@ if gretlmpi.is_file():
         if (mpi_bin / "mpiexec").is_file():
             # Pass the bundled MPI launcher path to the native extension.
             os.environ["GRETL_MPIEXEC"] = str(mpi_bin / "mpiexec")
-            # Do not override OPAL_PREFIX or PRTE_PREFIX: doing so can
-            # prevent the bundled Open MPI launcher from starting processes.
+
+            # Relocate the bundled Open MPI runtime.
+            os.environ["OPAL_PREFIX"] = str(mpi_home)
+            os.environ["PRTE_PREFIX"] = str(mpi_home)
+            os.environ["PMIX_INSTALL_PREFIX"] = str(mpi_home)
+            os.environ["OMPI_PRTERUN"] = str(mpi_bin / "prterun")
+
             current_path = os.environ.get("PATH", "").split(os.pathsep)
             if str(mpi_bin) not in current_path:
                 os.environ["PATH"] = str(mpi_bin) + os.pathsep + os.environ.get("PATH", "")

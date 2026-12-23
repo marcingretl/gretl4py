@@ -148,8 +148,14 @@ The installation procedure depends on the Python distribution in use
 (e.g., python.org, Conda or MacPorts). Use a virtual environment or the
 appropriate distribution-managed environment. A user installation is
 possible where supported, but \texttt{--user} should not be used in a
-standard virtual environment. For interactive plots, the declared Qt dependency is PyQt5 (at least
-version 5.15.10).
+standard virtual environment. The declared Qt dependency is PyQt5 (at
+least version 5.15.10). On macOS Catalina (10.15), PyQt5 5.15.10 has
+been tested with the supported Python versions. On newer macOS releases,
+a compatible PySide6 installation can also be used with QtAgg. If both
+bindings are installed, set the environment variable \texttt{QT\_API}
+to \texttt{pyqt5} or \texttt{pyside6} before starting Python to select
+the desired binding. The Qt binding and its platform plugins must be
+compatible with the operating system and Python environment.
 
 \subsection{Runtime resources and environment}\label{sec:installation_runtime}
 The installed \pythcode{gretl} package contains the native extension,
@@ -197,8 +203,14 @@ the distribution and how it was built:
         A distributable wheel can include a private Open MPI runtime
         under \texttt{gretl/mpi}; when present, the package configures
         its prefixes and search path on import.
-    \item[macOS.] A package can include a private Open MPI runtime;
-        when present, its launcher path is passed to \lgretl.
+    \item[macOS.] The official universal2 wheels ship with a private
+        Open MPI runtime located in \texttt{gretl/mpi}. This includes
+        the launcher, libraries, plugins, configuration files and
+        runtime resources.
+        On import, the package configures the Open MPI, PRRTE and PMIx
+        runtime paths and passes the bundled launcher path to \lgretl.
+        No separate Open MPI installation is required for these wheels,
+        on either Intel or Apple Silicon.
     \item[Windows x86-64.] Microsoft MPI is installed separately.
     \item[Windows ARM64.] The package can include private MPI launcher
         files. The worker and runtime libraries must match the target
