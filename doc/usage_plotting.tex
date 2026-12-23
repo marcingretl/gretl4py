@@ -108,7 +108,9 @@ display uses non-blocking \pythcode{show()}.
 For direct plot translation, the current implementation requests
 \pythcode{QtAgg} on Windows and macOS. A compatible Qt installation is
 therefore needed on these platforms (PySide6 is explicitly imported
-by the Windows translator). On Linux, backend selection is left
+by the Windows translator). On macOS, use a compatible PyQt5 or
+PySide6 binding as described in Section~\ref{sec:install}.
+On Linux, backend selection is left
 to Matplotlib; for example, the non-interactive \pythcode{Agg} backend
 can be selected before creating figures when running in a headless
 environment. Disabling automatic display alone does not select a

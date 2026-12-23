@@ -642,10 +642,13 @@ The \pythcode{gretl.print()} function can be used to
 	elements, and for strings to lines. The \pythcode{head} and
 	\pythcode{tail} options show 5 elements by default, or the number
 	specified by \textit{lines}.\newline
-	Some object-specific options are provided by class-dedicated
-	printers. For example, \pythcode{tree=True} is available for
-	\classpybundlenosp; see also \pythcode{Dataset.print()} (page~\pageref{met:gretldataset::print}) and
-	\pythcode{Bundle.print()} (page~\pageref{met:gretlbundle::print}).
+	Some printing options are specific to individual classes.
+	For example, the \classpybundlenosp{} supports
+	\pythcode{tree=True}.\newline
+	See also:\newline \pythcode{Dataset.print()}
+	(page~\pageref{met:gretldataset::print}) and
+	\pythcode{Bundle.print()}
+	(page~\pageref{met:gretlbundle::print}).
 
 \modelapi{gretl.pvalue()}\label{func:gretl.pvalue}
 \textit{P}-value calculator.
