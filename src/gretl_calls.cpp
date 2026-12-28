@@ -85,7 +85,7 @@ constexpr bool cmd_output_opt_ok (GretlCmdIndex ci)
         || ci == SCATTERS || ci == RMPLOT;
 }
 
-static std::string extract_varname (std::string formula)
+std::string extract_varname (std::string formula)
 {
     //
     // extract user var name from formula
