@@ -29,6 +29,7 @@
 #include "gretl4py_model.h"
 #include "gretl4py_bundle.h"
 #include "gretl4py_packages.h"
+#include "gretl4py_process.h"
 extern "C" {
     #include <gretl/gretl_typemap.h>
 }
@@ -402,7 +403,8 @@ void GretlPlot::drain_queue (GretlPackagePtr pkg)
     return gpfile_.string();
 }
 
-bool GretlPlot::translate (void)
+/*
+bool GretlPlot::translate_old (void)
 {
     //
     // translate a generated gnuplot script into a matplotlib Python script
@@ -433,6 +435,27 @@ bool GretlPlot::translate (void)
     const int status = std::system(command.c_str());
 
     if (status != 0 || !std::filesystem::is_regular_file(pyfile_)) throw std::runtime_error("gptranslate failed: " + gpfile_.string());
+
+    return true;
+}
+*/
+
+bool GretlPlot::translate (void)
+{
+    std::vector<std::filesystem::path> args = {executor_};
+    std::filesystem::path out("--output=");
+
+#ifdef _WIN32
+    args.emplace_back("--backend=QtAgg");
+#endif
+    out += std::filesystem::absolute(pyfile_);
+    args.push_back(std::move(out));
+    args.push_back(std::filesystem::absolute(gpfile_)); // absolute: can't be read as an option
+
+    const auto res = gretl4py_run_process(args);
+
+    if (res.exit_code != 0 || !std::filesystem::is_regular_file(pyfile_))
+        throw std::runtime_error("gptranslate failed: " + gpfile_.string() + (res.stderr_text.empty() ? "" : "\n" + res.stderr_text));
 
     return true;
 }
