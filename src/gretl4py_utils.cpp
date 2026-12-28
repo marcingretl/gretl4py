@@ -442,12 +442,19 @@ bool GretlPlot::translate_old (void)
 
 bool GretlPlot::translate (void)
 {
+    //
+    // translate a generated gnuplot script into a matplotlib Python script
+    // return false if libgretl did not generate a plot
+    //
     std::vector<std::filesystem::path> args = {executor_};
     std::filesystem::path out("--output=");
 
 #ifdef _WIN32
     args.emplace_back("--backend=QtAgg");
 #endif
+    // gretl4py manages plot display via auto_show_; gp-executor now generates
+    // display-neutral Python scripts by default, including saved translations.
+    // Standalone users may explicitly request plt.show() via --add-show.
     out += std::filesystem::absolute(pyfile_);
     args.push_back(std::move(out));
     args.push_back(std::filesystem::absolute(gpfile_)); // absolute: can't be read as an option
