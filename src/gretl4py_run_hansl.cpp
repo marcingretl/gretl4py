@@ -452,7 +452,7 @@ static int cli_exec_line (ExecState *s, DATASET *dset)
     };
 
     // lambda which acts as 'cmd_proceed' in original code
-    auto cmd_proceed = [&s, &cmd, &prn, &renumber, &dset, &runfile, &line, &err](void) -> void
+    auto cmd_proceed = [&s, &cmd, &prn, &renumber, &dset, &runfile, &err](void) -> void
     {
         gretl_exec_state_set_callback(s, cli_exec_callback, OPT_NONE);
 
