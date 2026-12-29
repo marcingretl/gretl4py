@@ -419,43 +419,6 @@ void GretlPlot::drain_queue (GretlPackagePtr pkg)
     return gpfile_.string();
 }
 
-/*
-bool GretlPlot::translate (void)
-{
-    //
-    // translate a generated gnuplot script into a matplotlib Python script
-    // return false if libgretl did not generate a plot
-    //
-    if (gpfile_.empty() || !std::filesystem::is_regular_file(gpfile_)) return false;
-
-    // translate the gnuplot script without executing Python (execute command)
-    const auto &executor = executor_;
-    std::string command = "\"" + executor.string() + "\"";
-
-#if defined(_WIN32) || defined(__APPLE__)
-    // Select PySide6/QtAgg in generated Python scripts on Windows and macOS.
-    command += " --backend=QtAgg";
-#endif
-
-    // gretl4py manages plot display via auto_show_; gp-executor now generates
-    // display-neutral Python scripts by default, including saved translations.
-    // Standalone users may explicitly request plt.show() via --add-show.
-
-    command += " --output=\"" + pyfile_.string() + "\" \"" + gpfile_.string() + "\"";
-
-#ifdef _WIN32
-    // cmd.exe requires an additional pair of quotes around the entire command
-    command = "\"" + command + "\"";
-#endif
-
-    const int status = std::system(command.c_str());
-
-    if (status != 0 || !std::filesystem::is_regular_file(pyfile_)) throw std::runtime_error("gptranslate failed: " + gpfile_.string());
-
-    return true;
-}
-*/
-
 bool GretlPlot::translate (void)
 {
     //
