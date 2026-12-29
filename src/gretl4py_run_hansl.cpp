@@ -30,7 +30,6 @@
 #include "gretl4py_types.h"
 #include "gretl4py_internals.h"
 #include "gretl4py_run_hansl.h"
-#include "gretl4py_process.h"
 #include <gretl/libset.h>
 extern "C" {
     #include <gretl/monte_carlo.h>
