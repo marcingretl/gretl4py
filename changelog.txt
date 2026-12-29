@@ -1,6 +1,7 @@
 version 0.71:
     - added missing explicit template instantiations to resolve undefined symbol errors with GCC 16
     - added gptranslate version reporting to about()
+    - removed obsolete interactive CLI code from the Hansl execution backend
 
 version 0.70:
     - major consolidation release since 0.63, focused on API consistency, reliability, documentation and reproducibility
