@@ -47,27 +47,17 @@ extern "C" {
 #define RUNLOOP (NC + 2)
 #define N_STACKED_FILES 8
 #define XOR_CMDFLAG(x, flag) x = static_cast<CmdFlags>((x) ^ (flag))
-#define OR_EXECFLAG(x, flag) x = static_cast<ExecFlags>((x) | (flag))
-#define XOR_EXECFLAG(x, flag) x = static_cast<ExecFlags>((x) ^ (flag))
 
 static int nfiles;
 static std::FILE *fstack[N_STACKED_FILES];
-char datafile[MAXLEN];
-char cmdfile[MAXLEN];
-std::FILE *fb;
-int batch = 1;
-int runit = 0;
-int indent0;
-int batch_stdin;
-int data_status;
-int gui_exec;
-char linebak[MAXLINE];      // for storing comments
-char *line_read;
-//static int xout;      //not used
+static std::FILE *fb;
+static int runit = 0;
+static int indent0;
+static int data_status;
+static char linebak[MAXLINE];      // for storing comments
 
 static GretlPrint global_printer = GretlPrint();
 static gretl_dataset_ptr script_dataset{nullptr};  // dataset for subsequent script calls
-static bool nulldata_executed = false;             // flag that script_dataset was created/modified by 'nulldata' command
 
 namespace {
 // Removes the temporary hansl script written by run_hansl() when it goes out of
@@ -186,7 +176,7 @@ static int cli_parse_object_request (const char *line, char *objname, char **par
     return action;
 }
 
-static int cli_saved_object_action (const char *line, DATASET *dset, PRN *prn)
+static int cli_saved_object_action (const char *line, PRN *prn)
 {
     char objname[MAXSAVENAME] = {0};
     char *param = nullptr;
@@ -215,21 +205,6 @@ static int cli_saved_object_action (const char *line, DATASET *dset, PRN *prn)
     return action;
 }
 
-static int maybe_abort_open (ExecState *s)
-{
-    if (data_status && !batch) {
-        char response[3];
-
-        std::fprintf(stderr, ("Opening a new data file closes the " "present one.  Proceed? (y/n) "));
-        if (std::fgets(response, sizeof response, stdin) != nullptr && *response != 'y' && *response != 'Y') {
-            pprintf(s->prn, ("OK, staying with current data set\n"));
-            return 1;
-        }
-    }
-
-    return 0;
-}
-
 static int cli_clear_data (ExecState *s, DATASET *dset)
 {
     CMD *cmd = s->cmd;
@@ -252,7 +227,6 @@ static int cli_clear_data (ExecState *s, DATASET *dset)
 
     clear_datainfo(dset, CLEAR_FULL);
     data_status = 0;
-    *datafile = '\0';
 
     clear_model(s->model);
 
@@ -275,21 +249,10 @@ static int cli_exec_callback (ExecState *s, void *ptr, GretlObjType type)
         pprintf(s->prn, ("%s: command not available\n"), gretl_command_word(s->cmd->ci));
     } else if (s->cmd->ci == OPEN) {
         if (type == GRETL_OBJ_DSET) {
-            // check that "open" is really OK
-            if (maybe_abort_open(s)) {
-                return 1;
-            } else {
-                if (gretl_looping()) {
-                    //s->cmd->opt |= OPT_P;
-                    SET_OPT(s->cmd->opt, OPT_P);
-                }
-                cli_clear_data(s, (DATASET *) ptr);
-            }
+            if (gretl_looping()) SET_OPT(s->cmd->opt, OPT_P);
+            cli_clear_data(s, static_cast<DATASET *>(ptr));
         } else if (type == GRETL_OBJ_ANY) {
             // handle successful "open"
-            OpenOp *op = static_cast<OpenOp*>(ptr);
-
-            if (op->fname[0] != '\0') std::snprintf(datafile, MAXLEN, "%s", op->fname); //std::strncpy(datafile, op->fname, MAXLEN - 1);
             data_status = 1;
         }
     }
@@ -334,32 +297,9 @@ static void do_quit_message (ExecState *s, int err)
     }
 }
 
-static void maybe_save_session_output (const char *cmdfile)
+static void cli_quit (ExecState *s, int err)
 {
-    char outfile[FILENAME_MAX];
-
-    std::printf(("type a filename to store output (enter to quit): "));
-
-    *outfile = '\0';
-    if (std::fgets(outfile, sizeof outfile, stdin) != nullptr) top_n_tail(outfile, 0, nullptr);
-    if (*outfile != '\0' && *outfile != '\n' && *outfile != '\r' && strcmp(outfile, "q")) {
-        const char *udir = gretl_workdir();
-        int err;
-
-        std::printf(("writing session output to %s%s\n"), udir, outfile);
-#ifdef WIN32
-        auto syscmd = gretl_char_ptr(gretl_strdup_printf("\"%sgretlcli\" -b \"%s\" > \"%s%s\"", gretl_home(), cmdfile, udir, outfile));
-#else
-        auto syscmd = gretl_char_ptr(gretl_strdup_printf("gretlcli -b \"%s\" > \"%s%s\"", cmdfile, udir, outfile));
-#endif
-        err = std::system(syscmd.get());
-        if (!err) std::printf("%s\n", syscmd.get());
-    }
-}
-
-static void cli_quit (ExecState *s, PRN *cmdprn, int err)
-{
-    if (runit || batch_stdin) {
+    if (runit) {
         *s->runfile = '\0';
         runit--;
         std::fclose(fb);
@@ -370,16 +310,8 @@ static void cli_quit (ExecState *s, PRN *cmdprn, int err)
             gretl_if_state_reset(indent0);
             s->cmd->ci = ENDRUN;
         }
-    } else if (batch && fb == nullptr) {
-        do_quit_message(s, err);
     } else {
-        gretl_print_destroy(cmdprn);
-        if (s->cmd->opt & OPT_X) {
-            gretl_remove(cmdfile);
-        } else {
-            std::printf(("commands saved as %s\n"), cmdfile);
-            maybe_save_session_output(cmdfile);
-        }
+        do_quit_message(s, err);
     }
 }
 
@@ -473,7 +405,7 @@ static int file_get_line (ExecState *s, const char *fname)
     }
 
     if (*line == '\0') {
-        if (fb != stdin && gretl_compiling_loop()) {
+        if (gretl_compiling_loop()) {
             gretl_errmsg_sprintf(("Broken syntax in %s: unmatched %s"), fname, "loop/endloop");
             return E_PARSE;
         }
@@ -487,7 +419,7 @@ static int file_get_line (ExecState *s, const char *fname)
         tailstrip(linebak);
     }
 
-    if (gretl_echo_on() && s->cmd->ci == RUN && batch && *line == '(') {
+    if (gretl_echo_on() && s->cmd->ci == RUN && *line == '(') {
         std::printf("%s", line);
         *linebak = '\0';
     }
@@ -495,44 +427,32 @@ static int file_get_line (ExecState *s, const char *fname)
     return 0;
 }
 
-static int cli_get_input_line (ExecState *s, const char *fname)
-{
-    int err = 0;
-
-    // reading from script file
-    err = file_get_line(s, fname);
-
-    return err;
-}
-
-// cli_exec_line: this is called to execute both interactive and
-// script commands.  Note that most commands get passed on to the
+// cli_exec_line: executes script commands.  Note that most commands get passed on to the
 // libgretl function gretl_cmd_exec(), but some commands that require
 // special action are dealt with here.
 //
 // see also gui_exec_line() in gui2/library.c
 
-static int cli_exec_line (ExecState *s, DATASET *dset, PRN *cmdprn)
+static int cli_exec_line (ExecState *s, DATASET *dset)
 {
     char *line = s->line;
     CMD *cmd = s->cmd;
     PRN *prn = s->prn;
-    int old_runit = runit;
     char runfile[FILENAME_MAX];
     int renumber = 0;
     int err = 0;
 
     // lambda which acts as 'cmd_finish' in original code
-    auto cmd_finish = [&s, &cmd, &cmdprn, &err](void) -> void
+    auto cmd_finish = [&s, &cmd, &err](void) -> void
     {
         if (err) {
             gretl_exec_state_uncomment(s);
-            if (cmd->ci != QUIT) cli_quit(s, cmdprn, err);
+            if (cmd->ci != QUIT) cli_quit(s, err);
         }
     };
 
     // lambda which acts as 'cmd_proceed' in original code
-    auto cmd_proceed = [&s, &cmd, &cmdprn, &prn, &renumber, &dset, &runfile, &old_runit, &line, &err](void) -> void
+    auto cmd_proceed = [&s, &cmd, &prn, &renumber, &dset, &runfile, &line, &err](void) -> void
     {
         gretl_exec_state_set_callback(s, cli_exec_callback, OPT_NONE);
 
@@ -542,13 +462,8 @@ static int cli_exec_line (ExecState *s, DATASET *dset, PRN *cmdprn)
                 err = gretl_delete_variables(cmd->list, cmd->param, cmd->opt, dset, &renumber, prn);
                 if (err) {
                     errmsg(err, prn);
-                } else if (renumber && !batch) {
-                    pputs(prn, ("Take note: variables have been renumbered"));
-                    pputc(prn, '\n');
-                    maybe_list_series(dset, prn);
                 }
                 if (err && cmd->flags & CMD_CATCH) {
-                    //cmd->flags ^= CMD_CATCH;
                     XOR_CMDFLAG(cmd->flags, CMD_CATCH);
                     err = 0;
                 }
@@ -579,7 +494,7 @@ static int cli_exec_line (ExecState *s, DATASET *dset, PRN *cmdprn)
 
             case QUIT:
                 gretl_if_state_clear();
-                cli_quit(s, cmdprn, err);
+                cli_quit(s, err);
                 break;
 
             case RUN:
@@ -606,8 +521,6 @@ static int cli_exec_line (ExecState *s, DATASET *dset, PRN *cmdprn)
                     err = load_XML_functions_file(runfile, cmd->opt, prn);
                     if (err) {
                         err = run_include_error(s, runfile, err, prn);
-                    } else {
-                        pprintf(cmdprn, "include \"%s\"\n", runfile);
                     }
                     break;
                 } else if (cmd->ci == INCLUDE && gfn_is_loaded(runfile)) {
@@ -626,13 +539,6 @@ static int cli_exec_line (ExecState *s, DATASET *dset, PRN *cmdprn)
                 } else {
                     strcpy(s->runfile, runfile);
                     gretl_set_script_dir(runfile);
-                    if (cmd->ci == INCLUDE) {
-                        pprintf(cmdprn, "include \"%s\"\n", runfile);
-                    } else if (cmd->ci == PKG) {
-                        pprintf(cmdprn, "pkg run-sample \"%s\"\n", cmd->parm2);
-                    } else {
-                        pprintf(cmdprn, "run \"%s\"\n", runfile);
-                    }
                     runit++;
                     indent0 = gretl_if_state_record();
                 }
@@ -667,8 +573,6 @@ static int cli_exec_line (ExecState *s, DATASET *dset, PRN *cmdprn)
                     break;
         }
 
-        // record a successful interactive command
-        if (!err && cmd->ci != QUIT && gretl_echo_on() && !batch && !old_runit) gretl_record_command(cmd, line, cmdprn);
     };
 
     if (cmd->ci == RUNLOOP) {
@@ -684,7 +588,6 @@ static int cli_exec_line (ExecState *s, DATASET *dset, PRN *cmdprn)
             cmd_finish();
             return err;
         } else {
-            pprintf(cmdprn, "%s\n", line);
             return 0;
         }
     }
@@ -693,7 +596,7 @@ static int cli_exec_line (ExecState *s, DATASET *dset, PRN *cmdprn)
 
     if (!gretl_compiling_loop() && !s->in_comment && !cmd->context && gretl_if_state_true()) {
         // catch requests relating to saved objects, which are not really "commands" as such
-        int action = cli_saved_object_action(line, dset, prn);
+        int action = cli_saved_object_action(line, prn);
 
         if (action == OBJ_ACTION_INVALID) {
             // action was fault
@@ -706,7 +609,7 @@ static int cli_exec_line (ExecState *s, DATASET *dset, PRN *cmdprn)
     }
 
     // tell libgretl if we're in batch mode
-    gretl_set_batch_mode(batch);
+    gretl_set_batch_mode(1);
 
     if (gretl_compiling_loop()) {
         // if we're stacking commands for a loop, parse "lightly"
@@ -733,7 +636,7 @@ static int cli_exec_line (ExecState *s, DATASET *dset, PRN *cmdprn)
     gretl_exec_state_transcribe_flags(s, cmd);
 
     // if in batch mode, echo comments from input
-    if (batch && runit < 2 && cmd->ci == CMD_COMMENT && gretl_if_state_true())
+    if (runit < 2 && cmd->ci == CMD_COMMENT && gretl_if_state_true())
         if (gretl_echo_on() || gretl_comments_on()) printline(linebak);
 
     // nothing there, comment, or masked by "if"
@@ -748,30 +651,20 @@ static int cli_exec_line (ExecState *s, DATASET *dset, PRN *cmdprn)
         return err;
     }
 
-    if (cmd->ci == LOOP && !batch && !runit) pputs(prn, ("Enter commands for loop.  " "Type 'endloop' to get out\n"));
-
     // accumulating loop commands
     if (cmd->ci == LOOP || gretl_compiling_loop()) {
         // straight visual echo
-        if (gretl_echo_on() && (!gretl_compiling_loop() || batch || runit)) gretl_echo_command(cmd, line, prn);
+        if (gretl_echo_on()) gretl_echo_command(cmd, line, prn);
         err = gretl_loop_append_line(s, dset);
         if (err) {
             errmsg(err, prn);
-        } else if (!batch && !runit) {
-            gretl_record_command(cmd, line, cmdprn);
         }
         cmd_finish();
         return err;
     }
 
-    if (gretl_echo_on()&& !(s->flags & INIT_EXEC)) {
-        // visual feedback, not recording
-        if (cmd->ci == FUNC && runit > 1) {
-            ; // don't echo
-        } else if (batch || runit) {
-            gretl_echo_command(cmd, line, prn);
-        }
-    }
+    if (gretl_echo_on() && !(s->flags & INIT_EXEC) && !(cmd->ci == FUNC && runit > 1))
+        gretl_echo_command(cmd, line, prn);
 
     check_for_loop_only_options(cmd->ci, cmd->opt, prn);
     cmd_proceed();
@@ -821,28 +714,20 @@ int gretl_execute_script (const T &source)
     DATASET *dset = nullptr;
     MODEL *model = nullptr;
     ExecState state;
-    char line[MAXLINE] = {'\0'}; //was: char *line = nullptr;
-    //int quiet = 0;    not used
-    //int tool = 0;     not used
-    int pkgmode = 0;
+    char line[MAXLINE] = {'\0'};
     char filearg[FILENAME_MAX];
     char runfile[FILENAME_MAX];
-    //double scriptval = NADBL; not used
     CMD cmd;
     PRN *prn = global_printer.prn_ptr();
-    PRN *cmdprn = nullptr;
-    gretlopt opt = OPT_NONE;
     int err = 0;
     TempScriptGuard temp_script;    // deletes the temporary script (if any) on every exit path
 
-    // we assume "batch" mode every time
-    SET_OPT(opt, OPT_BATCH);
     runfile[0] = filearg[0] = '\0';
 
     // dataset and model to use
     model = allocate_working_model();
     if (!model) handle_gretl_error(E_ALLOC);
-    if (!script_dataset && !nulldata_executed) script_dataset.reset(datainfo_new());
+    if (!script_dataset) script_dataset.reset(datainfo_new());
     dset = script_dataset.get();
     if (!dset) handle_gretl_error(E_ALLOC);
 
@@ -904,13 +789,13 @@ int gretl_execute_script (const T &source)
 
     // re-initialize: will be incremented by "run" cmd
     runit = 0;
-    if (*runfile != '\0' && pkgmode != OPT_INSTPKG) {
+    if (*runfile != '\0') {
         if (std::strchr(runfile, ' ')) {
             std::sprintf(line, "run \"%s\"", runfile);
         } else {
             std::sprintf(line, "run %s", runfile);
         }
-        err = cli_exec_line(&state, dset, cmdprn);
+        err = cli_exec_line(&state, dset);
         // note: if err && fb == nullptr the main loop below is skipped and we fall
         // through to the cleanup code, which raises the error (no exit() here)
     }
@@ -924,16 +809,16 @@ int gretl_execute_script (const T &source)
         }
         if (gretl_execute_loop()) {
             state.cmd->ci = RUNLOOP;
-            err = cli_exec_line(&state, dset, cmdprn);
+            err = cli_exec_line(&state, dset);
             state.cmd->ci = 0;
         } else {
-            err = cli_get_input_line(&state, runfile);
+            err = file_get_line(&state, runfile);
             if (err) {
                 errmsg(err, prn);
                 break;
             } else if (cmd.ci == QUIT) {
                 // no more input available
-                cli_exec_line(&state, dset, cmdprn);
+                cli_exec_line(&state, dset);
                 if (runit == 0) {
                     err = gretl_if_state_check(0);
                     if (err) errmsg(err, prn);
@@ -958,29 +843,13 @@ int gretl_execute_script (const T &source)
 #endif
         std::strcpy(linecopy, line);
         tailstrip(linecopy);
-        err = cli_exec_line(&state, dset, cmdprn);
+        err = cli_exec_line(&state, dset);
     }
     // finished main command loop
 
     if (!err) {
         err = gretl_if_state_check(0);
         if (err) errmsg(err, prn);
-    }
-
-    if (!err && pkgmode) {
-        if (pkgmode == OPT_MAKEPKG) {
-            switch_ext(filearg, runfile, "gfn");
-            std::sprintf(line, "makepkg %s\n", filearg);
-        } else {
-            if (!std::isalpha(filearg[0]) || filearg[1] == ':') {
-                // some sort of path: install local file
-                std::sprintf(line, "pkg install %s --local\n", filearg);
-            } else {
-                // plain filename or http: install from server
-                std::sprintf(line, "pkg install %s\n", filearg);
-            }
-        }
-        cli_exec_line(&state, dset, cmdprn);
     }
 
     // we mark model to be freed on exit
