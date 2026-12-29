@@ -30,7 +30,7 @@
 
 struct ProcessResult {
     int exit_code = -1;        // child's exit status; -1 if it was terminated by a signal / abnormally
-    std::string stderr_text;   // captured stderr (at most kMaxCapturedStderr bytes); stdout is discarded
+    std::string output_text;   // captured output (at most kMaxCapturedOutput bytes)
 };
 
 // Runs args[0] with the remaining elements as its arguments and waits for it to finish.
@@ -38,14 +38,15 @@ struct ProcessResult {
 // * No shell is involved: every element is passed to the program as exactly one argument,
 //   so quotes, spaces, '$', '%', backticks etc. in paths are plain data (no quoting, no injection).
 // * args[0] must be the full path of the executable (PATH is not searched).
-// * stdin and stdout of the child are connected to the null device; stderr is captured.
+// * stdin is connected to the null device; stderr is captured.
+// * stdout is discarded unless merge_stdout is true, in which case both streams share one pipe.
 // * Throws std::runtime_error if the process cannot be started; a non-zero exit code is NOT an error here.
 //
 // Arguments are std::filesystem::path on purpose: the native representation is used on every platform
 // (UTF-16 on Windows, bytes on POSIX), so non-ASCII paths need no conversion. Build "--opt=<path>" as
 //     std::filesystem::path a("--opt="); a += some_path;
-inline constexpr std::size_t kMaxCapturedStderr = 16 * 1024;
+inline constexpr std::size_t kMaxCapturedOutput = 16 * 1024;
 
-ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &args);
+ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &args, bool merge_stdout = false);
 
 #endif

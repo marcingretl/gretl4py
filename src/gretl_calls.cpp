@@ -260,7 +260,8 @@ GretlBundlePtr about (bool do_print)
             << "\ngretl4py v" << mod_ver
             << " [" << COMPILER_IDENT << "]\n"
             << "\t+ pybind11     v" << py11_ver << '\n'
-            << "\t+ libgretl-1.0 v" << lg_ver << "\n\n"
+            << "\t+ libgretl-1.0 v" << lg_ver << "\n"
+            << "\t+ gptranslate  v" << GretlPlot::get_executor_version() << "\n\n"
             << "contact: marcin[at]gretlconference.org\n";
         std::cout << "\nlibgretl $sysinfo:\n";
         gb_sysinfo->print<void>();

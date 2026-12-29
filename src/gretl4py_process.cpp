@@ -100,7 +100,7 @@ char **current_environ (void)
 
 } // namespace
 
-ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &args)
+ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &args, bool merge_stdout)
 {
     if (args.empty()) throw std::invalid_argument("gretl4py_run_process: empty argument list");
 
@@ -118,14 +118,19 @@ ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &ar
     Fd read_end(fds[0]);
     Fd write_end(fds[1]);
 
-    // the original pipe ends must not leak into the child (the copy dup2'ed onto fd 2 does not carry this flag)
+    // the original pipe ends must not leak into the child (the copies dup2'ed onto standard descriptors does not carry this flag)
     ::fcntl(read_end.get(), F_SETFD, FD_CLOEXEC);
     ::fcntl(write_end.get(), F_SETFD, FD_CLOEXEC);
 
     SpawnFileActions actions;
     int rc = ::posix_spawn_file_actions_addopen(actions.get(), STDIN_FILENO, "/dev/null", O_RDONLY, 0);
 
-    if (rc == 0) rc = ::posix_spawn_file_actions_addopen(actions.get(), STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
+    if (rc == 0) {
+        if (merge_stdout)
+            rc = ::posix_spawn_file_actions_adddup2(actions.get(), write_end.get(), STDOUT_FILENO);
+        else
+            rc = ::posix_spawn_file_actions_addopen(actions.get(), STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
+    }
     if (rc == 0) rc = ::posix_spawn_file_actions_adddup2(actions.get(), write_end.get(), STDERR_FILENO);
     if (rc != 0) throw std::runtime_error(std::string("cannot prepare child's file descriptors: ") + std::strerror(rc));
 
@@ -134,7 +139,7 @@ ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &ar
     rc = ::posix_spawn(&pid, argv[0], actions.get(), nullptr, argv.data(), current_environ());
     if (rc != 0) throw std::runtime_error("cannot start '" + args[0].string() + "': " + std::strerror(rc));
 
-    write_end.reset(); // from now on read() returns 0 (EOF) as soon as the child has closed its stderr
+    write_end.reset(); // from now on read() returns 0 (EOF) as soon as the child has closed its captured streams
 
     ProcessResult res;
     char buf[4096];
@@ -144,8 +149,8 @@ ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &ar
 
         if (n > 0) {
             // keep draining even when the cap is reached, otherwise a chatty child would block on a full pipe
-            if (res.stderr_text.size() < kMaxCapturedStderr) {
-                res.stderr_text.append(buf, std::min<std::size_t>(static_cast<std::size_t>(n), kMaxCapturedStderr - res.stderr_text.size()));
+            if (res.output_text.size() < kMaxCapturedOutput) {
+                res.output_text.append(buf, std::min<std::size_t>(static_cast<std::size_t>(n), kMaxCapturedOutput - res.output_text.size()));
             }
         } else if (n == 0 || errno != EINTR) {
             break;
@@ -230,7 +235,7 @@ std::wstring quote_argument (const std::wstring &arg)
 
 } // namespace
 
-ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &args)
+ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &args, bool merge_stdout)
 {
     if (args.empty()) throw std::invalid_argument("gretl4py_run_process: empty argument list");
 
@@ -265,7 +270,7 @@ ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &ar
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESTDHANDLES;
     si.hStdInput = nul.get();
-    si.hStdOutput = nul.get();
+    si.hStdOutput = merge_stdout ? write_end.get() : nul.get();
     si.hStdError = write_end.get();
 
     PROCESS_INFORMATION pi = {};
@@ -285,8 +290,8 @@ ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &ar
     DWORD n = 0;
 
     while (::ReadFile(read_end.get(), buf, sizeof buf, &n, nullptr) && n > 0) {
-        if (res.stderr_text.size() < kMaxCapturedStderr)
-            res.stderr_text.append(buf, std::min<std::size_t>(n, kMaxCapturedStderr - res.stderr_text.size()));
+        if (res.output_text.size() < kMaxCapturedOutput)
+            res.output_text.append(buf, std::min<std::size_t>(n, kMaxCapturedOutput - res.output_text.size()));
     }
 
     ::WaitForSingleObject(process.get(), INFINITE);

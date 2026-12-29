@@ -387,6 +387,22 @@ void GretlPlot::drain_queue (GretlPackagePtr pkg)
     return executor_.string();
 }
 
+[[nodiscard]] std::string GretlPlot::get_executor_version (void)
+{
+    static const std::string executor_version = [] {
+        const auto res = gretl4py_run_process({executor_, "--version"}, true);
+
+        std::istringstream iss(res.output_text);
+        std::string name, version;
+
+        if (res.exit_code == 0 && iss >> name >> version && name == "gp-executor") return version;
+
+        return std::string("unknown");
+    }();
+
+    return executor_version;
+}
+
 [[nodiscard]] std::string GretlPlot::filename (void)
 {
     //
@@ -464,7 +480,7 @@ bool GretlPlot::translate (void)
     const auto res = gretl4py_run_process(args);
 
     if (res.exit_code != 0 || !std::filesystem::is_regular_file(pyfile_))
-        throw std::runtime_error("gptranslate failed: " + gpfile_.string() + (res.stderr_text.empty() ? "" : "\n" + res.stderr_text));
+        throw std::runtime_error("gptranslate failed: " + gpfile_.string() + (res.output_text.empty() ? "" : "\n" + res.output_text));
 
     return true;
 }
