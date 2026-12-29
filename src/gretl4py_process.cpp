@@ -180,6 +180,7 @@ public:
     Handle &operator= (const Handle&) = delete;
 
     HANDLE get (void) const { return h_; }
+
     bool valid (void) const { return h_ != nullptr && h_ != INVALID_HANDLE_VALUE; }
 
     void reset (void)
