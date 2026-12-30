@@ -85,7 +85,7 @@ constexpr bool cmd_output_opt_ok (GretlCmdIndex ci)
         || ci == SCATTERS || ci == RMPLOT;
 }
 
-static std::string extract_varname (std::string formula)
+std::string extract_varname (std::string formula)
 {
     //
     // extract user var name from formula
@@ -260,7 +260,8 @@ GretlBundlePtr about (bool do_print)
             << "\ngretl4py v" << mod_ver
             << " [" << COMPILER_IDENT << "]\n"
             << "\t+ pybind11     v" << py11_ver << '\n'
-            << "\t+ libgretl-1.0 v" << lg_ver << "\n\n"
+            << "\t+ libgretl-1.0 v" << lg_ver << "\n"
+            << "\t+ gptranslate  v" << GretlPlot::get_executor_version() << "\n\n"
             << "contact: marcin[at]gretlconference.org\n";
         std::cout << "\nlibgretl $sysinfo:\n";
         gb_sysinfo->print<void>();
@@ -485,6 +486,7 @@ gretlopt unpack_kwargs_command (T &dataset, const py::kwargs &kwargs, GretlPlot 
     return opt;
 }
 //NOTE: we make explicit template instantiations only for call from external TU
+template gretlopt unpack_kwargs_command<BXPLOT, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);
 template gretlopt unpack_kwargs_command<CORR, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);
 template gretlopt unpack_kwargs_command<DATAMOD, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);
 template gretlopt unpack_kwargs_command<DISCRETE, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);
@@ -493,6 +495,7 @@ template gretlopt unpack_kwargs_command<FCAST, GretlDatasetPtr>(GretlDatasetPtr&
 template gretlopt unpack_kwargs_command<GNUPLOT, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);
 template gretlopt unpack_kwargs_command<PCA, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);
 template gretlopt unpack_kwargs_command<RENAME, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);
+template gretlopt unpack_kwargs_command<SCATTERS, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);
 template gretlopt unpack_kwargs_command<SETOBS, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);
 template gretlopt unpack_kwargs_command<SMPL, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);
 template gretlopt unpack_kwargs_command<SQUARE, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);

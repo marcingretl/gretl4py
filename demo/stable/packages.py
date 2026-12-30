@@ -1,18 +1,34 @@
+from pathlib import Path
 import gretl
+
+def load_gretl_package(pkg_name: str = None) -> gretl.Package:
+    if pkg_name is None:
+        raise ValueError("empty package name")
+    pkg = None
+    try:
+        pkg = gretl.include(pkg_name)
+    except FileNotFoundError:
+        pkg_file = Path(__file__).resolve().parents[1] / "functions" / pkg_name
+        gretl.pkg("install", str(pkg_file) + ".zip", local=True)
+        pkg = gretl.include(pkg_name)
+    finally:
+        if pkg is None:
+            raise RuntimeError(f'unable to load {pkg_name} package')
+    return pkg
 
 def run_example():
     # force libgretl to use the decimal point character
     gretl.set('force_decpoint', 'on')
 
+    # we load packages
+    extra = gretl.include("extra")
+    CRIT = gretl.include("criteria")
+    StrucTiSM = load_gretl_package("StrucTiSM")
+    BMA = load_gretl_package("BMA")
+
     # load datasets
     d1 = gretl.get_data('longley.csv')
     d2 = gretl.get_data("FLS_41t72.gdt", frompkg="BMA")
-
-    # we load packages
-    CRIT = gretl.include("criteria")
-    StrucTiSM = gretl.include("StrucTiSM")
-    BMA = gretl.include("BMA")
-    extra = gretl.include("extra")
 
     # let's try out criteria
     print('##################################################')

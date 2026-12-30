@@ -29,6 +29,7 @@
 #include "gretl4py_model.h"
 #include "gretl4py_bundle.h"
 #include "gretl4py_packages.h"
+#include "gretl4py_process.h"
 extern "C" {
     #include <gretl/gretl_typemap.h>
 }
@@ -386,6 +387,22 @@ void GretlPlot::drain_queue (GretlPackagePtr pkg)
     return executor_.string();
 }
 
+[[nodiscard]] std::string GretlPlot::get_executor_version (void)
+{
+    static const std::string executor_version = [] {
+        const auto res = gretl4py_run_process({executor_, "--version"}, true);
+
+        std::istringstream iss(res.output_text);
+        std::string name, version;
+
+        if (res.exit_code == 0 && iss >> name >> version && name == "gp-executor") return version;
+
+        return std::string("unknown");
+    }();
+
+    return executor_version;
+}
+
 [[nodiscard]] std::string GretlPlot::filename (void)
 {
     //
@@ -410,29 +427,23 @@ bool GretlPlot::translate (void)
     //
     if (gpfile_.empty() || !std::filesystem::is_regular_file(gpfile_)) return false;
 
-    // translate the gnuplot script without executing Python (execute command)
-    const auto &executor = executor_;
-    std::string command = "\"" + executor.string() + "\"";
+    std::vector<std::filesystem::path> args = {executor_};
+    std::filesystem::path out("--output=");
 
 #if defined(_WIN32) || defined(__APPLE__)
-    // Select PySide6/QtAgg in generated Python scripts on Windows and macOS.
-    command += " --backend=QtAgg";
+    args.emplace_back("--backend=QtAgg");
 #endif
-
     // gretl4py manages plot display via auto_show_; gp-executor now generates
     // display-neutral Python scripts by default, including saved translations.
     // Standalone users may explicitly request plt.show() via --add-show.
+    out += std::filesystem::absolute(pyfile_);
+    args.push_back(std::move(out));
+    args.push_back(std::filesystem::absolute(gpfile_));
 
-    command += " --output=\"" + pyfile_.string() + "\" \"" + gpfile_.string() + "\"";
+    const auto res = gretl4py_run_process(args);
 
-#ifdef _WIN32
-    // cmd.exe requires an additional pair of quotes around the entire command
-    command = "\"" + command + "\"";
-#endif
-
-    const int status = std::system(command.c_str());
-
-    if (status != 0 || !std::filesystem::is_regular_file(pyfile_)) throw std::runtime_error("gptranslate failed: " + gpfile_.string());
+    if (res.exit_code != 0 || !std::filesystem::is_regular_file(pyfile_))
+        throw std::runtime_error("gptranslate failed: " + gpfile_.string() + (res.output_text.empty() ? "" : "\n" + res.output_text));
 
     return true;
 }

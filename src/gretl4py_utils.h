@@ -138,6 +138,8 @@ public:
 
     [[nodiscard]] static std::string get_executor_path (void);
 
+    [[nodiscard]] static std::string get_executor_version (void);
+
     static void set_auto_show (bool enabled) noexcept;
 
     [[nodiscard]] static bool get_auto_show (void) noexcept;
