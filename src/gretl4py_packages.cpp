@@ -28,9 +28,9 @@
 #include "gretl4py_run_hansl.h"
 #include <gretl/gretl_matrix.h>
 extern "C" {
-    #include <gretl/uservar.h>
-    #include <gretl/gretl_func.h>
-    #include <gretl/gretl_typemap.h>
+#include <gretl/uservar.h>
+#include <gretl/gretl_func.h>
+#include <gretl/gretl_typemap.h>
 }
 #include <iomanip>
 #include <cstdio>
@@ -40,16 +40,18 @@ extern std::unordered_set<std::string> user_vars;
 //
 // GretlPackage class methods
 //
-GretlPackage::GretlPackage (const std::string &pkg_name, const std::string &suffix, bool print_summary) : pkg_name_(pkg_name), suffix_(suffix)
+GretlPackage::GretlPackage(const std::string& pkg_name, const std::string& suffix, bool print_summary)
+    : pkg_name_(pkg_name), suffix_(suffix)
 {
     // lambda for sorting function arguments by id-s
-    auto sort_func_args_by_id = [](const std::map<std::string, int> &func_args) -> FunctionArgsVec
+    auto sort_func_args_by_id = [](const std::map<std::string, int>& func_args) -> FunctionArgsVec
     {
         // vector of func_name_args items ordered by value (int)
         FunctionArgsVec func_args_sorted(func_args.begin(), func_args.end());
 
-        std::sort(func_args_sorted.begin(), func_args_sorted.end(),
-                  [](const auto &a, const auto &b)
+        std::sort(func_args_sorted.begin(),
+                  func_args_sorted.end(),
+                  [](const auto& a, const auto& b)
                   {
                       return a.second < b.second; // sort by value
                   });
@@ -58,29 +60,29 @@ GretlPackage::GretlPackage (const std::string &pkg_name, const std::string &suff
     };
 
     // lambda for function metadata registration
-    auto register_function_metadata = [this](const char *func_name) -> void
+    auto register_function_metadata = [this](const char* func_name) -> void
     {
         // pointers
         auto func_ptr = get_function_from_package(func_name, pkg_);
 
-        if (!func_ptr) throw std::runtime_error("unable to get pointer to function: " + std::string(func_name));
+        if (!func_ptr)
+            throw std::runtime_error("unable to get pointer to function: " + std::string(func_name));
         func_ptrs_.emplace(func_name, std::move(func_ptr));
         // arguments
         std::map<std::string, int> arg_names_tmp;
 
-        for (int i=0; i<fn_n_params(func_ptr); ++i) {
+        for (int i = 0; i < fn_n_params(func_ptr); ++i) {
             arg_names_tmp.emplace(fn_param_name(func_ptr, i), i);
         }
         func_args_.emplace(func_name, std::move(arg_names_tmp));
     };
 
     static const std::unordered_set<UfunRole> excluded_roles = {
-        UFUN_GUI_MAIN, UFUN_GUI_PRECHECK, UFUN_UI_MAKER
-    };//UFUN_BUNDLE_PLOT, UFUN_PLOT_PRECHECK
+        UFUN_GUI_MAIN, UFUN_GUI_PRECHECK, UFUN_UI_MAKER}; //UFUN_BUNDLE_PLOT, UFUN_PLOT_PRECHECK
     std::unordered_set<std::string> excluded_functions;
     std::ostringstream oss;
-    char path[FILENAME_MAX];    // get_full_filename() requires a buffer of at least FILENAME_MAX bytes
-    char *raw_ptr = nullptr;    // placeholder for PDF filename
+    char path[FILENAME_MAX]; // get_full_filename() requires a buffer of at least FILENAME_MAX bytes
+    char* raw_ptr = nullptr; // placeholder for PDF filename
     int idxp = 0;
     int err = 0;
 
@@ -91,13 +93,16 @@ GretlPackage::GretlPackage (const std::string &pkg_name, const std::string &suff
     } else {
         err = get_full_filename((pkg_name + suffix).c_str(), path, OPT_I);
     }
-    if (err) handle_gretl_error(err, pkg_name);
+    if (err)
+        handle_gretl_error(err, pkg_name);
 
     // we load the package
     pkg_ = get_function_package_by_filename(path, &err);
-    if (err) handle_gretl_error(err);
-    if (pkg_name != function_package_get_name(pkg_)) throw std::runtime_error("package name mismatch: internal: '"
-        + std::string(function_package_get_name(pkg_)) + "', provided: '" + pkg_name_ + "'");
+    if (err)
+        handle_gretl_error(err);
+    if (pkg_name != function_package_get_name(pkg_))
+        throw std::runtime_error("package name mismatch: internal: '" + std::string(function_package_get_name(pkg_)) +
+                                 "', provided: '" + pkg_name_ + "'");
     full_path_ = path;
 
     // we setup parent dir
@@ -111,7 +116,8 @@ GretlPackage::GretlPackage (const std::string &pkg_name, const std::string &suff
 
     // setup some basic info about package
     err = bundle_function_package_info(full_path_.c_str(), gb_.get_ptr());
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     version_ = std::get<double>(*gb_.get_element<GretlTypesPtr>("version"));
     long_version_ = get_properties_<std::string>("version");
 
@@ -123,42 +129,52 @@ GretlPackage::GretlPackage (const std::string &pkg_name, const std::string &suff
     for (auto role : excluded_roles) {
         auto func_name = get_function_with_role(role);
 
-        if (!func_name.empty()) excluded_functions.insert(std::move(func_name));
+        if (!func_name.empty())
+            excluded_functions.insert(std::move(func_name));
     }
 
     // we register functions metadata
     // The iterator also returns unpackaged functions, which must not be exported.
-    while (const char *func_name = next_available_function_name(pkg_, &idxp)) {
-        if (get_function_from_package(func_name, pkg_) == nullptr) continue;
-        if (gretl_is_public_user_function(func_name) && !excluded_functions.count(func_name)) register_function_metadata(func_name);
+    while (const char* func_name = next_available_function_name(pkg_, &idxp)) {
+        if (get_function_from_package(func_name, pkg_) == nullptr)
+            continue;
+        if (gretl_is_public_user_function(func_name) && !excluded_functions.count(func_name))
+            register_function_metadata(func_name);
     }
     // workaround for packages in which the _only_ one public
     // function is marked as 'UFUN_GUI_MAIN' (TVC, for example)
-    if (func_ptrs_.empty()) register_function_metadata(get_function_with_role(UFUN_GUI_MAIN).c_str());
-    if (func_ptrs_.empty()) throw std::runtime_error("no public functions found in '" + pkg_name + "' package");
+    if (func_ptrs_.empty())
+        register_function_metadata(get_function_with_role(UFUN_GUI_MAIN).c_str());
+    if (func_ptrs_.empty())
+        throw std::runtime_error("no public functions found in '" + pkg_name + "' package");
 
     // we construct function map with sorted arguments
-    for (const auto &[key, el] : func_args_) func_args_sorted_.emplace(key, sort_func_args_by_id(el));
+    for (const auto& [key, el] : func_args_)
+        func_args_sorted_.emplace(key, sort_func_args_by_id(el));
 
     // we grab name of PDF info
-    if (function_package_has_PDF_doc(pkg_, &raw_ptr)) pdfname_.reset(raw_ptr);
+    if (function_package_has_PDF_doc(pkg_, &raw_ptr))
+        pdfname_.reset(raw_ptr);
 
     // package summary
     if (print_summary) {
-        py::print(pkg_name_ + " " + long_version_ + ", " + std::get<std::string>(*gb_.get_element<GretlTypesPtr>("date"))
-                  + " (" + get_properties_<std::string>("author") + ")" + ", JEL codes: " + get_properties_<std::string>("tags") );
+        py::print(pkg_name_ + " " + long_version_ + ", " +
+                  std::get<std::string>(*gb_.get_element<GretlTypesPtr>("date")) + " (" +
+                  get_properties_<std::string>("author") + ")" +
+                  ", JEL codes: " + get_properties_<std::string>("tags"));
         py::print();
     }
 }
 
-GretlPackage::~GretlPackage (void)
+GretlPackage::~GretlPackage(void)
 {
     int err = function_package_unload_full(pkg_name_.c_str());
 
-    if (err) std::cerr << errmsg_get_with_default(err) << std::endl;
+    if (err)
+        std::cerr << errmsg_get_with_default(err) << std::endl;
 }
 
-void GretlPackage::clear_registry (void)
+void GretlPackage::clear_registry(void)
 {
     //
     // we clear the whole packages registry
@@ -166,7 +182,7 @@ void GretlPackage::clear_registry (void)
     gpkgs_.clear();
 }
 
-GretlPackagePtr GretlPackage::load_package (const std::string &pkgname, const std::string &suffix, bool print_summary)
+GretlPackagePtr GretlPackage::load_package(const std::string& pkgname, const std::string& suffix, bool print_summary)
 {
     //
     // here we register contributed package
@@ -175,7 +191,8 @@ GretlPackagePtr GretlPackage::load_package (const std::string &pkgname, const st
     // at first we check if package already exists
     auto it = gpkgs_.find(pkgname);
 
-    if (it != gpkgs_.end()) return it->second;
+    if (it != gpkgs_.end())
+        return it->second;
 
     // now we load the package
     GretlPackagePtr pkg(new GretlPackage(pkgname, suffix, print_summary));
@@ -184,7 +201,7 @@ GretlPackagePtr GretlPackage::load_package (const std::string &pkgname, const st
     return pkg;
 }
 
-bool GretlPackage::package_loaded (const std::string &pkgname)
+bool GretlPackage::package_loaded(const std::string& pkgname)
 {
     //
     // here we check if give package exists in registry
@@ -194,13 +211,13 @@ bool GretlPackage::package_loaded (const std::string &pkgname)
 
 // T = { DataReq ; std::vector<std::string> ; std::string }
 template <typename T>
-T GretlPackage::get_properties_ (const char *property)
+T GretlPackage::get_properties_(const char* property)
 {
     //
     // we get package properties
     //
     T res;
-    gchar *val_raw = nullptr;
+    gchar* val_raw = nullptr;
     gretl_gchar_ptr val{nullptr};
     int err = 0;
 
@@ -210,7 +227,8 @@ T GretlPackage::get_properties_ (const char *property)
         err = function_package_get_properties(pkg_, property, &val_raw, nullptr);
         val.reset(val_raw);
     }
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // we produce output
     if constexpr (std::is_same_v<T, DataReq>) {
@@ -228,7 +246,10 @@ T GretlPackage::get_properties_ (const char *property)
     return res;
 }
 
-void GretlPackage::unpack_kwargs_package_ (const std::string &func_name, fncall *func_call, GretlDatasetPtr &dataset, const py::kwargs &kwargs)
+void GretlPackage::unpack_kwargs_package_(const std::string& func_name,
+                                          fncall* func_call,
+                                          GretlDatasetPtr& dataset,
+                                          const py::kwargs& kwargs)
 {
     //
     // here we extract kwargs for any package function
@@ -237,13 +258,14 @@ void GretlPackage::unpack_kwargs_package_ (const std::string &func_name, fncall 
     // original function order, so thanks to that function arguments
     // may be passed in kwargs in arbitrary order
     //
-    if (py::len(kwargs) == 0) return;
+    if (py::len(kwargs) == 0)
+        return;
 
     // map function to call with its arguments
     FunctionArgsVec func_name_args = get_func_args(func_name);
 
     // general options (non function-based)
-    for (const auto &[key, val] : kwargs) {
+    for (const auto& [key, val] : kwargs) {
         auto key_str = py::cast<std::string>(key);
 
         if (key_str == "data") {
@@ -254,27 +276,29 @@ void GretlPackage::unpack_kwargs_package_ (const std::string &func_name, fncall 
             // do something elsewhere
             continue;
         } else {
-            if (!std::any_of(func_name_args.begin(), func_name_args.end(), [&](const auto &p){ return p.first == key_str; }))
+            if (!std::any_of(
+                    func_name_args.begin(), func_name_args.end(), [&](const auto& p) { return p.first == key_str; }))
                 throw std::invalid_argument(key_str + ": there is no such argument in function: " + func_name);
         }
     }
 
     // function-related options (arguments pushed on stack)
-    std::string arg_name;   // variable to be pushed on stack (name)
-    void *arg_value;        // pointer to variable's value to be pushed on stack
-    GretlType arg_type;     // variable's type
-    double darg_value;      // value to be pushed on stack (if double)
+    std::string arg_name; // variable to be pushed on stack (name)
+    void* arg_value;      // pointer to variable's value to be pushed on stack
+    GretlType arg_type;   // variable's type
+    double darg_value;    // value to be pushed on stack (if double)
     int err = 0;
 
     auto func_ptr = func_get_ptr(func_name);
 
-    for (const auto &[key, arg_no] : func_name_args) {
+    for (const auto& [key, arg_no] : func_name_args) {
         if (!kwargs.contains(key) || kwargs[py::cast(key)].is_none()) {
             // Preserve the parameter's position even when it is omitted.
             // libgretl resolves NONE to a default, [auto] or [null],
             // and rejects it if the parameter is required.
             err = push_function_arg(func_call, key.c_str(), nullptr, GRETL_TYPE_NONE, nullptr);
-            if (err) handle_gretl_error(err);
+            if (err)
+                handle_gretl_error(err);
             continue;
         }
         auto val = kwargs[py::cast(key)];
@@ -283,14 +307,15 @@ void GretlPackage::unpack_kwargs_package_ (const std::string &func_name, fncall 
         arg_value = nullptr;
         auto key_type = static_cast<GretlType>(fn_param_type(func_ptr, arg_no));
 
-        if (key_type == GRETL_TYPE_SERIES && dataset ) {
+        if (key_type == GRETL_TYPE_SERIES && dataset) {
             // special case: for series we swap situation and
             // evaluate arg via type declared in a function
             arg_name = py::cast<std::string>(val);
             int vnum = dataset->get_series_id(arg_name);
 
             err = push_function_arg(func_call, arg_name.c_str(), nullptr, GRETL_TYPE_USERIES, &vnum);
-            if (err) handle_gretl_error(err);
+            if (err)
+                handle_gretl_error(err);
             continue;
         } else if (arginfo.gtype == GRETL_TYPE_BUNDLE) {
             // note: here we deal with both: GRETL_TYPE_BUNDLE and GRETL_TYPE_BUNDLE_REF
@@ -298,7 +323,8 @@ void GretlPackage::unpack_kwargs_package_ (const std::string &func_name, fncall 
             auto gb = val.cast<GretlBundlePtr>();
 
             err = push_function_arg(func_call, nullptr, nullptr, key_type, gb->get_ptr());
-            if (err) handle_gretl_error(err);
+            if (err)
+                handle_gretl_error(err);
             continue;
         } else if (arginfo.gtype == GRETL_TYPE_MATRIX) {
             // note: here we deal with both: GRETL_TYPE_MATRIX and GRETL_TYPE_MATRIX_REF
@@ -308,26 +334,32 @@ void GretlPackage::unpack_kwargs_package_ (const std::string &func_name, fncall 
 
                 err = push_function_arg(func_call, nullptr, nullptr, key_type, gm->get_ptr());
             } else {
-                if (key_type == GRETL_TYPE_MATRIX_REF) handle_gretl_error(E_INVARG, key.c_str(), "must be GretlMatrix, not NumPy");
+                if (key_type == GRETL_TYPE_MATRIX_REF)
+                    handle_gretl_error(E_INVARG, key.c_str(), "must be GretlMatrix, not NumPy");
                 NumPyArrayView arr_view;
                 gretl_matrix_ptr mat{nullptr};
                 auto arr = val.cast<py::array>();
 
                 NumPyArray_extract(arr, arr_view);
-                if (!arr_view.data) throw std::runtime_error("NumPy array: null pointer.");
+                if (!arr_view.data)
+                    throw std::runtime_error("NumPy array: null pointer.");
                 mat.reset(gretl_matrix_alloc(arr_view.rows, arr_view.cols));
-                if (!mat) handle_gretl_error(E_ALLOC);
+                if (!mat)
+                    handle_gretl_error(E_ALLOC);
                 NumPyArray_to_gretl_storage<gretl_matrix>(arr_view, mat.get());
                 err = push_function_arg(func_call, key.c_str(), nullptr, GRETL_TYPE_MATRIX, mat.release());
             }
-            if (err) handle_gretl_error(err);
+            if (err)
+                handle_gretl_error(err);
             continue;
         } else if (arginfo.gtype == GRETL_TYPE_LIST) {
-            if (!dataset) handle_gretl_error(E_NODATA);
+            if (!dataset)
+                handle_gretl_error(E_NODATA);
             auto list = dataset->gretllist(val.cast<py::list>());
 
             err = push_function_arg(func_call, key.c_str(), nullptr, GRETL_TYPE_LIST, list.release());
-            if (err) handle_gretl_error(err);
+            if (err)
+                handle_gretl_error(err);
             continue;
         } else if (arginfo.gtype == GRETL_TYPE_STRING) {
             // special case: we need to know if we deal with
@@ -341,27 +373,31 @@ void GretlPackage::unpack_kwargs_package_ (const std::string &func_name, fncall 
                 arg_name = arg_name.substr(1);
             }
             if (user_vars.find(arg_name) != user_vars.end()) {
-                user_var *uv = get_user_var_by_name(arg_name.c_str());
+                user_var* uv = get_user_var_by_name(arg_name.c_str());
 
                 // for reference, we change uv type!!!
                 arg_type = is_ref_user_var ? gretl_type_get_ref_type(user_var_get_type(uv)) : user_var_get_type(uv);
                 err = push_function_arg(func_call, arg_name.c_str(), uv, arg_type, user_var_get_value(uv));
-                if (err) handle_gretl_error(err);
+                if (err)
+                    handle_gretl_error(err);
                 continue;
             } else if (key_type == GRETL_TYPE_LIST) {
-                if (!dataset) handle_gretl_error(E_NODATA);
+                if (!dataset)
+                    handle_gretl_error(E_NODATA);
                 auto list = dataset->gretllist(val.cast<std::string>());
 
                 err = push_function_arg(func_call, key.c_str(), nullptr, GRETL_TYPE_LIST, list.release());
-                if (err) handle_gretl_error(err);
+                if (err)
+                    handle_gretl_error(err);
                 continue;
             } else {
-                char *arg_name_copy = strdup(arg_name.c_str());
+                char* arg_name_copy = strdup(arg_name.c_str());
 
                 arg_value = static_cast<void*>(arg_name_copy);
                 arg_type = arginfo.gtype;
             }
-        } else if (arginfo.gtype == GRETL_TYPE_BOOL || arginfo.gtype == GRETL_TYPE_DOUBLE || arginfo.gtype == GRETL_TYPE_INT) {
+        } else if (arginfo.gtype == GRETL_TYPE_BOOL || arginfo.gtype == GRETL_TYPE_DOUBLE ||
+                   arginfo.gtype == GRETL_TYPE_INT) {
             darg_value = py::cast<double>(val);
             arg_value = &darg_value;
             arg_type = GRETL_TYPE_DOUBLE;
@@ -369,20 +405,22 @@ void GretlPackage::unpack_kwargs_package_ (const std::string &func_name, fncall 
             throw std::runtime_error("variable " + key + ": unsupported type: " + arginfo.pytype);
         }
         err = push_function_arg(func_call, key.c_str(), nullptr, arg_type, arg_value);
-        if (err) handle_gretl_error(err);
+        if (err)
+            handle_gretl_error(err);
     }
 }
 
-std::string GretlPackage::repr_impl (void)
+std::string GretlPackage::repr_impl(void)
 {
     int err = print_function_package_info(full_path_.c_str(), 0, printer_.prn_ptr());
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     return printer_.get_buffer();
 }
 
-py::list GretlPackage::get_help (void)
+py::list GretlPackage::get_help(void)
 {
     //
     // return either text help or path to pdf
@@ -398,44 +436,48 @@ py::list GretlPackage::get_help (void)
         res.append("txt");
         int err = print_function_package_help(full_path_.c_str(), nullptr, printer_.prn_ptr());
 
-        if (err) handle_gretl_error(err);
+        if (err)
+            handle_gretl_error(err);
         res.append(printer_.get_buffer());
     }
 
     return res;
 }
 
-std::string GretlPackage::get_name (void) const
+std::string GretlPackage::get_name(void) const
 {
     return pkg_name_;
 }
 
 //use_lgretl: if we use gretl4py code (true) or libgretl (false)
 template <bool use_lgretl>
-void GretlPackage::show_functions (const std::string &name)
+void GretlPackage::show_functions(const std::string& name)
 {
     //
     // prints the signatures of all public functions provided by the package
     // in @name is empty, we print all functions, otherwise only @name
     //
-    if (func_args_sorted_.empty()) throw std::runtime_error("no available functions");
+    if (func_args_sorted_.empty())
+        throw std::runtime_error("no available functions");
 
     std::string type_str;
-    ufunc *func_ptr;
+    ufunc* func_ptr;
     std::unordered_multiset<std::string> func_to_show;
 
     if (name.empty()) {
         py::print("Functions available in " + pkg_name_ + " package:");
     } else {
         load_string_to_container<std::unordered_multiset<std::string>>(func_to_show, name);
-        for (const auto &el : func_to_show) {
-            if (!func_args_sorted_.count(el)) throw std::invalid_argument(el + ": no such function in " + pkg_name_ + " package");
+        for (const auto& el : func_to_show) {
+            if (!func_args_sorted_.count(el))
+                throw std::invalid_argument(el + ": no such function in " + pkg_name_ + " package");
         }
     }
 
     // we iterate over functions in package
-    for (const auto &[key, val] : func_args_sorted_) {
-        if (!name.empty() && func_to_show.count(key) == 0) continue;
+    for (const auto& [key, val] : func_args_sorted_) {
+        if (!name.empty() && func_to_show.count(key) == 0)
+            continue;
         func_ptr = func_ptrs_.at(key);
 
         if constexpr (use_lgretl == true) {
@@ -444,13 +486,13 @@ void GretlPackage::show_functions (const std::string &name)
         } else {
             auto type = static_cast<GretlType>(user_func_get_return_type(func_ptr));
             py::print(key, "->", gretl_type_get_name(type));
-            for (const auto &it : val) {
+            for (const auto& it : val) {
                 type = static_cast<GretlType>(fn_param_type(func_ptr, it.second));
                 auto default_value = fn_param_default(func_ptr, it.second);
                 std::string default_value_str;
 
                 if (default_value != NADBL && !(std::isnan)(default_value)) {
-                    const char *tname = gretl_type_get_name(type);
+                    const char* tname = gretl_type_get_name(type);
 
                     if (!std::strcmp(tname, "int")) {
                         default_value_str = std::to_string(int(default_value));
@@ -459,10 +501,13 @@ void GretlPackage::show_functions (const std::string &name)
                     }
                 }
                 type_str = "(";
-                py::print("  ", it.first, type_str.append(gretl_type_get_name(type)).append(")"),
-                        (!default_value_str.empty() ? "default: " + default_value_str : "")
-                        + std::string(fn_param_automatic(func_ptr, it.second) ? "[auto]" :
-                                      (fn_param_optional(func_ptr, it.second) ? "[optional]" : "")));
+                py::print("  ",
+                          it.first,
+                          type_str.append(gretl_type_get_name(type)).append(")"),
+                          (!default_value_str.empty() ? "default: " + default_value_str : "") +
+                              std::string(fn_param_automatic(func_ptr, it.second)
+                                              ? "[auto]"
+                                              : (fn_param_optional(func_ptr, it.second) ? "[optional]" : "")));
             }
             py::print();
         }
@@ -471,28 +516,30 @@ void GretlPackage::show_functions (const std::string &name)
 template void GretlPackage::show_functions<true>(const std::string&);
 template void GretlPackage::show_functions<false>(const std::string&);
 
-py::list GretlPackage::get_functions (void) const
+py::list GretlPackage::get_functions(void) const
 {
-    if (func_args_.empty()) throw std::runtime_error("no available functions");
+    if (func_args_.empty())
+        throw std::runtime_error("no available functions");
 
     py::list res;
 
-    for (auto &it : func_args_) res.append(it.first);
+    for (auto& it : func_args_)
+        res.append(it.first);
 
     return res;
 }
 
-double GretlPackage::get_version (void) const
+double GretlPackage::get_version(void) const
 {
     return version_;
 }
 
-std::string GretlPackage::get_long_version (void) const
+std::string GretlPackage::get_long_version(void) const
 {
     return long_version_;
 }
 
-GretlPackage::FunctionArgsVec GretlPackage::get_func_args (const std::string &fun_name) const
+GretlPackage::FunctionArgsVec GretlPackage::get_func_args(const std::string& fun_name) const
 {
     auto it = func_args_sorted_.find(fun_name);
 
@@ -503,7 +550,7 @@ GretlPackage::FunctionArgsVec GretlPackage::get_func_args (const std::string &fu
     }
 }
 
-ufunc *GretlPackage::func_get_ptr (const std::string &name) const
+ufunc* GretlPackage::func_get_ptr(const std::string& name) const
 {
     auto it = func_ptrs_.find(name);
 
@@ -514,7 +561,7 @@ ufunc *GretlPackage::func_get_ptr (const std::string &name) const
     }
 }
 
-GretlType GretlPackage::func_get_res_type (const std::string &name) const
+GretlType GretlPackage::func_get_res_type(const std::string& name) const
 {
     auto it = func_ptrs_.find(name);
 
@@ -525,28 +572,33 @@ GretlType GretlPackage::func_get_res_type (const std::string &name) const
     }
 }
 
-GretlPackageRes GretlPackage::function_exec (const std::string &func_name, GretlDatasetPtr &dataset,
-                                             GretlPrint &printer, const py::args &args, const py::kwargs &kwargs)
+GretlPackageRes GretlPackage::function_exec(const std::string& func_name,
+                                            GretlDatasetPtr& dataset,
+                                            GretlPrint& printer,
+                                            const py::args& args,
+                                            const py::kwargs& kwargs)
 {
     // we prepare function to call
-    fncall *func_call = user_func_get_fncall(func_get_ptr(func_name));
+    fncall* func_call = user_func_get_fncall(func_get_ptr(func_name));
 
-    if (!func_call) throw std::runtime_error("unable to load '" + func_name + "' function");
+    if (!func_call)
+        throw std::runtime_error("unable to load '" + func_name + "' function");
 
-    auto merged_kwargs = copy_dict_or_kwargs<py::kwargs>(kwargs);   // we copy kwargs to handle posssible args
-    auto n_args = args.size();                                      // we handle args (positional parameters, if exist)
+    auto merged_kwargs = copy_dict_or_kwargs<py::kwargs>(kwargs); // we copy kwargs to handle posssible args
+    auto n_args = args.size();                                    // we handle args (positional parameters, if exist)
     int err = 0;
 
     if (n_args > 0) {
         auto func_args = func_args_sorted_.at(func_name);
 
         if (n_args > func_args.size())
-            throw std::invalid_argument("number of positional arguments bigger than total number of '" + func_name
-                                            + "' function arguments (" + std::to_string(func_args.size()) + ")");
+            throw std::invalid_argument("number of positional arguments bigger than total number of '" + func_name +
+                                        "' function arguments (" + std::to_string(func_args.size()) + ")");
         for (size_t i = 0; i < n_args; ++i) {
-            const std::string &arg_name = func_args.at(i).first;
+            const std::string& arg_name = func_args.at(i).first;
 
-            if (merged_kwargs.contains(arg_name)) throw std::invalid_argument("multiple values for argument '" + arg_name + "'");
+            if (merged_kwargs.contains(arg_name))
+                throw std::invalid_argument("multiple values for argument '" + arg_name + "'");
             merged_kwargs[arg_name.c_str()] = args[i];
         }
     }
@@ -555,7 +607,8 @@ GretlPackageRes GretlPackage::function_exec (const std::string &func_name, Gretl
     unpack_kwargs_package_(func_name, func_call, dataset, merged_kwargs);
 
     // we check dataset in the context of package's "data-requirement"
-    if (!dataset && !(get_properties_<DataReq>("data-requirement") == FN_NODATA_OK)) throw std::runtime_error("No dataset is available");
+    if (!dataset && !(get_properties_<DataReq>("data-requirement") == FN_NODATA_OK))
+        throw std::runtime_error("No dataset is available");
 
     // we must set returning type
     GretlPackageRes res;
@@ -568,14 +621,16 @@ GretlPackageRes GretlPackage::function_exec (const std::string &func_name, Gretl
 
     // function execution
     err = gretl_function_exec(func_call, res.type, dataset ? dataset->dset : nullptr, res.out_ptr(), printer.prn_ptr());
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // execute plots generated by the function package
     GretlPlot::drain_queue(shared_from_this());
 
     // handling special cases
     if (res.type == GRETL_TYPE_NUMERIC) {
-        res.type = fncall_get_return_type(func_call); // for 'GRETL_TYPE_NUMERIC' as return type we must determine true type of returned object
+        res.type = fncall_get_return_type(
+            func_call); // for 'GRETL_TYPE_NUMERIC' as return type we must determine true type of returned object
     } else if (res.type == GRETL_TYPE_SERIES) {
         res.n = dataset->dset->n; // for GRETL_TYPE_SERIES we must record length
     }
@@ -592,25 +647,27 @@ GretlPackageRes GretlPackage::function_exec (const std::string &func_name, Gretl
     return res;
 }
 
-std::filesystem::path GretlPackage::get_examples_path (const std::string &fname) const
+std::filesystem::path GretlPackage::get_examples_path(const std::string& fname) const
 {
     return std::filesystem::path(base_dir_) / "examples" / fname;
 }
 
-std::string GretlPackage::get_function_with_role (UfunRole role)
+std::string GretlPackage::get_function_with_role(UfunRole role)
 {
     return get_properties_<std::string>(package_role_get_key(role));
 }
 
-void GretlPackage::run_sample (void)
+void GretlPackage::run_sample(void)
 {
     //
     // we run sample script via gretl_execute_script()
     //
     std::filesystem::path sample_path = get_examples_path(pkg_name_ + "_sample.inp");
 
-    if (!std::filesystem::exists(sample_path) || !std::filesystem::is_regular_file(sample_path)) handle_gretl_error(E_FOPEN, sample_path.string());
+    if (!std::filesystem::exists(sample_path) || !std::filesystem::is_regular_file(sample_path))
+        handle_gretl_error(E_FOPEN, sample_path.string());
     int err = gretl_execute_script<std::filesystem::path>(sample_path);
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 }

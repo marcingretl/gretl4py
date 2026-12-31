@@ -29,7 +29,7 @@
 #include "gretl_calls.h"
 #include <gretl/gretl_matrix.h>
 extern "C" {
-    #include <gretl/gretl_func.h>
+#include <gretl/gretl_func.h>
 }
 
 namespace py = pybind11;
@@ -40,51 +40,52 @@ namespace py = pybind11;
 class GretlBundle
 {
 private:
-    bool free_b_ = true;                            // if *b should be freed
-    gretl_bundle *b_ = nullptr;                     // libgretl bundle pointer
+    bool free_b_ = true;        // if *b should be freed
+    gretl_bundle* b_ = nullptr; // libgretl bundle pointer
 
     template <typename F>
-    void for_each_bundle_element_ (F &&f);
+    void for_each_bundle_element_(F&& f);
 
-    void extract_ (const py::object &obj);          // to register as given obj
+    void extract_(const py::object& obj); // to register as given obj
 
-    void extract_ (py::dict &dict);                 // to convert to dict
+    void extract_(py::dict& dict); // to convert to dict
+
 public:
-    GretlBundle (void);                                 // default constructor with empty bundle
-    GretlBundle (const GretlBundle &other);             // copy constructor
-    GretlBundle (gretl_bundle *src, bool copy = true);  // if copy==false, incoming bundle must be deallocated by libgretl
-    GretlBundle (MODEL *model, DATASET *dset);          // we produce bundle from MODEL
-    GretlBundle (GRETL_VAR *model, DATASET *dset);      // we produce bundle from VAR/VECM
-    GretlBundle (equation_system *model);               // we produce bundle from SYSTEM
-    GretlBundle (const py::kwargs &kwargs);             // for on-the-fly initialization
-    ~GretlBundle (void);
+    GretlBundle(void);                                // default constructor with empty bundle
+    GretlBundle(const GretlBundle& other);            // copy constructor
+    GretlBundle(gretl_bundle* src, bool copy = true); // if copy==false, incoming bundle must be deallocated by libgretl
+    GretlBundle(MODEL* model, DATASET* dset);         // we produce bundle from MODEL
+    GretlBundle(GRETL_VAR* model, DATASET* dset);     // we produce bundle from VAR/VECM
+    GretlBundle(equation_system* model);              // we produce bundle from SYSTEM
+    GretlBundle(const py::kwargs& kwargs);            // for on-the-fly initialization
+    ~GretlBundle(void);
 
-    GretlBundle &operator= (const GretlBundle &other);
+    GretlBundle& operator=(const GretlBundle& other);
 
-    py::dict to_dict (void);                        // bundle-to-dict mapper
+    py::dict to_dict(void); // bundle-to-dict mapper
 
-    void python_register (py::object &obj);         // register bundle contents in python object
+    void python_register(py::object& obj); // register bundle contents in python object
 
-    std::string repr_impl (void);                   // bundle printing via __repr__
+    std::string repr_impl(void); // bundle printing via __repr__
 
-    gretl_bundle *get_ptr (void) const noexcept;    // raw gretl_bundle pointer
+    gretl_bundle* get_ptr(void) const noexcept; // raw gretl_bundle pointer
 
-    py::list keys (void);
-
-    template <typename T>
-    T print (bool tree = false);                    // bundle printer
+    py::list keys(void);
 
     template <typename T>
-    T get_element (const std::string &key);         // get bundle element by name
+    T print(bool tree = false); // bundle printer
 
     template <typename T>
-    void set_element (const std::string &key, const T &t);
+    T get_element(const std::string& key); // get bundle element by name
 
-    void set_element (const std::string &key, const py::object &obj);
+    template <typename T>
+    void set_element(const std::string& key, const T& t);
 
-    void delete_element (const std::string &key);
+    void set_element(const std::string& key, const py::object& obj);
 
-    py::object pop (const std::string &key);
+    void delete_element(const std::string& key);
+
+    py::object pop(const std::string& key);
 };
 
 #endif // GRETL4PY_BUNDLE_H

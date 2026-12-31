@@ -29,7 +29,7 @@
 #include <gretl/libgretl.h>
 #include <gretl/gretl_drivers.h>
 extern "C" {
-    #include <gretl/gretl_midas.h>
+#include <gretl/gretl_midas.h>
 }
 #include <gretl/objstack.h>
 #include <iostream>
@@ -45,6 +45,7 @@ class GretlModel
 {
 private:
     static inline int next_model_id_ = 1;
+
 protected:
     const int id_;                      // model ID
     const GretlObjType model_obj_type_; // libgretl's object type (in model context)
@@ -61,47 +62,48 @@ protected:
     bool quiet_ = false;                // to handle quiet=True cases
 
     template <typename T>
-    void save_model_ (T *model);
+    void save_model_(T* model);
 
     template <typename T>
-    GretlBundlePtr do_restrict_ (T *model, const py::list &impose, const py::kwargs &kwargs);
+    GretlBundlePtr do_restrict_(T* model, const py::list& impose, const py::kwargs& kwargs);
 
     template <typename T>
-    std::pair<py::object, py::object> gretl_do_forecast_ (void *model, const py::args &args, const py::kwargs &kwargs);
+    std::pair<py::object, py::object> gretl_do_forecast_(void* model, const py::args& args, const py::kwargs& kwargs);
 
-    void check_if_needs_estimation_ (void) const;
+    void check_if_needs_estimation_(void) const;
 
-    void check_if_estimated_ (void) const;
+    void check_if_estimated_(void) const;
 
     template <typename T>
-    std::string do_save_uhat_ (T *model, int eqn, const std::string &name) const;
+    std::string do_save_uhat_(T* model, int eqn, const std::string& name) const;
 
-    std::string extract_additional_vars_ (py::handle src) const;
+    std::string extract_additional_vars_(py::handle src) const;
 
-    void prepare_plot_ (GretlPlot &plotter, gretlopt opt, bool multiple = false);
+    void prepare_plot_(GretlPlot& plotter, gretlopt opt, bool multiple = false);
+
 public:
-    explicit GretlModel (GretlObjType model_obj_type, GretlCmdIndex ci, const py::kwargs &kwargs);
-    virtual ~GretlModel (void);
+    explicit GretlModel(GretlObjType model_obj_type, GretlCmdIndex ci, const py::kwargs& kwargs);
+    virtual ~GretlModel(void);
 
-    virtual void fit (void) = 0;
+    virtual void fit(void) = 0;
 
-    virtual std::pair<py::object, py::object> forecast (const py::args &args, const py::kwargs &kwargs) = 0;
+    virtual std::pair<py::object, py::object> forecast(const py::args& args, const py::kwargs& kwargs) = 0;
 
-    virtual std::string get_formula (void) const = 0;
+    virtual std::string get_formula(void) const = 0;
 
-    virtual py::object get_accessor (const std::string &name) const = 0;
+    virtual py::object get_accessor(const std::string& name) const = 0;
 
-    int get_id (void) const;
+    int get_id(void) const;
 
-    std::string repr_impl (void) const;                         // for __repr__ binding
+    std::string repr_impl(void) const; // for __repr__ binding
 
-    std::string str_impl (void) const;                          // for __str__ binding
+    std::string str_impl(void) const; // for __str__ binding
 
-    GretlBundlePtr get_bundle (void) const noexcept;            // return pointer to '$model' bundle
+    GretlBundlePtr get_bundle(void) const noexcept; // return pointer to '$model' bundle
 
-    const GretlDatasetPtr get_dataset (void) const noexcept;    // return pointer to dataset
+    const GretlDatasetPtr get_dataset(void) const noexcept; // return pointer to dataset
 
-    [[nodiscard]] bool estimated (void) const noexcept;
+    [[nodiscard]] bool estimated(void) const noexcept;
 };
 
 //
@@ -111,53 +113,67 @@ public:
 class GretlModel_NSE : public GretlModel
 {
 protected:
-    MODEL *model_ = nullptr;    // libgretl MODEL struct
+    MODEL* model_ = nullptr; // libgretl MODEL struct
 
     template <GretlCmdIndex CI>
-    void regexp_extract_ (const std::string &formula, std::string &formula_left, std::string &formula_right);    // for extracting formula from regular expression
+    void regexp_extract_(const std::string& formula,
+                         std::string& formula_left,
+                         std::string& formula_right); // for extracting formula from regular expression
 
-    DATASET *get_model_dataset_ (gretlopt opt = OPT_NONE);
+    DATASET* get_model_dataset_(gretlopt opt = OPT_NONE);
 
-    int resolve_coefficient_ (const std::variant<int, std::string> &parameter, DATASET *dset = nullptr) const;
+    int resolve_coefficient_(const std::variant<int, std::string>& parameter, DATASET* dset = nullptr) const;
+
 public:
-    GretlModel_NSE (GretlCmdIndex ci, const py::kwargs &kwargs);
-    virtual ~GretlModel_NSE (void);
+    GretlModel_NSE(GretlCmdIndex ci, const py::kwargs& kwargs);
+    virtual ~GretlModel_NSE(void);
 
-    void fit (void) override = 0;
+    void fit(void) override = 0;
 
-    std::string get_formula (void) const override = 0;
+    std::string get_formula(void) const override = 0;
 
-    std::pair<py::object, py::object> forecast (const py::args &args, const py::kwargs &kwargs) override;
+    std::pair<py::object, py::object> forecast(const py::args& args, const py::kwargs& kwargs) override;
 
-    py::object get_accessor (const std::string &name) const override;
+    py::object get_accessor(const std::string& name) const override;
 
-    GretlBundlePtr restrict (const py::list &impose, const py::kwargs &kwargs);
+    GretlBundlePtr restrict(const py::list& impose, const py::kwargs& kwargs);
 
     template <ModelDataIndex IDX>
-    char *gretl_get_fit_or_resid (const std::string &name = "") const;
+    char* gretl_get_fit_or_resid(const std::string& name = "") const;
 
-    std::pair<GretlBundlePtr, py::object> test (const std::string &type, const py::kwargs &kwargs);
+    std::pair<GretlBundlePtr, py::object> test(const std::string& type, const py::kwargs& kwargs);
 
-    std::pair<GretlBundlePtr, py::object> test (const std::string &type, const py::object &varlist, const py::kwargs &kwargs);
+    std::pair<GretlBundlePtr, py::object> test(const std::string& type,
+                                               const py::object& varlist,
+                                               const py::kwargs& kwargs);
 
     template <GretlCmdIndex CI>
-    std::pair<GretlBundlePtr, GretlModelPtr> add_omit_auto (const py::kwargs &kwargs);
+    std::pair<GretlBundlePtr, GretlModelPtr> add_omit_auto(const py::kwargs& kwargs);
 
-    double adj_rsq (void) const;
+    double adj_rsq(void) const;
 
-    GretlMatrixPtr confidence_intervals (void);
+    GretlMatrixPtr confidence_intervals(void);
 
-    void anova (void);
+    void anova(void);
 
-    py::object bootstrap (const std::variant<int, std::string> &coefficient, int reps = 1000, double alpha = 0.05,
-                          const std::string &statistic = "ci", const std::string &method = "residuals",
-                          bool plot = false, const std::optional<std::string> &save = std::nullopt);
+    py::object bootstrap(const std::variant<int, std::string>& coefficient,
+                         int reps = 1000,
+                         double alpha = 0.05,
+                         const std::string& statistic = "ci",
+                         const std::string& method = "residuals",
+                         bool plot = false,
+                         const std::optional<std::string>& save = std::nullopt);
 
-    py::object plot (const std::string &type, const std::string &xvar = "", std::optional<int> order = std::nullopt,
-                     bool bartlett = false, std::optional<int> width = std::nullopt, bool log = false);
+    py::object plot(const std::string& type,
+                    const std::string& xvar = "",
+                    std::optional<int> order = std::nullopt,
+                    bool bartlett = false,
+                    std::optional<int> width = std::nullopt,
+                    bool log = false);
 
-    py::object plot_confidence_ellipse (const std::variant<int, std::string> &first,
-                                        const std::variant<int, std::string> &second, double alpha = 0.05);
+    py::object plot_confidence_ellipse(const std::variant<int, std::string>& first,
+                                       const std::variant<int, std::string>& second,
+                                       double alpha = 0.05);
 };
 
 //
@@ -167,20 +183,21 @@ public:
 class GretlModel_NSE_arima : public GretlModel_NSE
 {
 private:
-    const std::string y_;       // name of y process
-    int y_number_;              // number of y process in the context of GD
-    int seasonal_ = 0;          // number of seasonal elements
-    int exogenous_ = 0;         // number of exogenous variables
-    gretl_list_ptr indepvars_;  // list of exogenous variables
+    const std::string y_;      // name of y process
+    int y_number_;             // number of y process in the context of GD
+    int seasonal_ = 0;         // number of seasonal elements
+    int exogenous_ = 0;        // number of exogenous variables
+    gretl_list_ptr indepvars_; // list of exogenous variables
     int p_, d_, q_;
     int P_, D_, Q_;
+
 public:
-    GretlModel_NSE_arima (const std::string &depvar, const py::tuple &order, const py::kwargs &kwargs);
-    ~GretlModel_NSE_arima (void);
+    GretlModel_NSE_arima(const std::string& depvar, const py::tuple& order, const py::kwargs& kwargs);
+    ~GretlModel_NSE_arima(void);
 
-    void fit (void) override;
+    void fit(void) override;
 
-    std::string get_formula (void) const override;
+    std::string get_formula(void) const override;
 };
 
 //
@@ -191,17 +208,20 @@ template <auto F, GretlCmdIndex CI>
 class GretlModel_NSE_Driver : public GretlModel_NSE
 {
 protected:
-    const std::string formula_;         // formula defining model
-    std::string formula_right_;         // right-hand site of formula use in MIDASREG
+    const std::string formula_; // formula defining model
+    std::string formula_right_; // right-hand site of formula use in MIDASREG
 
-    GretlModel_NSE_Driver (void) : GretlModel_NSE(CI, py::dict()), formula_(std::string("add/omit model")) {}    // special case for models generated by add/omit tests
+    GretlModel_NSE_Driver(void) : GretlModel_NSE(CI, py::dict()), formula_(std::string("add/omit model"))
+    {
+    } // special case for models generated by add/omit tests
+
 public:
-    GretlModel_NSE_Driver (const std::string &formula, const py::kwargs &kwargs);
-    GretlModel_NSE_Driver (const py::list &varlist, const py::kwargs &kwargs);
+    GretlModel_NSE_Driver(const std::string& formula, const py::kwargs& kwargs);
+    GretlModel_NSE_Driver(const py::list& varlist, const py::kwargs& kwargs);
 
-    void fit (void) override;
+    void fit(void) override;
 
-    std::string get_formula (void) const override;
+    std::string get_formula(void) const override;
 };
 
 //
@@ -212,13 +232,16 @@ class GretlModel_NSE_Driver_quantreg : public GretlModel_NSE_Driver<quantreg_dri
 {
 private:
     std::string tau_;
-public:
-    GretlModel_NSE_Driver_quantreg (const std::string &formula, const double &tau, const py::kwargs &kwargs);
-    GretlModel_NSE_Driver_quantreg (const std::string &formula, const py::array_t<double> &tau, const py::kwargs &kwargs);
-    GretlModel_NSE_Driver_quantreg (const py::list &varlist, const double &tau, const py::kwargs &kwargs);
-    GretlModel_NSE_Driver_quantreg (const py::list &varlist, const py::array_t<double> &tau, const py::kwargs &kwargs);
 
-    void fit (void) override;
+public:
+    GretlModel_NSE_Driver_quantreg(const std::string& formula, const double& tau, const py::kwargs& kwargs);
+    GretlModel_NSE_Driver_quantreg(const std::string& formula,
+                                   const py::array_t<double>& tau,
+                                   const py::kwargs& kwargs);
+    GretlModel_NSE_Driver_quantreg(const py::list& varlist, const double& tau, const py::kwargs& kwargs);
+    GretlModel_NSE_Driver_quantreg(const py::list& varlist, const py::array_t<double>& tau, const py::kwargs& kwargs);
+
+    void fit(void) override;
 };
 
 //
@@ -229,11 +252,12 @@ class GretlModel_NSE_Driver_dpanel : public GretlModel_NSE_Driver<dpd_model, DPA
 {
 private:
     std::vector<double> lags_;
-public:
-    GretlModel_NSE_Driver_dpanel (const std::string &formula, const int &p, const py::kwargs &kwargs);
-    GretlModel_NSE_Driver_dpanel (const std::string &formula, const py::array_t<int> &p, const py::kwargs &kwargs);
 
-    void fit (void) override;
+public:
+    GretlModel_NSE_Driver_dpanel(const std::string& formula, const int& p, const py::kwargs& kwargs);
+    GretlModel_NSE_Driver_dpanel(const std::string& formula, const py::array_t<int>& p, const py::kwargs& kwargs);
+
+    void fit(void) override;
 };
 
 //
@@ -245,11 +269,12 @@ class GretlModel_NSE_Driver_tobit : public GretlModel_NSE_Driver<tobit_model, TO
 private:
     double llimit_ = 0;
     double rlimit_ = NADBL;
-public:
-    GretlModel_NSE_Driver_tobit (const std::string &formula, const py::kwargs &kwargs);
-    GretlModel_NSE_Driver_tobit (const py::list &varlist, const py::kwargs &kwargs);
 
-    void fit (void) override;
+public:
+    GretlModel_NSE_Driver_tobit(const std::string& formula, const py::kwargs& kwargs);
+    GretlModel_NSE_Driver_tobit(const py::list& varlist, const py::kwargs& kwargs);
+
+    void fit(void) override;
 };
 
 //
@@ -260,14 +285,15 @@ template <GretlCmdIndex CI>
 class GretlModel_NSE_OLS_add_omit : public GretlModel_NSE_Driver<lsq, OLS>
 {
 private:
-    MODEL *src_model_;                  // source model
+    MODEL* src_model_; // source model
     gretlopt test_opt_;
-    const int *addvars_;                // list of vars to be added
-public:
-    GretlModel_NSE_OLS_add_omit (MODEL *src, GretlDatasetPtr src_dataset, gretlopt opt, const int *addvars = nullptr);
-    ~GretlModel_NSE_OLS_add_omit (void);
+    const int* addvars_; // list of vars to be added
 
-    void fit (void) override;
+public:
+    GretlModel_NSE_OLS_add_omit(MODEL* src, GretlDatasetPtr src_dataset, gretlopt opt, const int* addvars = nullptr);
+    ~GretlModel_NSE_OLS_add_omit(void);
+
+    void fit(void) override;
 };
 
 //
@@ -278,8 +304,8 @@ template <GretlCmdIndex CI>
 class GretlModel_NSE_nl : public GretlModel_NSE
 {
 private:
-    const std::string command_;         // original gretl command (nls, mle, gmm)
-    const std::string formula_;         // formula defining model
+    const std::string command_; // original gretl command (nls, mle, gmm)
+    const std::string formula_; // formula defining model
     std::string weights_;
     std::string params_;
     std::string param_names_;
@@ -288,19 +314,20 @@ private:
     std::vector<std::string> statements_;
 
     template <typename T>
-    void do_nl_parse_line_ (const std::string &key, T *keyword = nullptr);
+    void do_nl_parse_line_(const std::string& key, T* keyword = nullptr);
+
 public:
-    GretlModel_NSE_nl (const std::string formula, const py::kwargs &kwargs);
-    ~GretlModel_NSE_nl (void);
+    GretlModel_NSE_nl(const std::string formula, const py::kwargs& kwargs);
+    ~GretlModel_NSE_nl(void);
 
-    void fit (void) override;
+    void fit(void) override;
 
-    std::string get_formula (void) const override;
+    std::string get_formula(void) const override;
 
     template <bool ForString>
-    void add_line_to_parse (const std::string &keyword, const std::string &val);
+    void add_line_to_parse(const std::string& keyword, const std::string& val);
 
-    void add_init_value (const std::string &varname, double value);
+    void add_init_value(const std::string& varname, double value);
 };
 
 //
@@ -310,42 +337,47 @@ public:
 class GretlModel_VAR : public GretlModel
 {
 protected:
-    std::string vars_;              // list of endogenous (+ exogenous) variables
-    const int order_;               // VAR order
-    GRETL_VAR *model_ = nullptr;    // libgretl GRETL_VAR struct
+    std::string vars_;           // list of endogenous (+ exogenous) variables
+    const int order_;            // VAR order
+    GRETL_VAR* model_ = nullptr; // libgretl GRETL_VAR struct
 
-    int find_variable_nr_ (const std::string &variable_name);
+    int find_variable_nr_(const std::string& variable_name);
 
-    int find_variable_nr_ (int id);
+    int find_variable_nr_(int id);
+
 public:
-    GretlModel_VAR (const std::string &ylist, const int order, GretlCmdIndex ci, const py::kwargs &kwargs);
-    GretlModel_VAR (const py::list &varlist, const int order, GretlCmdIndex ci, const py::kwargs &kwargs);
-    virtual ~GretlModel_VAR (void);
+    GretlModel_VAR(const std::string& ylist, const int order, GretlCmdIndex ci, const py::kwargs& kwargs);
+    GretlModel_VAR(const py::list& varlist, const int order, GretlCmdIndex ci, const py::kwargs& kwargs);
+    virtual ~GretlModel_VAR(void);
 
-    void fit (void) override;
+    void fit(void) override;
 
-    std::pair<py::object, py::object> forecast (const py::args &args, const py::kwargs &kwargs) override;
+    std::pair<py::object, py::object> forecast(const py::args& args, const py::kwargs& kwargs) override;
 
-    std::string get_formula (void) const override;
+    std::string get_formula(void) const override;
 
-    py::object get_accessor (const std::string &name) const override;
+    py::object get_accessor(const std::string& name) const override;
 
-    std::string save_uhat (int eqn, const std::string &name = "") const;
+    std::string save_uhat(int eqn, const std::string& name = "") const;
 
-    GretlBundlePtr test (const std::string &type, const py::kwargs &kwargs);
+    GretlBundlePtr test(const std::string& type, const py::kwargs& kwargs);
 
-    GretlMatrixPtr irf (int target, int shock, double alpha = 0);
+    GretlMatrixPtr irf(int target, int shock, double alpha = 0);
 
-    GretlMatrixPtr irf (const std::string &target, const std::string &shock, double alpha = 0);
+    GretlMatrixPtr irf(const std::string& target, const std::string& shock, double alpha = 0);
 
     template <typename T>
-    void set_cholesky_order (const T &varlist);
+    void set_cholesky_order(const T& varlist);
 
-    py::object plot (const std::string &type, std::optional<int> equation = std::nullopt,
-                     std::optional<std::string> mode = std::nullopt, std::optional<int> periods = std::nullopt,
-                     std::optional<double> alpha = std::nullopt, std::optional<bool> error_bars = std::nullopt,
-                     std::variant<int, std::string> targ = -1, std::variant<int, std::string> shock = -1,
-                     std::optional<bool> histogram = true);
+    py::object plot(const std::string& type,
+                    std::optional<int> equation = std::nullopt,
+                    std::optional<std::string> mode = std::nullopt,
+                    std::optional<int> periods = std::nullopt,
+                    std::optional<double> alpha = std::nullopt,
+                    std::optional<bool> error_bars = std::nullopt,
+                    std::variant<int, std::string> targ = -1,
+                    std::variant<int, std::string> shock = -1,
+                    std::optional<bool> histogram = true);
 };
 
 //
@@ -355,18 +387,19 @@ public:
 class GretlModel_VAR_VECM : public GretlModel_VAR
 {
 private:
-    const int coint_rank_;          // co-integration rank
+    const int coint_rank_; // co-integration rank
+
 public:
-    GretlModel_VAR_VECM (const std::string &ylist, const int order, const int rank, const py::kwargs &kwargs);
-    GretlModel_VAR_VECM (const py::list &varlist, const int order, const int rank, const py::kwargs &kwargs);
+    GretlModel_VAR_VECM(const std::string& ylist, const int order, const int rank, const py::kwargs& kwargs);
+    GretlModel_VAR_VECM(const py::list& varlist, const int order, const int rank, const py::kwargs& kwargs);
 
-    void fit (void) override;
+    void fit(void) override;
 
-    GretlBundlePtr restrict (const py::list &impose, const py::kwargs &kwargs);
+    GretlBundlePtr restrict(const py::list& impose, const py::kwargs& kwargs);
 
-    std::string save_ec_term (const int nr, const std::string &name = "") const;
+    std::string save_ec_term(const int nr, const std::string& name = "") const;
 
-    py::object plot_ec (void);
+    py::object plot_ec(void);
 };
 
 //
@@ -376,27 +409,28 @@ public:
 class GretlModel_NME : public GretlModel
 {
 private:
-    std::string method_;                    // estimation method
-    std::vector<std::string> equations_;    // vector holding equations
-    std::vector<std::string> instruments_;  // vector holding instruments
-    std::vector<std::string> identities_;   // vector holding identities
-    std::string endogs_;                    // vector holding endogs
-    equation_system *model_ = nullptr;      // libgretl equation_system struct
+    std::string method_;                   // estimation method
+    std::vector<std::string> equations_;   // vector holding equations
+    std::vector<std::string> instruments_; // vector holding instruments
+    std::vector<std::string> identities_;  // vector holding identities
+    std::string endogs_;                   // vector holding endogs
+    equation_system* model_ = nullptr;     // libgretl equation_system struct
+
 public:
-    GretlModel_NME (const std::string &method, const py::kwargs &kwargs);
-    virtual ~GretlModel_NME (void);
+    GretlModel_NME(const std::string& method, const py::kwargs& kwargs);
+    virtual ~GretlModel_NME(void);
 
-    void fit (void) override;
+    void fit(void) override;
 
-    std::pair<py::object, py::object> forecast (const py::args &args, const py::kwargs &kwargs) override;
+    std::pair<py::object, py::object> forecast(const py::args& args, const py::kwargs& kwargs) override;
 
-    std::string get_formula (void) const override;
+    std::string get_formula(void) const override;
 
-    py::object get_accessor (const std::string &name) const override;
+    py::object get_accessor(const std::string& name) const override;
 
-    GretlBundlePtr restrict (const py::list &impose, const py::kwargs &kwargs);
+    GretlBundlePtr restrict(const py::list& impose, const py::kwargs& kwargs);
 
-    std::string save_uhat (int eqn, const std::string &name = "") const;
+    std::string save_uhat(int eqn, const std::string& name = "") const;
 };
 
 #endif // GRETL4PY_MODEL_H

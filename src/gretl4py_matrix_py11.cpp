@@ -28,30 +28,33 @@ namespace py = pybind11;
 
 namespace {
 template <bool ROWS>
-py::object matrix_row_cols_names_get (const GretlMatrix &m, std::optional<int> index)
+py::object matrix_row_cols_names_get(const GretlMatrix& m, std::optional<int> index)
 {
     //
     // helper for retrieving matrix row/column names.
     //
     auto names = m.rows_cols_names_get<ROWS>();
 
-    if (!index) return std::move(names);
+    if (!index)
+        return std::move(names);
     int i = *index;
 
-    if (i < 0) throw py::index_error("list index out of range");
+    if (i < 0)
+        throw py::index_error("list index out of range");
 
     return py::str(names[i]);
 }
 
 template <typename T>
-py::array_t<T> make_numpy_view_impl (const GretlMatrix &m, py::handle owner, T *ptr)
+py::array_t<T> make_numpy_view_impl(const GretlMatrix& m, py::handle owner, T* ptr)
 {
     //
     // helper for making NumPy view of GretlMatrix
     //
     // Empty matrices have no backing elements. Preserve their two-dimensional
     // shape, as in to_numpy(), rather than exposing a non-empty vector view.
-    if (m.rows() == 0 || m.cols() == 0) return py::array_t<T>({m.rows(), m.cols()});
+    if (m.rows() == 0 || m.cols() == 0)
+        return py::array_t<T>({m.rows(), m.cols()});
     if (m.is_vector()) {
         ssize_t n = std::max(m.rows(), m.cols());
 
@@ -61,7 +64,7 @@ py::array_t<T> make_numpy_view_impl (const GretlMatrix &m, py::handle owner, T *
     return py::array_t<T>({m.rows(), m.cols()}, {sizeof(T), sizeof(T) * m.rows()}, ptr, owner);
 }
 
-py::array make_matrix_numpy_view (GretlMatrix &self)
+py::array make_matrix_numpy_view(GretlMatrix& self)
 {
     //
     // zero-copy NumPy view of a GretlMatrix (real or complex); the Python object
@@ -69,12 +72,14 @@ py::array make_matrix_numpy_view (GretlMatrix &self)
     //
     py::object owner = py::cast(&self, py::return_value_policy::reference);
 
-    if (self.is_complex()) return make_numpy_view_impl<std::complex<double>>(self, owner, reinterpret_cast<std::complex<double>*>(self.z()));
+    if (self.is_complex())
+        return make_numpy_view_impl<std::complex<double>>(
+            self, owner, reinterpret_cast<std::complex<double>*>(self.z()));
 
     return make_numpy_view_impl<double>(self, owner, self.val());
 }
 
-py::array as_numpy_array (py::object self_obj, py::object dtype, py::object copy)
+py::array as_numpy_array(py::object self_obj, py::object dtype, py::object copy)
 {
     //
     // helper for __array__
@@ -83,7 +88,7 @@ py::array as_numpy_array (py::object self_obj, py::object dtype, py::object copy
     //   copy=True  -> always an independent array (np.array)
     //   copy=False -> never copy: refuse when a dtype conversion would be needed
     //
-    auto &self = self_obj.cast<GretlMatrix&>();
+    auto& self = self_obj.cast<GretlMatrix&>();
     py::array view = make_matrix_numpy_view(self);
     const bool copy_given = !copy.is_none();
     const bool copy_requested = copy_given && copy.cast<bool>();
@@ -92,17 +97,19 @@ py::array as_numpy_array (py::object self_obj, py::object dtype, py::object copy
         const py::dtype wanted = py::dtype::from_args(dtype);
 
         if (!view.dtype().equal(wanted)) {
-            if (copy_given && !copy_requested) throw py::value_error("unable to avoid a copy: a dtype conversion was requested");
+            if (copy_given && !copy_requested)
+                throw py::value_error("unable to avoid a copy: a dtype conversion was requested");
 
             return view.attr("astype")(wanted).cast<py::array>();
         }
     }
-    if (copy_requested) return view.attr("copy")().cast<py::array>();
+    if (copy_requested)
+        return view.attr("copy")().cast<py::array>();
 
     return view;
 }
 
-py::object getitem_impl (const GretlMatrix &self, const py::object &idx)
+py::object getitem_impl(const GretlMatrix& self, const py::object& idx)
 {
     //
     // we dispatch slicing type
@@ -112,29 +119,34 @@ py::object getitem_impl (const GretlMatrix &self, const py::object &idx)
     if (is_pytuple(idx)) {
         auto tuple = idx.cast<py::tuple>();
 
-        if (tuple.size() == 2 && (is_pyslice(tuple[0]) || is_pyslice(tuple[1]))) return variant_to_pyobject(self.get_slice(tuple));
-        if (tuple.size() == 2) return self.get_element(tuple[0].cast<int>(), tuple[1].cast<int>());
+        if (tuple.size() == 2 && (is_pyslice(tuple[0]) || is_pyslice(tuple[1])))
+            return variant_to_pyobject(self.get_slice(tuple));
+        if (tuple.size() == 2)
+            return self.get_element(tuple[0].cast<int>(), tuple[1].cast<int>());
         throw std::invalid_argument("Invalid matrix index");
     }
-    if (is_pyint(idx)) return self.get_element(idx.cast<int>());
-    if (is_pyslice(idx)) return variant_to_pyobject(self.get_slice(idx.cast<py::slice>()));
+    if (is_pyint(idx))
+        return self.get_element(idx.cast<int>());
+    if (is_pyslice(idx))
+        return variant_to_pyobject(self.get_slice(idx.cast<py::slice>()));
 
     //FIXME if (is_pystr(idx)) return variant_to_pyobject(self.get_slice(idx.cast<std::string>())); # slicing by string is not allowed for the time
     throw std::invalid_argument("Unsupported index type");
 }
 
 template <typename T, GretlMatrixAlgOperations KIND>
-GretlMatrix& iadd_isub_ipow_impl (GretlMatrix &self, const T &rhs)
+GretlMatrix& iadd_isub_ipow_impl(GretlMatrix& self, const T& rhs)
 {
     //
     // helper for several matrix-based inplce operations
     //
-    if (self.is_complex()) return self.alg_inplace_operations_complex<T, KIND>(rhs);
+    if (self.is_complex())
+        return self.alg_inplace_operations_complex<T, KIND>(rhs);
 
     return self.alg_inplace_operations<T, KIND>(rhs);
 }
 
-GretlMatrixPtr rsub_double_impl (const GretlMatrix &self, double val)
+GretlMatrixPtr rsub_double_impl(const GretlMatrix& self, double val)
 {
     auto res = self.neg();
 
@@ -143,7 +155,7 @@ GretlMatrixPtr rsub_double_impl (const GretlMatrix &self, double val)
     return res;
 }
 
-GretlMatrixPtr rtruediv_double_impl (const GretlMatrix &self, double val)
+GretlMatrixPtr rtruediv_double_impl(const GretlMatrix& self, double val)
 {
     //
     // __rtruediv__ double implementation
@@ -154,7 +166,7 @@ GretlMatrixPtr rtruediv_double_impl (const GretlMatrix &self, double val)
     return lhs.alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::TRUEDIV>(self);
 }
 
-GretlMatrixPtr rtruediv_complex_impl (const GretlMatrix &self, std::complex<double> val)
+GretlMatrixPtr rtruediv_complex_impl(const GretlMatrix& self, std::complex<double> val)
 {
     //
     // __rtruediv__ complex implementation
@@ -171,142 +183,163 @@ GretlMatrixPtr rtruediv_complex_impl (const GretlMatrix &self, std::complex<doub
 //
 // GretlMatrix mappings
 //
-void init_gretl4py_gretl_matrix_py11 (py::module_ &m)
+void init_gretl4py_gretl_matrix_py11(py::module_& m)
 {
     auto cls = py::class_<GretlMatrix, GretlMatrixPtr>(m, "Matrix", py::dynamic_attr());
 
-    cls
-    .def(py::init<>())                                                              // default constructor
-    .def(py::init<int, int, double, const std::string&>(),
-         py::arg("rows").none(false), py::arg("cols").none(false),
-         py::arg("fill").none(false) = 0.0, py::arg("type").none(false) = "real")   // filled real/complex matrix
-    .def(py::init<int, int, const std::string&>(),
-         py::arg("rows").none(false), py::arg("cols").none(false),
-         py::arg("dist").none(false) = "normal")                                    // random matrix
-    .def(py::init<double, double, double>(),
-         py::arg("a").none(false), py::arg("b").none(false),
-         py::arg("k").none(false) = 1.0)                                            // sequential row vector
-    .def(py::init<int>(), py::arg("n").none(false))                                 // identity matrix
-    .def(py::init<const py::array&>(), py::arg("array").none(false))                // from NumPy array
-    .def(py::init<const py::sequence&>(), py::arg("seq").none(false))               // from Python sequence
-    .def_static("eye", &GretlMatrix::identity, py::arg("n").none(false), py::arg("m") = std::nullopt)
-    .def_static("diag", &GretlMatrix::diag, py::arg("seq").none(false))
-    .def_static("zeros", &GretlMatrix::zeros, py::arg("rows").none(false), py::arg("cols").none(false))
-    .def_property_readonly("rows", [](const GretlMatrix &self) { return self.rows(); })
-    .def_property_readonly("cols", [](const GretlMatrix &self) { return self.cols(); })
-    .def_property_readonly("is_complex", [](const GretlMatrix &self) { return self.is_complex(); })
-    .def_property_readonly("is_vector", [](const GretlMatrix &self) { return self.is_vector(); })
-    .def_property_readonly("numpy_view", [](GretlMatrix &self) -> py::array { return make_matrix_numpy_view(self); })
-    .def("__len__", &GretlMatrix::rows)
-    .def("__array__", &as_numpy_array, py::arg("dtype") = py::none(), py::arg("copy") = py::none())
-    .def("__copy__", [](const GretlMatrix &self) { return GretlMatrix(self); })
-    .def("__deepcopy__", [](const GretlMatrix &self, py::dict) { return GretlMatrix(self); })
-    .def("__repr__", &GretlMatrix::repr_impl)
-    .def("__getitem__", &getitem_impl)
-    .def("__setitem__",
-         [](GretlMatrix &self, std::pair<int, int> ij, double value) -> void
-         {
-             self.set_element<double>(ij.first, ij.second, value);
-         }, py::arg("ij").none(false), py::arg("value").none(false))
-    .def("__setitem__", py::overload_cast<int, double>(&GretlMatrix::set_element<double>),
-         py::arg("i").none(false), py::arg("value").none(false))
-    .def("__setitem__",
-         [](GretlMatrix &self, std::pair<int, int> ij, std::complex<double> value) -> void
-         {
-             self.set_element<std::complex<double>>(ij.first, ij.second, value);
-         }, py::arg("ij").none(false), py::arg("value").none(false))
-    .def("__setitem__", py::overload_cast<int, std::complex<double>>(&GretlMatrix::set_element<std::complex<double>>),
-         py::arg("i").none(false), py::arg("value").none(false))
-    .def("__pos__", [](const GretlMatrix &self) { return GretlMatrix(self); })
-    .def("__neg__", &GretlMatrix::neg)
-    .def("__eq__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::EQ>)
-    .def("__eq__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::EQ>)
-    .def("__eq__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::EQ>)
-    .def("__eq__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::EQ>)
-    .def("__ne__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::NE>)
-    .def("__ne__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::NE>)
-    .def("__ne__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::NE>)
-    .def("__ne__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::NE>)
-    .def("__lt__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::LT>)
-    .def("__lt__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::LT>)
-    .def("__lt__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::LT>)
-    .def("__lt__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::LT>)
-    .def("__le__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::LE>)
-    .def("__le__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::LE>)
-    .def("__le__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::LE>)
-    .def("__le__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::LE>)
-    .def("__gt__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::GT>)
-    .def("__gt__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::GT>)
-    .def("__gt__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::GT>)
-    .def("__gt__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::GT>)
-    .def("__ge__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::GE>)
-    .def("__ge__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::GE>)
-    .def("__ge__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::GE>)
-    .def("__ge__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::GE>)
-    .def("__add__", &GretlMatrix::alg_operations<GretlMatrix, GretlMatrixAlgOperations::ADD>)
-    .def("__add__", &GretlMatrix::alg_operations<py::array, GretlMatrixAlgOperations::ADD>)
-    .def("__add__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::ADD>)
-    .def("__add__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::ADD>)
-    .def("__sub__", &GretlMatrix::alg_operations<GretlMatrix, GretlMatrixAlgOperations::SUB>)
-    .def("__sub__", &GretlMatrix::alg_operations<py::array, GretlMatrixAlgOperations::SUB>)
-    .def("__sub__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::SUB>)
-    .def("__sub__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::SUB>)
-    .def("__mul__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::MUL>)
-    .def("__mul__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::MUL>)
-    .def("__mul__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::MUL>)
-    .def("__mul__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::MUL>)
-    .def("__matmul__", &GretlMatrix::alg_operations<GretlMatrix, GretlMatrixAlgOperations::MATMUL>)
-    .def("__matmul__", &GretlMatrix::alg_operations<py::array, GretlMatrixAlgOperations::MATMUL>)
-    .def("__truediv__", &GretlMatrix::alg_operations<GretlMatrix, GretlMatrixAlgOperations::TRUEDIV>)
-    .def("__truediv__", &GretlMatrix::alg_operations<py::array, GretlMatrixAlgOperations::TRUEDIV>)
-    .def("__truediv__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::TRUEDIV>)
-    .def("__truediv__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::TRUEDIV>)
-    .def("__pow__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::POW>)
-    .def("__pow__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::POW>)
-    .def("__pow__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::POW>)
-    .def("__pow__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::POW>)
-    .def("__iadd__", &iadd_isub_ipow_impl<GretlMatrix, GretlMatrixAlgOperations::IADD>, py::arg("mat").none(false))
-    .def("__iadd__", &iadd_isub_ipow_impl<py::array, GretlMatrixAlgOperations::IADD>, py::arg("mat").none(false))
-    .def("__iadd__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::IADD>)
-    .def("__iadd__", &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::IADD>)
-    .def("__isub__", &iadd_isub_ipow_impl<GretlMatrix, GretlMatrixAlgOperations::ISUB>, py::arg("mat").none(false))
-    .def("__isub__", &iadd_isub_ipow_impl<py::array, GretlMatrixAlgOperations::ISUB>, py::arg("mat").none(false))
-    .def("__isub__", &GretlMatrix::alg_inplace_operations<py::array, GretlMatrixAlgOperations::ISUB>)
-    .def("__isub__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::ISUB>)
-    .def("__isub__", &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::ISUB>)
-    .def("__imul__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::IMUL>)
-    .def("__imul__", &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::IMUL>)
-    .def("__itruediv__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::ITRUEDIV>)
-    .def("__itruediv__", &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::ITRUEDIV>)
-    .def("__ipow__", &iadd_isub_ipow_impl<GretlMatrix, GretlMatrixAlgOperations::IPOW>, py::arg("mat").none(false))
-    .def("__ipow__", &iadd_isub_ipow_impl<py::array, GretlMatrixAlgOperations::IPOW>, py::arg("mat").none(false))
-    .def("__ipow__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::IPOW>)
-    .def("__ipow__", &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::IPOW>)
-    .def("__radd__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::ADD>)
-    .def("__radd__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::ADD>)
-    .def("__rsub__", &rsub_double_impl)
-    .def("__rsub__",
-         [](const GretlMatrix &self, std::complex<double> val) -> GretlMatrixPtr
-         {
-             return self.neg()->alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::ADD>(val);
-         })
-    .def("__rmul__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::MUL>)
-    .def("__rmul__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::MUL>)
-    .def("__rtruediv__", &rtruediv_double_impl)
-    .def("__rtruediv__", &rtruediv_complex_impl)
-    .def("copy", [](const GretlMatrix &self) { return GretlMatrix(self); })
-    .def("to_numpy", &GretlMatrix::to_numpy)
-    .def("rnameget", &matrix_row_cols_names_get<true>, py::arg("row").none(true) = std::nullopt)
-    .def("cnameget", &matrix_row_cols_names_get<false>, py::arg("col").none(true) = std::nullopt)
-    .def("rnameset", &GretlMatrix::rows_cols_names_set<true>, py::arg("names").none(false))
-    .def("cnameset", &GretlMatrix::rows_cols_names_set<false>, py::arg("names").none(false))
-    .def("summary", &GretlMatrix::summary, doc::Matrix::summary)
-    .def("plot", &GretlMatrix::plot<std::string>, py::arg("cols").none(true) = "", py::kw_only())
-    .def("plot", &GretlMatrix::plot<py::list>, py::arg("cols").none(true) = "", py::kw_only(), doc::Matrix::plot)
-    .def("boxplot", &GretlMatrix::boxplot<std::string>, py::arg("cols").none(true) = "", py::kw_only())
-    .def("boxplot", &GretlMatrix::boxplot<py::list>, py::arg("cols").none(true) = "", py::kw_only(), doc::Matrix::boxplot)
-    .def("scatters", &GretlMatrix::scatters<std::string>, py::arg("cols").none(true) = "", py::kw_only())
-    .def("scatters", &GretlMatrix::scatters<py::list>, py::arg("cols").none(true) = "", py::kw_only(), doc::Matrix::scatters);
+    cls.def(py::init<>()) // default constructor
+        .def(py::init<int, int, double, const std::string&>(),
+             py::arg("rows").none(false),
+             py::arg("cols").none(false),
+             py::arg("fill").none(false) = 0.0,
+             py::arg("type").none(false) = "real") // filled real/complex matrix
+        .def(py::init<int, int, const std::string&>(),
+             py::arg("rows").none(false),
+             py::arg("cols").none(false),
+             py::arg("dist").none(false) = "normal") // random matrix
+        .def(py::init<double, double, double>(),
+             py::arg("a").none(false),
+             py::arg("b").none(false),
+             py::arg("k").none(false) = 1.0)                              // sequential row vector
+        .def(py::init<int>(), py::arg("n").none(false))                   // identity matrix
+        .def(py::init<const py::array&>(), py::arg("array").none(false))  // from NumPy array
+        .def(py::init<const py::sequence&>(), py::arg("seq").none(false)) // from Python sequence
+        .def_static("eye", &GretlMatrix::identity, py::arg("n").none(false), py::arg("m") = std::nullopt)
+        .def_static("diag", &GretlMatrix::diag, py::arg("seq").none(false))
+        .def_static("zeros", &GretlMatrix::zeros, py::arg("rows").none(false), py::arg("cols").none(false))
+        .def_property_readonly("rows", [](const GretlMatrix& self) { return self.rows(); })
+        .def_property_readonly("cols", [](const GretlMatrix& self) { return self.cols(); })
+        .def_property_readonly("is_complex", [](const GretlMatrix& self) { return self.is_complex(); })
+        .def_property_readonly("is_vector", [](const GretlMatrix& self) { return self.is_vector(); })
+        .def_property_readonly("numpy_view",
+                               [](GretlMatrix& self) -> py::array { return make_matrix_numpy_view(self); })
+        .def("__len__", &GretlMatrix::rows)
+        .def("__array__", &as_numpy_array, py::arg("dtype") = py::none(), py::arg("copy") = py::none())
+        .def("__copy__", [](const GretlMatrix& self) { return GretlMatrix(self); })
+        .def("__deepcopy__", [](const GretlMatrix& self, py::dict) { return GretlMatrix(self); })
+        .def("__repr__", &GretlMatrix::repr_impl)
+        .def("__getitem__", &getitem_impl)
+        .def(
+            "__setitem__",
+            [](GretlMatrix& self, std::pair<int, int> ij, double value) -> void
+            { self.set_element<double>(ij.first, ij.second, value); },
+            py::arg("ij").none(false),
+            py::arg("value").none(false))
+        .def("__setitem__",
+             py::overload_cast<int, double>(&GretlMatrix::set_element<double>),
+             py::arg("i").none(false),
+             py::arg("value").none(false))
+        .def(
+            "__setitem__",
+            [](GretlMatrix& self, std::pair<int, int> ij, std::complex<double> value) -> void
+            { self.set_element<std::complex<double>>(ij.first, ij.second, value); },
+            py::arg("ij").none(false),
+            py::arg("value").none(false))
+        .def("__setitem__",
+             py::overload_cast<int, std::complex<double>>(&GretlMatrix::set_element<std::complex<double>>),
+             py::arg("i").none(false),
+             py::arg("value").none(false))
+        .def("__pos__", [](const GretlMatrix& self) { return GretlMatrix(self); })
+        .def("__neg__", &GretlMatrix::neg)
+        .def("__eq__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::EQ>)
+        .def("__eq__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::EQ>)
+        .def("__eq__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::EQ>)
+        .def("__eq__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::EQ>)
+        .def("__ne__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::NE>)
+        .def("__ne__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::NE>)
+        .def("__ne__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::NE>)
+        .def("__ne__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::NE>)
+        .def("__lt__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::LT>)
+        .def("__lt__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::LT>)
+        .def("__lt__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::LT>)
+        .def("__lt__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::LT>)
+        .def("__le__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::LE>)
+        .def("__le__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::LE>)
+        .def("__le__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::LE>)
+        .def("__le__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::LE>)
+        .def("__gt__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::GT>)
+        .def("__gt__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::GT>)
+        .def("__gt__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::GT>)
+        .def("__gt__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::GT>)
+        .def("__ge__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::GE>)
+        .def("__ge__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::GE>)
+        .def("__ge__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::GE>)
+        .def("__ge__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::GE>)
+        .def("__add__", &GretlMatrix::alg_operations<GretlMatrix, GretlMatrixAlgOperations::ADD>)
+        .def("__add__", &GretlMatrix::alg_operations<py::array, GretlMatrixAlgOperations::ADD>)
+        .def("__add__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::ADD>)
+        .def("__add__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::ADD>)
+        .def("__sub__", &GretlMatrix::alg_operations<GretlMatrix, GretlMatrixAlgOperations::SUB>)
+        .def("__sub__", &GretlMatrix::alg_operations<py::array, GretlMatrixAlgOperations::SUB>)
+        .def("__sub__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::SUB>)
+        .def("__sub__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::SUB>)
+        .def("__mul__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::MUL>)
+        .def("__mul__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::MUL>)
+        .def("__mul__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::MUL>)
+        .def("__mul__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::MUL>)
+        .def("__matmul__", &GretlMatrix::alg_operations<GretlMatrix, GretlMatrixAlgOperations::MATMUL>)
+        .def("__matmul__", &GretlMatrix::alg_operations<py::array, GretlMatrixAlgOperations::MATMUL>)
+        .def("__truediv__", &GretlMatrix::alg_operations<GretlMatrix, GretlMatrixAlgOperations::TRUEDIV>)
+        .def("__truediv__", &GretlMatrix::alg_operations<py::array, GretlMatrixAlgOperations::TRUEDIV>)
+        .def("__truediv__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::TRUEDIV>)
+        .def("__truediv__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::TRUEDIV>)
+        .def("__pow__", &GretlMatrix::alg_dot_operations<GretlMatrix, GretlMatrixAlgOperations::POW>)
+        .def("__pow__", &GretlMatrix::alg_dot_operations<py::array, GretlMatrixAlgOperations::POW>)
+        .def("__pow__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::POW>)
+        .def("__pow__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::POW>)
+        .def("__iadd__", &iadd_isub_ipow_impl<GretlMatrix, GretlMatrixAlgOperations::IADD>, py::arg("mat").none(false))
+        .def("__iadd__", &iadd_isub_ipow_impl<py::array, GretlMatrixAlgOperations::IADD>, py::arg("mat").none(false))
+        .def("__iadd__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::IADD>)
+        .def("__iadd__",
+             &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::IADD>)
+        .def("__isub__", &iadd_isub_ipow_impl<GretlMatrix, GretlMatrixAlgOperations::ISUB>, py::arg("mat").none(false))
+        .def("__isub__", &iadd_isub_ipow_impl<py::array, GretlMatrixAlgOperations::ISUB>, py::arg("mat").none(false))
+        .def("__isub__", &GretlMatrix::alg_inplace_operations<py::array, GretlMatrixAlgOperations::ISUB>)
+        .def("__isub__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::ISUB>)
+        .def("__isub__",
+             &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::ISUB>)
+        .def("__imul__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::IMUL>)
+        .def("__imul__",
+             &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::IMUL>)
+        .def("__itruediv__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::ITRUEDIV>)
+        .def("__itruediv__",
+             &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::ITRUEDIV>)
+        .def("__ipow__", &iadd_isub_ipow_impl<GretlMatrix, GretlMatrixAlgOperations::IPOW>, py::arg("mat").none(false))
+        .def("__ipow__", &iadd_isub_ipow_impl<py::array, GretlMatrixAlgOperations::IPOW>, py::arg("mat").none(false))
+        .def("__ipow__", &GretlMatrix::alg_inplace_operations<double, GretlMatrixAlgOperations::IPOW>)
+        .def("__ipow__",
+             &GretlMatrix::alg_inplace_operations_complex<std::complex<double>, GretlMatrixAlgOperations::IPOW>)
+        .def("__radd__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::ADD>)
+        .def("__radd__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::ADD>)
+        .def("__rsub__", &rsub_double_impl)
+        .def("__rsub__",
+             [](const GretlMatrix& self, std::complex<double> val) -> GretlMatrixPtr
+             { return self.neg()->alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::ADD>(val); })
+        .def("__rmul__", &GretlMatrix::alg_dot_operations<double, GretlMatrixAlgOperations::MUL>)
+        .def("__rmul__", &GretlMatrix::alg_dot_operations<std::complex<double>, GretlMatrixAlgOperations::MUL>)
+        .def("__rtruediv__", &rtruediv_double_impl)
+        .def("__rtruediv__", &rtruediv_complex_impl)
+        .def("copy", [](const GretlMatrix& self) { return GretlMatrix(self); })
+        .def("to_numpy", &GretlMatrix::to_numpy)
+        .def("rnameget", &matrix_row_cols_names_get<true>, py::arg("row").none(true) = std::nullopt)
+        .def("cnameget", &matrix_row_cols_names_get<false>, py::arg("col").none(true) = std::nullopt)
+        .def("rnameset", &GretlMatrix::rows_cols_names_set<true>, py::arg("names").none(false))
+        .def("cnameset", &GretlMatrix::rows_cols_names_set<false>, py::arg("names").none(false))
+        .def("summary", &GretlMatrix::summary, doc::Matrix::summary)
+        .def("plot", &GretlMatrix::plot<std::string>, py::arg("cols").none(true) = "", py::kw_only())
+        .def("plot", &GretlMatrix::plot<py::list>, py::arg("cols").none(true) = "", py::kw_only(), doc::Matrix::plot)
+        .def("boxplot", &GretlMatrix::boxplot<std::string>, py::arg("cols").none(true) = "", py::kw_only())
+        .def("boxplot",
+             &GretlMatrix::boxplot<py::list>,
+             py::arg("cols").none(true) = "",
+             py::kw_only(),
+             doc::Matrix::boxplot)
+        .def("scatters", &GretlMatrix::scatters<std::string>, py::arg("cols").none(true) = "", py::kw_only())
+        .def("scatters",
+             &GretlMatrix::scatters<py::list>,
+             py::arg("cols").none(true) = "",
+             py::kw_only(),
+             doc::Matrix::scatters);
 
     cls.attr("__module__") = "gretl";
 }

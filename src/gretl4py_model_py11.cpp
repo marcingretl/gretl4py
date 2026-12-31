@@ -36,7 +36,7 @@ enum NLLineType { PARAMS, PARAM_NAMES, WEIGHTS, DERIV, ORTHOG, STATEMENTS };
 // template for NSE via dedicated Driver
 // on Python side class will be registered under 'name'
 template <typename T, typename Base = GretlModel_NSE>
-void bind_driver_model (py::module_ &m, const std::string &name)
+void bind_driver_model(py::module_& m, const std::string& name)
 {
     auto cls = py::class_<T, Base, std::unique_ptr<T>>(m, name.c_str(), py::dynamic_attr());
 
@@ -48,18 +48,26 @@ void bind_driver_model (py::module_ &m, const std::string &name)
     }
 
     // Bind methods available for OLS and WLS models.
-    if constexpr (std::is_same_v<T, GretlModel_NSE_Driver<lsq, OLS>> || std::is_same_v<T, GretlModel_NSE_Driver<lsq, WLS>>) {
-        cls.def("bootstrap", &GretlModel_NSE::bootstrap,
-                py::arg("coefficient"), py::kw_only(),
-                py::arg("reps") = 1000, py::arg("alpha") = 0.05, py::arg("statistic") = "ci",
-                py::arg("method") = "residuals", py::arg("plot") = false, py::arg("save") = py::none(), doc::Model::bootstrap);
+    if constexpr (std::is_same_v<T, GretlModel_NSE_Driver<lsq, OLS>> ||
+                  std::is_same_v<T, GretlModel_NSE_Driver<lsq, WLS>>) {
+        cls.def("bootstrap",
+                &GretlModel_NSE::bootstrap,
+                py::arg("coefficient"),
+                py::kw_only(),
+                py::arg("reps") = 1000,
+                py::arg("alpha") = 0.05,
+                py::arg("statistic") = "ci",
+                py::arg("method") = "residuals",
+                py::arg("plot") = false,
+                py::arg("save") = py::none(),
+                doc::Model::bootstrap);
     }
 }
 
 //
 // GretlModel helpers
 //
-GretlModel& fit (GretlModel &self)
+GretlModel& fit(GretlModel& self)
 {
     self.fit();
 
@@ -69,7 +77,7 @@ GretlModel& fit (GretlModel &self)
 //
 // GretlModel_NSE helpers
 //
-py::object model_test (GretlModel_NSE &self, const std::string &type, const py::kwargs &kwargs)
+py::object model_test(GretlModel_NSE& self, const std::string& type, const py::kwargs& kwargs)
 {
     //
     // test wrapper:
@@ -93,13 +101,14 @@ py::object model_test (GretlModel_NSE &self, const std::string &type, const py::
     auto [bundle, fig] = with_vars ? self.test(type, varlist, clean_kwargs) : self.test(type, clean_kwargs);
 
     // Return the bundle alone if the test did not produce a figure.
-    if (fig.is_none()) return py::cast(bundle);
+    if (fig.is_none())
+        return py::cast(bundle);
 
     // Return both results when a matplotlib Figure is available.
     return py::make_tuple(py::cast(bundle), std::move(fig));
 }
 
-std::pair<GretlBundlePtr, GretlModelPtr> add_auto (GretlModel_NSE &self, const py::kwargs &kwargs)
+std::pair<GretlBundlePtr, GretlModelPtr> add_auto(GretlModel_NSE& self, const py::kwargs& kwargs)
 {
     //
     // add 'auto' only!!!
@@ -107,7 +116,7 @@ std::pair<GretlBundlePtr, GretlModelPtr> add_auto (GretlModel_NSE &self, const p
     return self.add_omit_auto<ADD>(kwargs);
 }
 
-std::pair<GretlBundlePtr, GretlModelPtr> omit_auto (GretlModel_NSE &self, const py::kwargs &kwargs)
+std::pair<GretlBundlePtr, GretlModelPtr> omit_auto(GretlModel_NSE& self, const py::kwargs& kwargs)
 {
     //
     // omit 'auto' only!!!
@@ -119,17 +128,16 @@ std::pair<GretlBundlePtr, GretlModelPtr> omit_auto (GretlModel_NSE &self, const 
 // GretlModel_NSE_nl helpers
 //
 template <GretlCmdIndex CI, NLLineType type>
-GretlModel_NSE_nl<CI> &nl_add_line_to_parse (GretlModel_NSE_nl<CI> &model, const std::string &line)
+GretlModel_NSE_nl<CI>& nl_add_line_to_parse(GretlModel_NSE_nl<CI>& model, const std::string& line)
 {
     constexpr bool is_str = (type == PARAMS || type == PARAM_NAMES || type == WEIGHTS);
 
-    constexpr const char *keyword =
-    type == PARAMS      ? "params" :
-    type == PARAM_NAMES ? "param_names" :
-    type == WEIGHTS     ? "weights" :
-    type == DERIV       ? "deriv" :
-    type == ORTHOG      ? "orthog" :
-    "statements";
+    constexpr const char* keyword = type == PARAMS        ? "params"
+                                    : type == PARAM_NAMES ? "param_names"
+                                    : type == WEIGHTS     ? "weights"
+                                    : type == DERIV       ? "deriv"
+                                    : type == ORTHOG      ? "orthog"
+                                                          : "statements";
 
     model.template add_line_to_parse<is_str>(keyword, line);
 
@@ -137,7 +145,7 @@ GretlModel_NSE_nl<CI> &nl_add_line_to_parse (GretlModel_NSE_nl<CI> &model, const
 }
 
 template <GretlCmdIndex CI>
-GretlModel_NSE_nl<CI> &nl_add_init_value (GretlModel_NSE_nl<CI> &model, const std::string &varname, double value)
+GretlModel_NSE_nl<CI>& nl_add_init_value(GretlModel_NSE_nl<CI>& model, const std::string& varname, double value)
 {
     model.add_init_value(varname, value);
 
@@ -146,43 +154,68 @@ GretlModel_NSE_nl<CI> &nl_add_init_value (GretlModel_NSE_nl<CI> &model, const st
 } // namespace
 
 // GretlModel mappings
-void init_gretl4py_model_py11(py::module_ &m)
+void init_gretl4py_model_py11(py::module_& m)
 {
     // base GretlModel class
     auto gretl_model = py::class_<GretlModel, GretlModelPtr>(m, "Model", py::dynamic_attr());
 
     gretl_model
-    .def_property_readonly("dataset", [](const GretlModel &self) -> GretlDatasetPtr { return self.get_dataset(); }, doc::Model::dataset)
-    .def_property_readonly("estimated", [](const GretlModel &self) -> bool { return self.estimated(); }, doc::Model::estimated)
-    .def("__repr__", &GretlModel::repr_impl)
-    .def("__str__", &GretlModel::str_impl)
-    .def("fit", &fit, doc::Model::fit)
-    .def("get_accessor", &GretlModel::get_accessor, py::arg("name").none(false), doc::Model::get_accessor)
-    .def("fcast", &GretlModel::forecast, doc::Model::fcast)
-    .def("get_formula", &GretlModel::get_formula, doc::Model::get_formula)
-    .def("get_bundle", &GretlModel::get_bundle, doc::Model::get_bundle);
+        .def_property_readonly(
+            "dataset",
+            [](const GretlModel& self) -> GretlDatasetPtr { return self.get_dataset(); },
+            doc::Model::dataset)
+        .def_property_readonly(
+            "estimated", [](const GretlModel& self) -> bool { return self.estimated(); }, doc::Model::estimated)
+        .def("__repr__", &GretlModel::repr_impl)
+        .def("__str__", &GretlModel::str_impl)
+        .def("fit", &fit, doc::Model::fit)
+        .def("get_accessor", &GretlModel::get_accessor, py::arg("name").none(false), doc::Model::get_accessor)
+        .def("fcast", &GretlModel::forecast, doc::Model::fcast)
+        .def("get_formula", &GretlModel::get_formula, doc::Model::get_formula)
+        .def("get_bundle", &GretlModel::get_bundle, doc::Model::get_bundle);
     gretl_model.attr("__module__") = "gretl";
 
     // Native Single Equation libgretl MODEL (NSE)
-    auto gretl_model_nse = py::class_<GretlModel_NSE, GretlModel, std::unique_ptr<GretlModel_NSE>>(m, "Model_NSE", py::dynamic_attr());
+    auto gretl_model_nse =
+        py::class_<GretlModel_NSE, GretlModel, std::unique_ptr<GretlModel_NSE>>(m, "Model_NSE", py::dynamic_attr());
 
-    gretl_model_nse
-    .def_property_readonly("adj_rsq", &GretlModel_NSE::adj_rsq, doc::Model::adj_rsq)
-    .def("restrict", &GretlModel_NSE::restrict, py::arg("impose").none(false), py::kw_only(), doc::Model::restrict)
-    .def("save_yhat", &GretlModel_NSE::gretl_get_fit_or_resid<M_YHAT>, py::arg("name").none(true) = "", doc::Model::save_yhat)
-    .def("save_uhat", &GretlModel_NSE::gretl_get_fit_or_resid<M_UHAT>, py::arg("name").none(true) = "", doc::Model::save_uhat)
-    .def("save_uhat_sq", &GretlModel_NSE::gretl_get_fit_or_resid<M_UHAT2>, py::arg("name").none(true) = "", doc::Model::save_uhat_sq)
-    .def("save_ahat", &GretlModel_NSE::gretl_get_fit_or_resid<M_AHAT>, py::arg("name").none(true) = "", doc::Model::save_ahat)
-    .def("save_h", &GretlModel_NSE::gretl_get_fit_or_resid<M_H>, py::arg("name").none(true) = "", doc::Model::save_h)
-    .def("confidence_intervals", &GretlModel_NSE::confidence_intervals, doc::Model::confidence_intervals)
-    .def("_plot", &GretlModel_NSE::plot,
-         py::arg("type").none(false), py::arg("xvar").none(true) = "", py::arg("order") = std::nullopt,
-         py::arg("bartlett") = false, py::arg("width") = std::nullopt, py::arg("log") = false)
-    .def("_plot_confidence_ellipse", &GretlModel_NSE::plot_confidence_ellipse,
-         py::arg("first").none(false), py::arg("second").none(false), py::arg("alpha") = 0.05)
-    .def("_test", &model_test, py::arg("type").none(false), py::kw_only())
-    .def("_add_auto", &add_auto)
-    .def("_omit_auto", &omit_auto);
+    gretl_model_nse.def_property_readonly("adj_rsq", &GretlModel_NSE::adj_rsq, doc::Model::adj_rsq)
+        .def("restrict", &GretlModel_NSE::restrict, py::arg("impose").none(false), py::kw_only(), doc::Model::restrict)
+        .def("save_yhat",
+             &GretlModel_NSE::gretl_get_fit_or_resid<M_YHAT>,
+             py::arg("name").none(true) = "",
+             doc::Model::save_yhat)
+        .def("save_uhat",
+             &GretlModel_NSE::gretl_get_fit_or_resid<M_UHAT>,
+             py::arg("name").none(true) = "",
+             doc::Model::save_uhat)
+        .def("save_uhat_sq",
+             &GretlModel_NSE::gretl_get_fit_or_resid<M_UHAT2>,
+             py::arg("name").none(true) = "",
+             doc::Model::save_uhat_sq)
+        .def("save_ahat",
+             &GretlModel_NSE::gretl_get_fit_or_resid<M_AHAT>,
+             py::arg("name").none(true) = "",
+             doc::Model::save_ahat)
+        .def(
+            "save_h", &GretlModel_NSE::gretl_get_fit_or_resid<M_H>, py::arg("name").none(true) = "", doc::Model::save_h)
+        .def("confidence_intervals", &GretlModel_NSE::confidence_intervals, doc::Model::confidence_intervals)
+        .def("_plot",
+             &GretlModel_NSE::plot,
+             py::arg("type").none(false),
+             py::arg("xvar").none(true) = "",
+             py::arg("order") = std::nullopt,
+             py::arg("bartlett") = false,
+             py::arg("width") = std::nullopt,
+             py::arg("log") = false)
+        .def("_plot_confidence_ellipse",
+             &GretlModel_NSE::plot_confidence_ellipse,
+             py::arg("first").none(false),
+             py::arg("second").none(false),
+             py::arg("alpha") = 0.05)
+        .def("_test", &model_test, py::arg("type").none(false), py::kw_only())
+        .def("_add_auto", &add_auto)
+        .def("_omit_auto", &omit_auto);
     gretl_model_nse.attr("__module__") = "gretl";
 
     // NSE via dedicated Driver
@@ -213,86 +246,131 @@ void init_gretl4py_model_py11(py::module_ &m)
 
     // OLS for resulting model of add/omit tests
     auto gretl_model_nse_ols_add =
-    py::class_<GretlModel_NSE_OLS_add_omit<ADD>, GretlModel_NSE_Driver<lsq, OLS>,
-        std::unique_ptr<GretlModel_NSE_OLS_add_omit<ADD>>>(m, "Model_ols_add", py::dynamic_attr());
+        py::class_<GretlModel_NSE_OLS_add_omit<ADD>,
+                   GretlModel_NSE_Driver<lsq, OLS>,
+                   std::unique_ptr<GretlModel_NSE_OLS_add_omit<ADD>>>(m, "Model_ols_add", py::dynamic_attr());
     gretl_model_nse_ols_add.attr("__module__") = "gretl";
 
     auto gretl_model_nse_ols_omit =
-    py::class_<GretlModel_NSE_OLS_add_omit<OMIT>, GretlModel_NSE_Driver<lsq, OLS>,
-        std::unique_ptr<GretlModel_NSE_OLS_add_omit<OMIT>>>(m, "Model_ols_omit", py::dynamic_attr());
+        py::class_<GretlModel_NSE_OLS_add_omit<OMIT>,
+                   GretlModel_NSE_Driver<lsq, OLS>,
+                   std::unique_ptr<GretlModel_NSE_OLS_add_omit<OMIT>>>(m, "Model_ols_omit", py::dynamic_attr());
     gretl_model_nse_ols_omit.attr("__module__") = "gretl";
 
     // NL models (NLS/MLE/GMM)
     auto gretl_model_nse_nl_nls =
-    py::class_<GretlModel_NSE_nl<NLS>, GretlModel_NSE, std::unique_ptr<GretlModel_NSE_nl<NLS>>>(m, "Model_nls", py::dynamic_attr());
+        py::class_<GretlModel_NSE_nl<NLS>, GretlModel_NSE, std::unique_ptr<GretlModel_NSE_nl<NLS>>>(
+            m, "Model_nls", py::dynamic_attr());
 
-    gretl_model_nse_nl_nls
-    .def("add_params", &nl_add_line_to_parse<NLS, PARAMS>, doc::Model::nls_add_params)
-    .def("add_param_names", &nl_add_line_to_parse<NLS, PARAM_NAMES>, doc::Model::add_param_names)
-    .def("add_deriv", &nl_add_line_to_parse<NLS, DERIV>, doc::Model::nls_add_deriv)
-    .def("add_initval", &nl_add_init_value<NLS>, py::arg("varname").none(false), py::arg("value").none(false), doc::Model::nls_add_initval);
+    gretl_model_nse_nl_nls.def("add_params", &nl_add_line_to_parse<NLS, PARAMS>, doc::Model::nls_add_params)
+        .def("add_param_names", &nl_add_line_to_parse<NLS, PARAM_NAMES>, doc::Model::add_param_names)
+        .def("add_deriv", &nl_add_line_to_parse<NLS, DERIV>, doc::Model::nls_add_deriv)
+        .def("add_initval",
+             &nl_add_init_value<NLS>,
+             py::arg("varname").none(false),
+             py::arg("value").none(false),
+             doc::Model::nls_add_initval);
     gretl_model_nse_nl_nls.attr("__module__") = "gretl";
 
     auto gretl_model_nse_nl_mle =
-    py::class_<GretlModel_NSE_nl<MLE>, GretlModel_NSE, std::unique_ptr<GretlModel_NSE_nl<MLE>>>(m, "Model_mle", py::dynamic_attr());
+        py::class_<GretlModel_NSE_nl<MLE>, GretlModel_NSE, std::unique_ptr<GretlModel_NSE_nl<MLE>>>(
+            m, "Model_mle", py::dynamic_attr());
 
-    gretl_model_nse_nl_mle
-    .def("add_params", &nl_add_line_to_parse<MLE, PARAMS>, doc::Model::mle_add_params)
-    .def("add_param_names", &nl_add_line_to_parse<MLE, PARAM_NAMES>, doc::Model::add_param_names)
-    .def("add_deriv", &nl_add_line_to_parse<MLE, DERIV>, doc::Model::mle_add_deriv)
-    .def("add_statements", &nl_add_line_to_parse<MLE, STATEMENTS>, doc::Model::mle_add_statements)
-    .def("add_initval", &nl_add_init_value<MLE>, py::arg("varname").none(false), py::arg("value").none(false), doc::Model::mle_add_initval);
+    gretl_model_nse_nl_mle.def("add_params", &nl_add_line_to_parse<MLE, PARAMS>, doc::Model::mle_add_params)
+        .def("add_param_names", &nl_add_line_to_parse<MLE, PARAM_NAMES>, doc::Model::add_param_names)
+        .def("add_deriv", &nl_add_line_to_parse<MLE, DERIV>, doc::Model::mle_add_deriv)
+        .def("add_statements", &nl_add_line_to_parse<MLE, STATEMENTS>, doc::Model::mle_add_statements)
+        .def("add_initval",
+             &nl_add_init_value<MLE>,
+             py::arg("varname").none(false),
+             py::arg("value").none(false),
+             doc::Model::mle_add_initval);
     gretl_model_nse_nl_mle.attr("__module__") = "gretl";
 
     auto gretl_model_nse_nl_gmm =
-    py::class_<GretlModel_NSE_nl<GMM>, GretlModel_NSE, std::unique_ptr<GretlModel_NSE_nl<GMM>>>(m, "Model_gmm", py::dynamic_attr());
+        py::class_<GretlModel_NSE_nl<GMM>, GretlModel_NSE, std::unique_ptr<GretlModel_NSE_nl<GMM>>>(
+            m, "Model_gmm", py::dynamic_attr());
 
-    gretl_model_nse_nl_gmm
-    .def("add_params", &nl_add_line_to_parse<GMM, PARAMS>, doc::Model::gmm_add_params)
-    .def("add_param_names", &nl_add_line_to_parse<GMM, PARAM_NAMES>, doc::Model::add_param_names)
-    .def("add_weights", &nl_add_line_to_parse<GMM, WEIGHTS>, doc::Model::gmm_add_weights)
-    .def("add_orthog", &nl_add_line_to_parse<GMM, ORTHOG>, doc::Model::gmm_add_orthog)
-    .def("add_statements", &nl_add_line_to_parse<GMM, STATEMENTS>, doc::Model::gmm_add_statements)
-    .def("add_initval", &nl_add_init_value<GMM>, py::arg("varname").none(false), py::arg("value").none(false), doc::Model::gmm_add_initval);
+    gretl_model_nse_nl_gmm.def("add_params", &nl_add_line_to_parse<GMM, PARAMS>, doc::Model::gmm_add_params)
+        .def("add_param_names", &nl_add_line_to_parse<GMM, PARAM_NAMES>, doc::Model::add_param_names)
+        .def("add_weights", &nl_add_line_to_parse<GMM, WEIGHTS>, doc::Model::gmm_add_weights)
+        .def("add_orthog", &nl_add_line_to_parse<GMM, ORTHOG>, doc::Model::gmm_add_orthog)
+        .def("add_statements", &nl_add_line_to_parse<GMM, STATEMENTS>, doc::Model::gmm_add_statements)
+        .def("add_initval",
+             &nl_add_init_value<GMM>,
+             py::arg("varname").none(false),
+             py::arg("value").none(false),
+             doc::Model::gmm_add_initval);
     gretl_model_nse_nl_gmm.attr("__module__") = "gretl";
 
     // VAR
-    auto gretl_model_var = py::class_<GretlModel_VAR, GretlModel, std::unique_ptr<GretlModel_VAR>>(m, "Model_var", py::dynamic_attr());
+    auto gretl_model_var =
+        py::class_<GretlModel_VAR, GretlModel, std::unique_ptr<GretlModel_VAR>>(m, "Model_var", py::dynamic_attr());
 
     gretl_model_var
-    .def("_plot", &GretlModel_VAR::plot,
-         py::arg("type").none(false), py::arg("equation") = std::nullopt, py::arg("mode") = std::nullopt,
-         py::arg("periods") = std::nullopt, py::arg("alpha") = std::nullopt, py::arg("error_bars") = std::nullopt,
-         py::arg("targ") = -1, py::arg("shock") = -1, py::arg("histogram") = true)
-    .def("_test", &GretlModel_VAR::test, py::arg("type").none(false), py::kw_only())
-    .def("irf", py::overload_cast<int, int, double>(&GretlModel_VAR::irf),
-         py::arg("target").none(false), py::arg("shock").none(false),
-         py::arg("alpha").none(true) = 0)
-    .def("irf", py::overload_cast<const std::string&, const std::string&, double>(&GretlModel_VAR::irf),
-         py::arg("target").none(false), py::arg("shock").none(false),
-         py::arg("alpha").none(true) = 0, doc::Model_VAR::irf)
-    .def("save_uhat", &GretlModel_VAR::save_uhat,
-         py::arg("eqn").none(false), py::arg("name").none(true) = "", doc::Model::save_system_uhat)
-    .def("set_cholesky_order", &GretlModel_VAR::set_cholesky_order<std::string>, py::arg("varlist") = "")
-    .def("set_cholesky_order", &GretlModel_VAR::set_cholesky_order<py::list>, py::arg("varlist"), doc::Model_VAR::set_cholesky_order);
+        .def("_plot",
+             &GretlModel_VAR::plot,
+             py::arg("type").none(false),
+             py::arg("equation") = std::nullopt,
+             py::arg("mode") = std::nullopt,
+             py::arg("periods") = std::nullopt,
+             py::arg("alpha") = std::nullopt,
+             py::arg("error_bars") = std::nullopt,
+             py::arg("targ") = -1,
+             py::arg("shock") = -1,
+             py::arg("histogram") = true)
+        .def("_test", &GretlModel_VAR::test, py::arg("type").none(false), py::kw_only())
+        .def("irf",
+             py::overload_cast<int, int, double>(&GretlModel_VAR::irf),
+             py::arg("target").none(false),
+             py::arg("shock").none(false),
+             py::arg("alpha").none(true) = 0)
+        .def("irf",
+             py::overload_cast<const std::string&, const std::string&, double>(&GretlModel_VAR::irf),
+             py::arg("target").none(false),
+             py::arg("shock").none(false),
+             py::arg("alpha").none(true) = 0,
+             doc::Model_VAR::irf)
+        .def("save_uhat",
+             &GretlModel_VAR::save_uhat,
+             py::arg("eqn").none(false),
+             py::arg("name").none(true) = "",
+             doc::Model::save_system_uhat)
+        .def("set_cholesky_order", &GretlModel_VAR::set_cholesky_order<std::string>, py::arg("varlist") = "")
+        .def("set_cholesky_order",
+             &GretlModel_VAR::set_cholesky_order<py::list>,
+             py::arg("varlist"),
+             doc::Model_VAR::set_cholesky_order);
     gretl_model_var.attr("__module__") = "gretl";
 
     // VECM
-    auto gretl_model_var_vecm =
-    py::class_<GretlModel_VAR_VECM, GretlModel_VAR, std::unique_ptr<GretlModel_VAR_VECM>>(m, "Model_vecm", py::dynamic_attr());
+    auto gretl_model_var_vecm = py::class_<GretlModel_VAR_VECM, GretlModel_VAR, std::unique_ptr<GretlModel_VAR_VECM>>(
+        m, "Model_vecm", py::dynamic_attr());
 
     gretl_model_var_vecm
-    .def("restrict", &GretlModel_VAR_VECM::restrict, py::arg("impose").none(false), py::kw_only(), doc::Model::restrict)
-    .def("save_ec_term", &GretlModel_VAR_VECM::save_ec_term,
-         py::arg("nr").none(false), py::arg("name").none(true) = "", doc::Model_VAR::save_ec_term)
-    .def("_plot_ec", &GretlModel_VAR_VECM::plot_ec);
+        .def("restrict",
+             &GretlModel_VAR_VECM::restrict,
+             py::arg("impose").none(false),
+             py::kw_only(),
+             doc::Model::restrict)
+        .def("save_ec_term",
+             &GretlModel_VAR_VECM::save_ec_term,
+             py::arg("nr").none(false),
+             py::arg("name").none(true) = "",
+             doc::Model_VAR::save_ec_term)
+        .def("_plot_ec", &GretlModel_VAR_VECM::plot_ec);
     gretl_model_var_vecm.attr("__module__") = "gretl";
 
     // Native Multiple Equation libgretl SYSTEM (NME) GretlModel_NME
-    auto gretl_model_nme = py::class_<GretlModel_NME, GretlModel, std::unique_ptr<GretlModel_NME>>(m, "System", py::dynamic_attr());
+    auto gretl_model_nme =
+        py::class_<GretlModel_NME, GretlModel, std::unique_ptr<GretlModel_NME>>(m, "System", py::dynamic_attr());
 
     gretl_model_nme
-    .def("restrict", &GretlModel_NME::restrict, py::arg("impose").none(false), py::kw_only(), doc::Model::restrict)
-    .def("save_uhat", &GretlModel_NME::save_uhat, py::arg("eqn").none(false), py::arg("name").none(true) = "", doc::Model::save_system_uhat);
+        .def("restrict", &GretlModel_NME::restrict, py::arg("impose").none(false), py::kw_only(), doc::Model::restrict)
+        .def("save_uhat",
+             &GretlModel_NME::save_uhat,
+             py::arg("eqn").none(false),
+             py::arg("name").none(true) = "",
+             doc::Model::save_system_uhat);
     gretl_model_nme.attr("__module__") = "gretl";
 }

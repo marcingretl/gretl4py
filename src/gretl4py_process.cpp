@@ -27,24 +27,24 @@
 #include <stdexcept>
 
 #ifdef _WIN32
-#  ifndef WIN32_LEAN_AND_MEAN
-#    define WIN32_LEAN_AND_MEAN
-#  endif
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <windows.h>
+  #ifndef WIN32_LEAN_AND_MEAN
+    #define WIN32_LEAN_AND_MEAN
+  #endif
+  #ifndef NOMINMAX
+    #define NOMINMAX
+  #endif
+  #include <windows.h>
 #else
-#  include <fcntl.h>
-#  include <spawn.h>
-#  include <sys/types.h>
-#  include <sys/wait.h>
-#  include <unistd.h>
-#  ifdef __APPLE__
-#    include <crt_externs.h>
-#  else
-extern char **environ;
-#  endif
+  #include <fcntl.h>
+  #include <spawn.h>
+  #include <sys/types.h>
+  #include <sys/wait.h>
+  #include <unistd.h>
+  #ifdef __APPLE__
+    #include <crt_externs.h>
+  #else
+extern char** environ;
+  #endif
 #endif
 
 #ifndef _WIN32
@@ -53,67 +53,89 @@ extern char **environ;
 //////////////////////////////////////////////////
 namespace {
 
-class Fd {
+class Fd
+{
 private:
     int fd_ = -1;
+
 public:
-    Fd (void) = default;
-    explicit Fd (int fd) : fd_(fd) {}
-    ~Fd (void) { reset(); }
-    Fd (const Fd&) = delete;
-    Fd &operator= (const Fd&) = delete;
-
-    int get (void) const { return fd_; }
-
-    void reset (void)
+    Fd(void) = default;
+    explicit Fd(int fd) : fd_(fd)
     {
-        if (fd_ >= 0) ::close(fd_);
+    }
+    ~Fd(void)
+    {
+        reset();
+    }
+    Fd(const Fd&) = delete;
+    Fd& operator=(const Fd&) = delete;
+
+    int get(void) const
+    {
+        return fd_;
+    }
+
+    void reset(void)
+    {
+        if (fd_ >= 0)
+            ::close(fd_);
         fd_ = -1;
     }
 };
 
-class SpawnFileActions {
+class SpawnFileActions
+{
 private:
     posix_spawn_file_actions_t fa_;
+
 public:
-    SpawnFileActions (void)
+    SpawnFileActions(void)
     {
         const int rc = ::posix_spawn_file_actions_init(&fa_);
 
-        if (rc != 0) throw std::runtime_error(std::string("posix_spawn_file_actions_init failed: ") + std::strerror(rc));
+        if (rc != 0)
+            throw std::runtime_error(std::string("posix_spawn_file_actions_init failed: ") + std::strerror(rc));
     }
-    SpawnFileActions (const SpawnFileActions&) = delete;
-    ~SpawnFileActions (void) { ::posix_spawn_file_actions_destroy(&fa_); }
-    SpawnFileActions &operator= (const SpawnFileActions&) = delete;
+    SpawnFileActions(const SpawnFileActions&) = delete;
+    ~SpawnFileActions(void)
+    {
+        ::posix_spawn_file_actions_destroy(&fa_);
+    }
+    SpawnFileActions& operator=(const SpawnFileActions&) = delete;
 
-    posix_spawn_file_actions_t *get (void) { return &fa_; }
+    posix_spawn_file_actions_t* get(void)
+    {
+        return &fa_;
+    }
 };
 
-char **current_environ (void)
+char** current_environ(void)
 {
-#ifdef __APPLE__
+  #ifdef __APPLE__
     return *_NSGetEnviron(); // 'environ' cannot be referenced directly from a shared library on macOS
-#else
+  #else
     return environ;
-#endif
+  #endif
 }
 
 } // namespace
 
-ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &args, bool merge_stdout)
+ProcessResult gretl4py_run_process(const std::vector<std::filesystem::path>& args, bool merge_stdout)
 {
-    if (args.empty()) throw std::invalid_argument("gretl4py_run_process: empty argument list");
+    if (args.empty())
+        throw std::invalid_argument("gretl4py_run_process: empty argument list");
 
-    std::vector<char *> argv;
+    std::vector<char*> argv;
 
-    for (const auto &a : args) {
-        argv.push_back(const_cast<char *>(a.c_str())); // execve-style API wants non-const
+    for (const auto& a : args) {
+        argv.push_back(const_cast<char*>(a.c_str())); // execve-style API wants non-const
     }
     argv.push_back(nullptr);
 
     int fds[2];
 
-    if (::pipe(fds) != 0) throw std::runtime_error(std::string("pipe() failed: ") + std::strerror(errno));
+    if (::pipe(fds) != 0)
+        throw std::runtime_error(std::string("pipe() failed: ") + std::strerror(errno));
 
     Fd read_end(fds[0]);
     Fd write_end(fds[1]);
@@ -131,13 +153,16 @@ ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &ar
         else
             rc = ::posix_spawn_file_actions_addopen(actions.get(), STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
     }
-    if (rc == 0) rc = ::posix_spawn_file_actions_adddup2(actions.get(), write_end.get(), STDERR_FILENO);
-    if (rc != 0) throw std::runtime_error(std::string("cannot prepare child's file descriptors: ") + std::strerror(rc));
+    if (rc == 0)
+        rc = ::posix_spawn_file_actions_adddup2(actions.get(), write_end.get(), STDERR_FILENO);
+    if (rc != 0)
+        throw std::runtime_error(std::string("cannot prepare child's file descriptors: ") + std::strerror(rc));
 
     pid_t pid = -1;
 
     rc = ::posix_spawn(&pid, argv[0], actions.get(), nullptr, argv.data(), current_environ());
-    if (rc != 0) throw std::runtime_error("cannot start '" + args[0].string() + "': " + std::strerror(rc));
+    if (rc != 0)
+        throw std::runtime_error("cannot start '" + args[0].string() + "': " + std::strerror(rc));
 
     write_end.reset(); // from now on read() returns 0 (EOF) as soon as the child has closed its captured streams
 
@@ -150,7 +175,9 @@ ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &ar
         if (n > 0) {
             // keep draining even when the cap is reached, otherwise a chatty child would block on a full pipe
             if (res.output_text.size() < kMaxCapturedOutput) {
-                res.output_text.append(buf, std::min<std::size_t>(static_cast<std::size_t>(n), kMaxCapturedOutput - res.output_text.size()));
+                res.output_text.append(
+                    buf,
+                    std::min<std::size_t>(static_cast<std::size_t>(n), kMaxCapturedOutput - res.output_text.size()));
             }
         } else if (n == 0 || errno != EINTR) {
             break;
@@ -161,9 +188,11 @@ ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &ar
     int status = 0;
 
     while (::waitpid(pid, &status, 0) < 0) {
-        if (errno != EINTR) throw std::runtime_error(std::string("waitpid() failed: ") + std::strerror(errno));
+        if (errno != EINTR)
+            throw std::runtime_error(std::string("waitpid() failed: ") + std::strerror(errno));
     }
-    if (WIFEXITED(status)) res.exit_code = WEXITSTATUS(status);
+    if (WIFEXITED(status))
+        res.exit_code = WEXITSTATUS(status);
 
     return res;
 }
@@ -174,23 +203,37 @@ ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &ar
 //////////////////////////////////////////////////
 namespace {
 
-class Handle {
+class Handle
+{
 private:
     HANDLE h_ = nullptr;
+
 public:
-    Handle (void) = default;
-    explicit Handle (HANDLE h) : h_(h) {}
-    ~Handle (void) { reset(); }
-    Handle (const Handle&) = delete;
-    Handle &operator= (const Handle&) = delete;
-
-    HANDLE get (void) const { return h_; }
-
-    bool valid (void) const { return h_ != nullptr && h_ != INVALID_HANDLE_VALUE; }
-
-    void reset (void)
+    Handle(void) = default;
+    explicit Handle(HANDLE h) : h_(h)
     {
-        if (valid()) ::CloseHandle(h_);
+    }
+    ~Handle(void)
+    {
+        reset();
+    }
+    Handle(const Handle&) = delete;
+    Handle& operator=(const Handle&) = delete;
+
+    HANDLE get(void) const
+    {
+        return h_;
+    }
+
+    bool valid(void) const
+    {
+        return h_ != nullptr && h_ != INVALID_HANDLE_VALUE;
+    }
+
+    void reset(void)
+    {
+        if (valid())
+            ::CloseHandle(h_);
         h_ = nullptr;
     }
 };
@@ -198,9 +241,10 @@ public:
 // Quote one argument following the rules used by the MSVC runtime / CommandLineToArgvW
 // ("Everyone quotes command line arguments the wrong way"): backslashes are special only
 // when they precede a double quote.
-std::wstring quote_argument (const std::wstring &arg)
+std::wstring quote_argument(const std::wstring& arg)
 {
-    if (!arg.empty() && arg.find_first_of(L" \t\n\v\"") == std::wstring::npos) return arg;
+    if (!arg.empty() && arg.find_first_of(L" \t\n\v\"") == std::wstring::npos)
+        return arg;
 
     std::wstring out = L"\"";
 
@@ -228,21 +272,23 @@ std::wstring quote_argument (const std::wstring &arg)
     return out;
 }
 
-[[noreturn]] void throw_win_error (const std::string &what)
+[[noreturn]] void throw_win_error(const std::string& what)
 {
     throw std::runtime_error(what + " (Windows error " + std::to_string(::GetLastError()) + ")");
 }
 
 } // namespace
 
-ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &args, bool merge_stdout)
+ProcessResult gretl4py_run_process(const std::vector<std::filesystem::path>& args, bool merge_stdout)
 {
-    if (args.empty()) throw std::invalid_argument("gretl4py_run_process: empty argument list");
+    if (args.empty())
+        throw std::invalid_argument("gretl4py_run_process: empty argument list");
 
     std::wstring cmdline;
 
-    for (std::size_t i=0; i<args.size(); ++i) {
-        if (i > 0) cmdline.push_back(L' ');
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (i > 0)
+            cmdline.push_back(L' ');
         cmdline += quote_argument(args[i].wstring());
     }
 
@@ -253,17 +299,25 @@ ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &ar
 
     HANDLE r = nullptr, w = nullptr;
 
-    if (!::CreatePipe(&r, &w, &sa, 0)) throw_win_error("CreatePipe failed");
+    if (!::CreatePipe(&r, &w, &sa, 0))
+        throw_win_error("CreatePipe failed");
 
     Handle read_end(r);
     Handle write_end(w);
 
-    if (!::SetHandleInformation(read_end.get(), HANDLE_FLAG_INHERIT, 0)) throw_win_error("SetHandleInformation failed");
+    if (!::SetHandleInformation(read_end.get(), HANDLE_FLAG_INHERIT, 0))
+        throw_win_error("SetHandleInformation failed");
 
-    Handle nul(::CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING,
-                             FILE_ATTRIBUTE_NORMAL, nullptr));
+    Handle nul(::CreateFileW(L"NUL",
+                             GENERIC_READ | GENERIC_WRITE,
+                             FILE_SHARE_READ | FILE_SHARE_WRITE,
+                             &sa,
+                             OPEN_EXISTING,
+                             FILE_ATTRIBUTE_NORMAL,
+                             nullptr));
 
-    if (!nul.valid()) throw_win_error("cannot open NUL");
+    if (!nul.valid())
+        throw_win_error("cannot open NUL");
 
     STARTUPINFOW si = {};
 
@@ -277,7 +331,8 @@ ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &ar
 
     // note: with bInheritHandles = TRUE the child inherits every inheritable handle of this process;
     // PROC_THREAD_ATTRIBUTE_HANDLE_LIST would restrict that to the three handles above if it ever matters
-    if (!::CreateProcessW(args[0].c_str(), cmdline.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi))
+    if (!::CreateProcessW(
+            args[0].c_str(), cmdline.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi))
         throw_win_error("cannot start '" + args[0].string() + "'");
 
     Handle process(pi.hProcess);
@@ -298,7 +353,8 @@ ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &ar
 
     DWORD code = 0;
 
-    if (!::GetExitCodeProcess(process.get(), &code)) throw_win_error("GetExitCodeProcess failed");
+    if (!::GetExitCodeProcess(process.get(), &code))
+        throw_win_error("GetExitCodeProcess failed");
     res.exit_code = static_cast<int>(code);
 
     return res;

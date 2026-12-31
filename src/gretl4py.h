@@ -31,7 +31,7 @@
 #include <pybind11/stl.h>
 #include <gretl/libgretl.h>
 extern "C" {
-    #include <gretl/uservar.h>
+#include <gretl/uservar.h>
 }
 #include "gretl4py_types.h"
 #include "gretl4py_dataset.h"
@@ -59,10 +59,10 @@ inline std::string gretl4py_logo()
 )";
 }
 
-void gretl4py_init (void);
+void gretl4py_init(void);
 
-void gretl4py_cleanup (void);
+void gretl4py_cleanup(void);
 
-GretlBundlePtr about (bool do_print = false);
+GretlBundlePtr about(bool do_print = false);
 
 #endif // GRETL4PY_H
