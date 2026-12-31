@@ -28,9 +28,10 @@
 #include <string>
 #include <vector>
 
-struct ProcessResult {
-    int exit_code = -1;        // child's exit status; -1 if it was terminated by a signal / abnormally
-    std::string output_text;   // captured output (at most kMaxCapturedOutput bytes)
+struct ProcessResult
+{
+    int exit_code = -1;      // child's exit status; -1 if it was terminated by a signal / abnormally
+    std::string output_text; // captured output (at most kMaxCapturedOutput bytes)
 };
 
 // Runs args[0] with the remaining elements as its arguments and waits for it to finish.
@@ -47,6 +48,6 @@ struct ProcessResult {
 //     std::filesystem::path a("--opt="); a += some_path;
 inline constexpr std::size_t kMaxCapturedOutput = 16 * 1024;
 
-ProcessResult gretl4py_run_process (const std::vector<std::filesystem::path> &args, bool merge_stdout = false);
+ProcessResult gretl4py_run_process(const std::vector<std::filesystem::path>& args, bool merge_stdout = false);
 
 #endif

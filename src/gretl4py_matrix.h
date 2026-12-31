@@ -37,114 +37,116 @@ namespace py = pybind11;
 class GretlMatrix : public std::enable_shared_from_this<GretlMatrix>
 {
 private:
-    gretl_matrix *m_ = nullptr;                                             // libgretl gretl_matrix raw pointer
-    mutable GretlPrint printer_ = GretlPrint();                             // printer (instance wide)
+    gretl_matrix* m_ = nullptr;                 // libgretl gretl_matrix raw pointer
+    mutable GretlPrint printer_ = GretlPrint(); // printer (instance wide)
 
-    void check_bounds_ (int i, int j) const;                                // we check if given [i,j] are valid
+    void check_bounds_(int i, int j) const; // we check if given [i,j] are valid
 
-    void check_bounds_ (int i) const;                                       // we check if given [i] is valid (vector case)
+    void check_bounds_(int i) const; // we check if given [i] is valid (vector case)
 
-    static gretl_matrix *numpy_to_matrix_ (const py::array &array);         // helper for NumPy to GretlMatrix
+    static gretl_matrix* numpy_to_matrix_(const py::array& array); // helper for NumPy to GretlMatrix
 
-    gretl_matrix_ptr exec_slice_ (const std::string &slice_str) const;      // helper for getting slice
+    gretl_matrix_ptr exec_slice_(const std::string& slice_str) const; // helper for getting slice
 
-    std::string render_slice_ (const std::string &slice) const;             // string slice to libgretl string slice
+    std::string render_slice_(const std::string& slice) const; // string slice to libgretl string slice
 
-    template<typename T>
-    void from_matrix_ (const MatrixData<T> &data);                          // to get source data from STL vector
+    template <typename T>
+    void from_matrix_(const MatrixData<T>& data); // to get source data from STL vector
 
-    template<GretlCmdIndex CI, typename T>
-    py::object plot_via_matrix_command_driver_ (const T &cols, const py::kwargs &kwargs);
+    template <GretlCmdIndex CI, typename T>
+    py::object plot_via_matrix_command_driver_(const T& cols, const py::kwargs& kwargs);
+
 public:
-    GretlMatrix (void);                                                             // default constructor
-    GretlMatrix (const GretlMatrix &src);                                           // copy constructor
-    GretlMatrix (int rows, int cols, double fill, const std::string &type);         // filled real/complex matrix
-    GretlMatrix (int rows, int cols, const std::string &dist);                      // random matrix
-    GretlMatrix (double start, double end, double step);                            // sequential row vector
-    GretlMatrix (int n);                                                            // identity matrix
-    GretlMatrix (const py::array &array);                                           // NumPy to GretlMatrix
-    GretlMatrix (gretl_matrix *src, bool copy = true);                              // gretl_matrix to GretlMatrix
-    GretlMatrix (const py::sequence &seq);                                          // Python sequence to GretlMatrix
-    GretlMatrix (const double *src, int n, GretlMatrixMod mod = GRETL_MOD_NONE);    // from vector of doubles
-    GretlMatrix (const double **src, int rows, int cols);                           // from array of doubles
-    ~GretlMatrix (void);
+    GretlMatrix(void);                                                          // default constructor
+    GretlMatrix(const GretlMatrix& src);                                        // copy constructor
+    GretlMatrix(int rows, int cols, double fill, const std::string& type);      // filled real/complex matrix
+    GretlMatrix(int rows, int cols, const std::string& dist);                   // random matrix
+    GretlMatrix(double start, double end, double step);                         // sequential row vector
+    GretlMatrix(int n);                                                         // identity matrix
+    GretlMatrix(const py::array& array);                                        // NumPy to GretlMatrix
+    GretlMatrix(gretl_matrix* src, bool copy = true);                           // gretl_matrix to GretlMatrix
+    GretlMatrix(const py::sequence& seq);                                       // Python sequence to GretlMatrix
+    GretlMatrix(const double* src, int n, GretlMatrixMod mod = GRETL_MOD_NONE); // from vector of doubles
+    GretlMatrix(const double** src, int rows, int cols);                        // from array of doubles
+    ~GretlMatrix(void);
 
-    GretlMatrix &operator= (const GretlMatrix &src);                        // copy assignment
+    GretlMatrix& operator=(const GretlMatrix& src); // copy assignment
 
-    static GretlMatrixPtr identity (int n, std::optional<int>);             // static method for creating an I(n,m) like indentity
+    static GretlMatrixPtr identity(int n, std::optional<int>); // static method for creating an I(n,m) like indentity
 
-    static GretlMatrixPtr diag (const py::sequence &seq);                   // static method for creating an I(n) with main diag filled with @seq
+    static GretlMatrixPtr diag(
+        const py::sequence& seq); // static method for creating an I(n) with main diag filled with @seq
 
-    static GretlMatrixPtr zeros (int rows, int cols);                       // static method for creating matrix filled with zeros
+    static GretlMatrixPtr zeros(int rows, int cols); // static method for creating matrix filled with zeros
 
-    gretl_matrix *get_ptr (void) const;                                     // raw pointer to m_
+    gretl_matrix* get_ptr(void) const; // raw pointer to m_
 
-    double *val (void) const;                                               // raw pointer to double storage
+    double* val(void) const; // raw pointer to double storage
 
-    double _Complex *z (void) const;                                        // raw pointer to complex storage
+    double _Complex* z(void) const; // raw pointer to complex storage
 
-    int rows (void) const noexcept;
+    int rows(void) const noexcept;
 
-    int cols (void) const noexcept;
+    int cols(void) const noexcept;
 
-    [[nodiscard]] bool is_complex (void) const noexcept;
+    [[nodiscard]] bool is_complex(void) const noexcept;
 
-    [[nodiscard]] bool is_vector (void) const noexcept;
+    [[nodiscard]] bool is_vector(void) const noexcept;
 
-    std::string repr_impl (void);                                           // gretl_matrix printing via __repr__
-
-    template <bool ROWS>
-    py::list rows_cols_names_get (void) const;
+    std::string repr_impl(void); // gretl_matrix printing via __repr__
 
     template <bool ROWS>
-    void rows_cols_names_set (const py::list &src) const;
+    py::list rows_cols_names_get(void) const;
 
-    void set_diagonal (const gretl_matrix *src);                            // set diagonal elements from @src
+    template <bool ROWS>
+    void rows_cols_names_set(const py::list& src) const;
 
-    py::object get_element (int i, int j) const;                            // get element by standard [i,j] indexing
+    void set_diagonal(const gretl_matrix* src); // set diagonal elements from @src
 
-    py::object get_element (int i) const;                                   // get element by [i]: special case for vectors
+    py::object get_element(int i, int j) const; // get element by standard [i,j] indexing
 
-    GretlMatrixPtr get_slice (const py::tuple &slice) const;
+    py::object get_element(int i) const; // get element by [i]: special case for vectors
 
-    GretlMatrixPtr get_slice (const py::slice &slice) const;
+    GretlMatrixPtr get_slice(const py::tuple& slice) const;
 
-    GretlMatrixPtr get_slice (const std::string &slice) const;
+    GretlMatrixPtr get_slice(const py::slice& slice) const;
+
+    GretlMatrixPtr get_slice(const std::string& slice) const;
 
     template <typename T>
-    void set_element (int i, int j, T val);                                 // set [i,j] element of a matrix
+    void set_element(int i, int j, T val); // set [i,j] element of a matrix
 
     template <typename T>
-    void set_element (int i, T val);                                        // set [i] element of a vector
+    void set_element(int i, T val); // set [i] element of a vector
 
-    py::object to_numpy (void) const;
+    py::object to_numpy(void) const;
 
-    py::object summary (const py::kwargs &kwargs);
+    py::object summary(const py::kwargs& kwargs);
 
     // plots
     template <typename T>
-    py::object plot (const T &cols, const py::kwargs &kwargs);
+    py::object plot(const T& cols, const py::kwargs& kwargs);
 
     template <typename T>
-    py::object boxplot (const T &cols, const py::kwargs &kwargs);
+    py::object boxplot(const T& cols, const py::kwargs& kwargs);
 
     template <typename T>
-    py::object scatters (const T &cols, const py::kwargs &kwargs);
+    py::object scatters(const T& cols, const py::kwargs& kwargs);
 
     // matrix-algebra methods
-    GretlMatrixPtr neg (void) const;
+    GretlMatrixPtr neg(void) const;
 
     template <typename T, GretlMatrixAlgOperations KIND>
-    GretlMatrixPtr alg_operations (const T &rhs) const;
+    GretlMatrixPtr alg_operations(const T& rhs) const;
 
     template <typename T, GretlMatrixAlgOperations KIND>
-    GretlMatrix &alg_inplace_operations (const T &rhs);
+    GretlMatrix& alg_inplace_operations(const T& rhs);
 
     template <typename T, GretlMatrixAlgOperations KIND>
-    GretlMatrix &alg_inplace_operations_complex (const T &rhs);
+    GretlMatrix& alg_inplace_operations_complex(const T& rhs);
 
     template <typename T, GretlMatrixAlgOperations KIND>
-    GretlMatrixPtr alg_dot_operations (const T &rhs) const;
+    GretlMatrixPtr alg_dot_operations(const T& rhs) const;
 };
 
 #endif // GRETL4PY_MATRIX_H

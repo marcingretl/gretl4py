@@ -28,41 +28,41 @@
 #include "gretl4py_internals.h"
 #include <gretl/libset.h>
 extern "C" {
-    #include <gretl/gretl_string_table.h>
-    #include <gretl/gretl_typemap.h>
-    #include <gretl/gretl_www.h>
-    #include <gretl/gretl_zip.h>
-    #include <gretl/gretl_foreign.h>
-    #include <gretl/adf_kpss.h>
-    #include <gretl/boxplots.h>
+#include <gretl/gretl_string_table.h>
+#include <gretl/gretl_typemap.h>
+#include <gretl/gretl_www.h>
+#include <gretl/gretl_zip.h>
+#include <gretl/gretl_foreign.h>
+#include <gretl/adf_kpss.h>
+#include <gretl/boxplots.h>
 }
 #include <random>
 #include <sstream>
 #include <iomanip>
 
 #if defined(_WIN32)
-# include <gretl/gretl_win32.h>
-#ifdef E_BOUNDS
-# undef E_BOUNDS // Windows SDK defines E_BOUNDS as an HRESULT macro (0x8000000B), which conflicts with libgretl's GretlError::E_BOUNDS enumerator.
-#endif
+  #include <gretl/gretl_win32.h>
+  #ifdef E_BOUNDS
+    #undef E_BOUNDS // Windows SDK defines E_BOUNDS as an HRESULT macro (0x8000000B), which conflicts with libgretl's GretlError::E_BOUNDS enumerator.
+  #endif
 #else
-# include <curl/curl.h>
+  #include <curl/curl.h>
 #endif
 
 #if (defined __GNUC__) && !(defined __clang__)
-# define COMPILER_IDENT "GCC " __VERSION__
+  #define COMPILER_IDENT "GCC " __VERSION__
 #else
-# define COMPILER_IDENT __VERSION__
+  #define COMPILER_IDENT __VERSION__
 #endif
 
 // external symbols
 extern "C" {
-    double bvnorm_cdf (double rho, double a, double b); // from gretl_normal.c
-    int update_addons_index (PRN *prn);                 // from addons_utils.c
+    double bvnorm_cdf(double rho, double a, double b); // from gretl_normal.c
+    int update_addons_index(PRN* prn);                 // from addons_utils.c
 }
 
 // global variables used outside this file
-std::unordered_set<std::string> user_vars;              // registry of user variables
+std::unordered_set<std::string> user_vars; // registry of user variables
 
 namespace {
 static int gretl4py_verbose = 0;
@@ -70,29 +70,27 @@ static GretlPrint global_printer = GretlPrint();
 static ConfigPaths libgretl_paths = {};
 
 // Commands supporting the --plot option.
-constexpr bool cmd_plot_opt_ok (GretlCmdIndex ci)
+constexpr bool cmd_plot_opt_ok(GretlCmdIndex ci)
 {
-    return ci == CORR || ci == CORRGM || ci == CUSUM || ci == FCAST
-        || ci == FREQ || ci == HURST || ci == LEVERAGE || ci == PERGM
-        || ci == QLRTEST || ci == XCORRGM;
+    return ci == CORR || ci == CORRGM || ci == CUSUM || ci == FCAST || ci == FREQ || ci == HURST || ci == LEVERAGE ||
+           ci == PERGM || ci == QLRTEST || ci == XCORRGM;
 }
 
 // Commands supporting the --output option.
-constexpr bool cmd_output_opt_ok (GretlCmdIndex ci)
+constexpr bool cmd_output_opt_ok(GretlCmdIndex ci)
 {
-    return ci == GNUPLOT || ci == BXPLOT || ci == HFPLOT
-        || ci == PANPLOT || ci == QQPLOT || ci == KDPLOT
-        || ci == SCATTERS || ci == RMPLOT;
+    return ci == GNUPLOT || ci == BXPLOT || ci == HFPLOT || ci == PANPLOT || ci == QQPLOT || ci == KDPLOT ||
+           ci == SCATTERS || ci == RMPLOT;
 }
 
-std::string extract_varname (std::string formula)
+std::string extract_varname(std::string formula)
 {
     //
     // extract user var name from formula
     // note: if used only in one place (gretl_generate) must be rewritten as lambda!!!
     //
-    static const std::array<std::string_view, 10> keywords{ "arrays", "bundle", "bundles",
-        "list", "matrix", "matrices", "scalar", "series", "string", "strings"};
+    static const std::array<std::string_view, 10> keywords{
+        "arrays", "bundle", "bundles", "list", "matrix", "matrices", "scalar", "series", "string", "strings"};
 
     gretl4py_trim(formula);
 
@@ -124,14 +122,15 @@ std::string extract_varname (std::string formula)
 //////////////////////////////////////////////////
 // module related tools
 //////////////////////////////////////////////////
-void gretl4py_init (void)
+void gretl4py_init(void)
 {
     //
     // module initialization (including libgretl initialization)
     //
     // check libgretl version
     if (libgretl_version() < LIBGRETL_MIN_VER)
-        throw std::runtime_error("gretl4py requires libgretl-1.0 version " + std::to_string(LIBGRETL_MIN_VER) + " or higher");
+        throw std::runtime_error("gretl4py requires libgretl-1.0 version " + std::to_string(LIBGRETL_MIN_VER) +
+                                 " or higher");
 
     // initialize libgretl
     libgretl_init();
@@ -142,8 +141,9 @@ void gretl4py_init (void)
     // libgretl path initialization
 #ifdef __APPLE__
     // use the bundled Open MPI launcher on macOS
-    if (const char *env = std::getenv("GRETL_MPIEXEC"); env && *env) {
-        if (std::strlen(env) >= sizeof libgretl_paths.mpiexec) throw std::runtime_error("GRETL_MPIEXEC path is too long");
+    if (const char* env = std::getenv("GRETL_MPIEXEC"); env && *env) {
+        if (std::strlen(env) >= sizeof libgretl_paths.mpiexec)
+            throw std::runtime_error("GRETL_MPIEXEC path is too long");
         std::strcpy(libgretl_paths.mpiexec, env);
     }
 #endif
@@ -154,9 +154,11 @@ void gretl4py_init (void)
     py::object start = pathlib.attr("Path").attr("cwd")();
     std::string start_dir = py::str(start);
 
-    if (int err = gretl_set_path_by_name("workdir", start_dir.c_str())) handle_gretl_error(err);
-    if (const char *env = std::getenv("GRETL_HOME"); env) {
-        if (int err = gretl_set_path_by_name("gretldir", env)) handle_gretl_error(err);
+    if (int err = gretl_set_path_by_name("workdir", start_dir.c_str()))
+        handle_gretl_error(err);
+    if (const char* env = std::getenv("GRETL_HOME"); env) {
+        if (int err = gretl_set_path_by_name("gretldir", env))
+            handle_gretl_error(err);
 
         std::filesystem::path dotdir_path = std::filesystem::path(std::string(env)) / "tmp";
 
@@ -164,7 +166,8 @@ void gretl4py_init (void)
         dotdir_path += std::filesystem::path::preferred_separator;
         const std::string dotdir = dotdir_path.string();
 
-        if (int err = gretl_set_path_by_name("dotdir", dotdir.c_str())) handle_gretl_error(err);
+        if (int err = gretl_set_path_by_name("dotdir", dotdir.c_str()))
+            handle_gretl_error(err);
 
         // we set up environment variable to for gretlmpi
 #ifdef _WIN32
@@ -175,10 +178,12 @@ void gretl4py_init (void)
     }
 
     // read and set GRETL_PLUGIN_PATH if available
-    if (const char *env = std::getenv("GRETL_PLUGIN_PATH"); env) set_gretl_plugin_path(env);
+    if (const char* env = std::getenv("GRETL_PLUGIN_PATH"); env)
+        set_gretl_plugin_path(env);
 
     // read and set GRETL4PY_VERBOSE if available
-    if (const char *env = std::getenv("GRETL4PY_VERBOSE"); env) gretl4py_verbose = std::atoi(env);
+    if (const char* env = std::getenv("GRETL4PY_VERBOSE"); env)
+        gretl4py_verbose = std::atoi(env);
 
     // force updating addons index
     if (int err = update_addons_index(global_printer.prn_ptr())) {
@@ -189,19 +194,21 @@ void gretl4py_init (void)
     // plotting initialization
     // Note: we copy gnuplot path to libgretl_paths to preserve it for subseqent calls to gretl_update_paths()
     GretlPlot::init_executor();
-    if (int err = gretl_set_path_by_name("gnuplot", GretlPlot::get_executor_path().c_str())) handle_gretl_error(err);
+    if (int err = gretl_set_path_by_name("gnuplot", GretlPlot::get_executor_path().c_str()))
+        handle_gretl_error(err);
 
     // verbose output
-    if (gretl4py_verbose) std::printf("libgretl initialized\n");
+    if (gretl4py_verbose)
+        std::printf("libgretl initialized\n");
 }
 
-void gretl4py_cleanup (void)
+void gretl4py_cleanup(void)
 {
     py::gil_scoped_acquire gil;
     int err = 0;
 
     // make sure all C++ objects are destroyed while libgretl still a lives
-    for (const auto &name : user_vars) {
+    for (const auto& name : user_vars) {
         err = user_var_delete_by_name(name.c_str(), nullptr);
         if (err) {
             std::cerr << "Failed to delete '" + name + "': ";
@@ -216,34 +223,35 @@ void gretl4py_cleanup (void)
 
     GretlPackage::clear_registry();
     libgretl_cleanup();
-    if (gretl4py_verbose) std::printf("libgretl cleaned up\n");
+    if (gretl4py_verbose)
+        std::printf("libgretl cleaned up\n");
 }
 
-GretlBundlePtr about (bool do_print)
+GretlBundlePtr about(bool do_print)
 {
-    static const std::unordered_set<std::string> lgretl_strings =
-    { "dotdir", "gnuplot", "gretldir", "seats", "tramo", "tramodir", "workdir", "x12a", "x12adir" };
+    static const std::unordered_set<std::string> lgretl_strings = {
+        "dotdir", "gnuplot", "gretldir", "seats", "tramo", "tramodir", "workdir", "x12a", "x12adir"};
     GretlBundlePtr gb_strings = std::make_shared<GretlBundle>();
     GretlBundlePtr res = std::make_shared<GretlBundle>();
     std::string mod_ver, lg_ver, py11_ver;
-    gretl_bundle *b = nullptr;
+    gretl_bundle* b = nullptr;
     int err = 0;
 
     b = get_sysinfo_bundle(&err);
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     GretlBundlePtr gb_sysinfo = std::make_shared<GretlBundle>(b);
 
     gretl_push_c_numeric_locale();
 
     mod_ver = std::string(GRETL4PY_VERSION).substr(0, 4);
-    py11_ver = std::to_string(PYBIND11_VERSION_MAJOR) + "." +
-        std::to_string(PYBIND11_VERSION_MINOR) + "." +
-        std::to_string(PYBIND11_VERSION_PATCH);
+    py11_ver = std::to_string(PYBIND11_VERSION_MAJOR) + "." + std::to_string(PYBIND11_VERSION_MINOR) + "." +
+               std::to_string(PYBIND11_VERSION_PATCH);
     lg_ver = std::to_string(libgretl_version());
 
     // Built-in strings
-    for (const auto &name : lgretl_strings) {
-        const char *value = get_built_in_string_by_name(name.c_str());
+    for (const auto& name : lgretl_strings) {
+        const char* value = get_built_in_string_by_name(name.c_str());
 
         gb_strings->set_element<std::string>(name, value ? std::string(value) : std::string{});
     }
@@ -256,19 +264,17 @@ GretlBundlePtr about (bool do_print)
     res->set_element<GretlBundlePtr>("built_in_strings", gb_strings);
 
     if (do_print || gretl4py_verbose) {
-        std::cout << gretl4py_logo()
-            << "\ngretl4py v" << mod_ver
-            << " [" << COMPILER_IDENT << "]\n"
-            << "\t+ pybind11     v" << py11_ver << '\n'
-            << "\t+ libgretl-1.0 v" << lg_ver << "\n"
-            << "\t+ gptranslate  v" << GretlPlot::get_executor_version() << "\n\n"
-            << "contact: marcin[at]gretlconference.org\n";
+        std::cout << gretl4py_logo() << "\ngretl4py v" << mod_ver << " [" << COMPILER_IDENT << "]\n"
+                  << "\t+ pybind11     v" << py11_ver << '\n'
+                  << "\t+ libgretl-1.0 v" << lg_ver << "\n"
+                  << "\t+ gptranslate  v" << GretlPlot::get_executor_version() << "\n\n"
+                  << "contact: marcin[at]gretlconference.org\n";
         std::cout << "\nlibgretl $sysinfo:\n";
         gb_sysinfo->print<void>();
         std::cout << "libgretl built-in strings:\n";
         gb_strings->print<void>();
         std::cout << "gretl_plugin_path = " << gretl_plugin_path() << '\n'
-            << "MPI launcher      = " << gretl_mpiexec() << "\n\n";
+                  << "MPI launcher      = " << gretl_mpiexec() << "\n\n";
     }
 
     gretl_pop_c_numeric_locale();
@@ -276,15 +282,17 @@ GretlBundlePtr about (bool do_print)
     return res;
 }
 
-void set_mpi_launcher (const std::filesystem::path &path)
+void set_mpi_launcher(const std::filesystem::path& path)
 {
     //
     // we allow a user to define mpiexec to use
     //
     const std::string path_str = path.string();
 
-    if (path_str.empty() || path_str.find('\0') != std::string::npos) throw std::invalid_argument("Invalid MPI launcher path");
-    if (path_str.size() >= sizeof libgretl_paths.mpiexec) throw std::runtime_error(path_str + " path is too long");
+    if (path_str.empty() || path_str.find('\0') != std::string::npos)
+        throw std::invalid_argument("Invalid MPI launcher path");
+    if (path_str.size() >= sizeof libgretl_paths.mpiexec)
+        throw std::runtime_error(path_str + " path is too long");
     const std::string current_gnuplot = gretl_gnuplot_path();
 
     // we set mpiexec and restore gnuplot
@@ -293,8 +301,10 @@ void set_mpi_launcher (const std::filesystem::path &path)
     const int err = gretl_update_paths(&libgretl_paths, OPT_NONE);
     const int err2 = gretl_set_path_by_name("gnuplot", current_gnuplot.c_str());
 
-    if (err) handle_gretl_error(err);
-    if (err2) handle_gretl_error(err2);
+    if (err)
+        handle_gretl_error(err);
+    if (err2)
+        handle_gretl_error(err2);
 }
 
 //////////////////////////////////////////////////
@@ -303,39 +313,43 @@ void set_mpi_launcher (const std::filesystem::path &path)
 //
 // GretlPrint class methods
 //
-GretlPrint::GretlPrint (PrnType prn_type) : prn_type_(prn_type)
+GretlPrint::GretlPrint(PrnType prn_type) : prn_type_(prn_type)
 {
     int err = 0;
 
     prn_ = gretl_print_new(this->prn_type_, &err);
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 }
 
-GretlPrint::~GretlPrint (void)
+GretlPrint::~GretlPrint(void)
 {
-    if (prn_ != nullptr) gretl_print_destroy(prn_);
+    if (prn_ != nullptr)
+        gretl_print_destroy(prn_);
 }
 
-PRN *GretlPrint::prn_ptr (void)
+PRN* GretlPrint::prn_ptr(void)
 {
     // at first we always reset a buffer
     if (prn_type_ == GRETL_PRINT_BUFFER) {
         const int err = gretl_print_reset_buffer(prn_);
 
-        if (err) handle_gretl_error(err);
+        if (err)
+            handle_gretl_error(err);
     }
 
     return prn_;
 }
 
-void GretlPrint::print (void)
+void GretlPrint::print(void)
 {
-    const char *buf = gretl_print_get_buffer(prn_);
+    const char* buf = gretl_print_get_buffer(prn_);
 
-    if (buf != nullptr && *buf != '\0') py::print(buf); //as of 2025-08-22 we don't print empty line
+    if (buf != nullptr && *buf != '\0')
+        py::print(buf); //as of 2025-08-22 we don't print empty line
 }
 
-const char *GretlPrint::get_buffer (void)
+const char* GretlPrint::get_buffer(void)
 {
     return gretl_print_get_buffer(prn_);
 }
@@ -343,24 +357,23 @@ const char *GretlPrint::get_buffer (void)
 //
 // TemporaryUserVar class methods
 //
-TemporaryUserVar::~TemporaryUserVar (void) noexcept
+TemporaryUserVar::~TemporaryUserVar(void) noexcept
 {
     // Unregister all temporary libgretl variables.
-    for (const auto &name : names) {
+    for (const auto& name : names) {
         const int err = user_var_delete_by_name(name.c_str(), nullptr);
 
         if (!err) {
             user_vars.erase(name);
         } else {
-            std::cerr << "Failed to delete temporary variable '"
-            << name << "': "
-            << errmsg_get_with_default(err) << std::endl;
+            std::cerr << "Failed to delete temporary variable '" << name << "': " << errmsg_get_with_default(err)
+                      << std::endl;
         }
     }
 }
 
-template<typename T>
-[[nodiscard]] std::string TemporaryUserVar::register_user_var (const T &obj)
+template <typename T>
+[[nodiscard]] std::string TemporaryUserVar::register_user_var(const T& obj)
 {
     //
     // Generate a temporary name for an object registered in libgretl.
@@ -373,15 +386,15 @@ template<typename T>
     thread_local std::mt19937_64 gen(std::random_device{}());
     thread_local std::uniform_int_distribution<uint64_t> dist;
 
-    ss << "_tmpgretl4pyuv_" << std::hex << std::setw(16)
-    << std::setfill('0') << dist(gen);
+    ss << "_tmpgretl4pyuv_" << std::hex << std::setw(16) << std::setfill('0') << dist(gen);
     std::string tmp_var_name = ss.str();
 
     if constexpr (std::is_same_v<T, GretlMatrix>) {
         // Register the existing matrix without copying its data.
         gretl_temporary_user_var_ptr uv(alt_user_var_add(tmp_var_name.c_str(), GRETL_TYPE_MATRIX, obj.get_ptr()));
 
-        if (!uv) handle_gretl_error(E_ALLOC);
+        if (!uv)
+            handle_gretl_error(E_ALLOC);
         borrowed_.push_back(std::move(uv));
     } else {
         genr<T>(tmp_var_name, obj);
@@ -398,36 +411,42 @@ template std::string TemporaryUserVar::register_user_var<py::list>(const py::lis
 // functions
 //////////////////////////////////////////////////
 template <GretlCmdIndex CI, typename T>
-gretlopt unpack_kwargs_command (T &dataset, const py::kwargs &kwargs, GretlPlot *plotter)
+gretlopt unpack_kwargs_command(T& dataset, const py::kwargs& kwargs, GretlPlot* plotter)
 {
     //
     // unpack kwargs for libgretl's command interfaces
     // note: for tests, there is dedicated unpack_kwargs_test()
     // important: if dataset is not required, please call with 'std::nullptr_t dataset = nullptr;'!!!
     //
-    static_assert(std::is_same_v<T, GretlDatasetPtr> || std::is_same_v<T, std::nullptr_t>, "dataset must be GretlDatasetPtr or std::nullptr_t");
+    static_assert(std::is_same_v<T, GretlDatasetPtr> || std::is_same_v<T, std::nullptr_t>,
+                  "dataset must be GretlDatasetPtr or std::nullptr_t");
     gretlopt opt = OPT_NONE;
 
     // remove non-persistent option parameters left by previous calls
     clear_stored_options_for_command(CI);
 
     if (py::len(kwargs) > 0) {
-        for (auto &item : kwargs) {
-            if (!is_pystr(item.first)) throw std::invalid_argument("option key must be a string");
-            const std::string &key = item.first.cast<std::string>();
+        for (auto& item : kwargs) {
+            if (!is_pystr(item.first))
+                throw std::invalid_argument("option key must be a string");
+            const std::string& key = item.first.cast<std::string>();
 
             // commands special (including banned options)
             if constexpr (CI == GNUPLOT || CI == SCATTERS || CI == BXPLOT) {
                 // matrix-based plots are handled separately by gretl.plot()
-                if (key == "matrix") throw std::invalid_argument("for matrix-based plots, use gretl.Matrix.plot() instead");
+                if (key == "matrix")
+                    throw std::invalid_argument("for matrix-based plots, use gretl.Matrix.plot() instead");
             }
             if constexpr (CI == GNUPLOT) {
-                if (key == "input") throw std::invalid_argument("for gnuplot script-based plots, use gretl.plot() instead");
-                if (key == "inbuf") throw std::invalid_argument("option '--" + key + "' is not supported");
+                if (key == "input")
+                    throw std::invalid_argument("for gnuplot script-based plots, use gretl.plot() instead");
+                if (key == "inbuf")
+                    throw std::invalid_argument("option '--" + key + "' is not supported");
             }
             if constexpr (cmd_plot_opt_ok(CI)) {
                 if (key == "plot" && is_pystr(item.second) && item.second.cast<std::string>() == "display") {
-                    if (!plotter) throw std::logic_error("no plotter available");
+                    if (!plotter)
+                        throw std::logic_error("no plotter available");
                     gretl_valid_long_opt(opt, CI, key, py::handle(), plotter->filename().c_str());
                     continue;
                 }
@@ -443,7 +462,8 @@ gretlopt unpack_kwargs_command (T &dataset, const py::kwargs &kwargs, GretlPlot 
 
             // the output option is handled separately for graphical commands
             if constexpr (cmd_output_opt_ok(CI)) {
-                if (key == "output" && plotter) continue;
+                if (key == "output" && plotter)
+                    continue;
             }
 
             // finally, we evaluate options
@@ -453,7 +473,8 @@ gretlopt unpack_kwargs_command (T &dataset, const py::kwargs &kwargs, GretlPlot 
 
     // if no dataset was supplied, use the default dataset
     if constexpr (std::is_same_v<T, GretlDatasetPtr>) {
-        if (!dataset) dataset = GretlDataset::default_dataset();
+        if (!dataset)
+            dataset = GretlDataset::default_dataset();
     }
 
     // configure output for graphical commands
@@ -461,9 +482,7 @@ gretlopt unpack_kwargs_command (T &dataset, const py::kwargs &kwargs, GretlPlot 
         if (plotter) {
             // Check whether the output is a native graphical format.
             static const std::unordered_set<std::string> formats = {
-                ".eps", ".pdf", ".png", ".emf", ".html",
-                ".svg", ".fig", ".tex", ".tikz"
-            };
+                ".eps", ".pdf", ".png", ".emf", ".html", ".svg", ".fig", ".tex", ".tikz"};
 
             // By default, display the graph.
             const std::string filename = kwargs.contains("output") ? kwargs["output"].cast<std::string>() : "display";
@@ -478,7 +497,8 @@ gretlopt unpack_kwargs_command (T &dataset, const py::kwargs &kwargs, GretlPlot 
                 // Preserve output files that are not native graphical formats.
                 const std::string ext = std::filesystem::path(filename).extension().string();
 
-                if (formats.find(ext) == formats.end()) plotter->store(filename);
+                if (formats.find(ext) == formats.end())
+                    plotter->store(filename);
             }
         }
     }
@@ -506,7 +526,7 @@ template gretlopt unpack_kwargs_command<XCORRGM, std::nullptr_t>(std::nullptr_t&
 template gretlopt unpack_kwargs_command<XTAB, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);
 template gretlopt unpack_kwargs_command<FREQ, std::nullptr_t>(std::nullptr_t&, const py::kwargs&, GretlPlot*);
 
-void do_set (const std::string &key, const std::string &value, const py::kwargs &kwargs)
+void do_set(const std::string& key, const std::string& value, const py::kwargs& kwargs)
 {
     //
     // interface to libgretl's set
@@ -518,25 +538,31 @@ void do_set (const std::string &key, const std::string &value, const py::kwargs 
     gretlopt opt = unpack_kwargs_command<SET>(dataset, kwargs);
 
     // we do the job
-    err = execute_set(key.empty() ? nullptr : key.c_str(), value.empty() ? nullptr : value.c_str(),
-                      dataset ? dataset->dset : nullptr, opt, global_printer.prn_ptr());
+    err = execute_set(key.empty() ? nullptr : key.c_str(),
+                      value.empty() ? nullptr : value.c_str(),
+                      dataset ? dataset->dset : nullptr,
+                      opt,
+                      global_printer.prn_ptr());
     global_printer.print();
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 }
 
 // T = { std::string ; py::list }
 template <typename T>
-py::object do_gretl_summary (const T &varlist, const py::kwargs &kwargs)
+py::object do_gretl_summary(const T& varlist, const py::kwargs& kwargs)
 {
     //
     // interface to libgretl's 'summary' command
     //
     // here we deal with --matrix=matrix case
     if (kwargs.contains("matrix")) {
-        if (!varlist.empty()) throw std::invalid_argument("varlist and matrix cannot be specified together");
+        if (!varlist.empty())
+            throw std::invalid_argument("varlist and matrix cannot be specified together");
         auto obj = kwargs["matrix"];
 
-        if (!is_pygretlmatrix(obj)) throw std::invalid_argument("matrix must be a gretl.Matrix instance");
+        if (!is_pygretlmatrix(obj))
+            throw std::invalid_argument("matrix must be a gretl.Matrix instance");
         auto mat = obj.cast<GretlMatrixPtr>();
         auto kwargs_copy = copy_dict_or_kwargs<py::kwargs>(kwargs);
 
@@ -546,7 +572,8 @@ py::object do_gretl_summary (const T &varlist, const py::kwargs &kwargs)
 
     auto dataset = GretlDataset::default_dataset();
 
-    if (!dataset) handle_gretl_error(E_NODATA);
+    if (!dataset)
+        handle_gretl_error(E_NODATA);
 
     return dataset->summary(varlist, kwargs);
 }
@@ -555,7 +582,7 @@ template py::object do_gretl_summary<py::list>(const py::list&, const py::kwargs
 
 // T = { GretlDataset ; void }
 template <typename T>
-void do_gretl_print (const std::string &varlist, const py::kwargs &kwargs)
+void do_gretl_print(const std::string& varlist, const py::kwargs& kwargs)
 {
     //
     // this function mimics libgretl's 'print' command
@@ -594,27 +621,31 @@ void do_gretl_print (const std::string &varlist, const py::kwargs &kwargs)
         varlist_ptr = make_varlist();
     } else {
         // we look for variables in dataset _only_ if there is no uservar
-        if (get_user_var_by_name(varlist.c_str()) == nullptr && dataset) varlist_ptr = make_varlist();
+        if (get_user_var_by_name(varlist.c_str()) == nullptr && dataset)
+            varlist_ptr = make_varlist();
     }
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // based on 'interact.c' (but we don't allow for string literals)
     if (opt & OPT_L) {
-        err = printdata(nullptr, varlist.c_str(), dataset ? dataset->dset : nullptr,
-                        OPT_NONE, global_printer.prn_ptr());
+        err =
+            printdata(nullptr, varlist.c_str(), dataset ? dataset->dset : nullptr, OPT_NONE, global_printer.prn_ptr());
     } else {
-        err = printdata(varlist_ptr.get(), varlist_ptr ? nullptr : varlist.c_str(),
-                        dataset ? dataset->dset : nullptr, opt,
+        err = printdata(varlist_ptr.get(),
+                        varlist_ptr ? nullptr : varlist.c_str(),
+                        dataset ? dataset->dset : nullptr,
+                        opt,
                         global_printer.prn_ptr());
     }
     global_printer.print();
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 }
 template void do_gretl_print<void>(const std::string&, const py::kwargs&);
 template void do_gretl_print<GretlDataset>(const std::string&, const py::kwargs&);
 
-double do_gretl_get_pvalue (const std::string &dist, double value,
-                            const py::array_t<double> &params)
+double do_gretl_get_pvalue(const std::string& dist, double value, const py::array_t<double>& params)
 {
     //
     // An interface to libgretl's gretl_get_pvalue
@@ -622,7 +653,7 @@ double do_gretl_get_pvalue (const std::string &dist, double value,
     return gretl_get_pvalue_critval_pdf_cdf<GretlFunIndex::F_PVAL>(dist.substr(0, 1), value, params);
 }
 
-void do_gretl_varlist (const py::kwargs &kwargs)
+void do_gretl_varlist(const py::kwargs& kwargs)
 {
     //
     // function mimics libgretl's 'varlist' command
@@ -639,13 +670,14 @@ void do_gretl_varlist (const py::kwargs &kwargs)
     } else if (opt & OPT_A) {
         list_ok_dollar_vars(dataset ? dataset->dset : nullptr, global_printer.prn_ptr());
     } else {
-        if (!dataset) handle_gretl_error(E_NODATA);
+        if (!dataset)
+            handle_gretl_error(E_NODATA);
         list_series(dataset->dset, opt, global_printer.prn_ptr());
     }
     global_printer.print();
 }
 
-py::object do_gretl_include (const std::string &filename)
+py::object do_gretl_include(const std::string& filename)
 {
     //
     // this function mimics libgretl's 'include' command
@@ -654,8 +686,8 @@ py::object do_gretl_include (const std::string &filename)
     std::filesystem::path file_path(filename);
     std::string basename = file_path.stem().string();
     std::string suffix = (file_path.extension() == ".gfn" || file_path.extension() == ".zip")
-                        ? file_path.extension().string()
-                        : ""; // we check if we deal with suffix-ed string or just basename
+                             ? file_path.extension().string()
+                             : ""; // we check if we deal with suffix-ed string or just basename
 
     // we load the package
     auto pkg = GretlPackage::load_package(basename, suffix);
@@ -669,14 +701,12 @@ py::object do_gretl_include (const std::string &filename)
 
     // for each function, attach a Python callable:
     // pkg.fname = lambda **kwargs: ::_function_exec(fname, **kwargs)
-    for (const py::handle &py_fname : func_list) {
+    for (const py::handle& py_fname : func_list) {
         py::str fname = py::str(py_fname);
 
         // create a wrapper bound to this function name and obj
-        py::object wrapper = py::cpp_function ([obj, fname](const py::args &args, const py::kwargs &kwargs) -> py::object
-            {
-                return obj.attr("_function_exec")(fname, *args, **kwargs);
-            });
+        py::object wrapper = py::cpp_function([obj, fname](const py::args& args, const py::kwargs& kwargs) -> py::object
+                                              { return obj.attr("_function_exec")(fname, *args, **kwargs); });
 
         // set it as an attribute on the object
         gretl_mod.attr(fname) = wrapper;
@@ -685,20 +715,20 @@ py::object do_gretl_include (const std::string &filename)
     return obj;
 }
 
-void do_gretl_pkg (const std::string &action, const std::string &pkgname, const py::kwargs &kwargs)
+void do_gretl_pkg(const std::string& action, const std::string& pkgname, const py::kwargs& kwargs)
 {
     //
     // function which mimics libgretl's 'pkg' command
     // Note: as for now we support only basic operations
     //
-    auto gretl_package_check_dependencies = [](const std::filesystem::path &localfile) -> int
+    auto gretl_package_check_dependencies = [](const std::filesystem::path& localfile) -> int
     {
         //
         // based on code in 'interact.c'
         // note: localfile is a full path to already installed package (gfn or zip)
         //
         strings_array_ptr depends(nullptr, StringsArrayDeleter{});
-        std::filesystem::path gfnname;                              // full path to .gfn
+        std::filesystem::path gfnname; // full path to .gfn
         int ndeps = 0, err = 0;
 
         // map zip -> gfn
@@ -707,7 +737,7 @@ void do_gretl_pkg (const std::string &action, const std::string &pkgname, const 
         } else {
             gfnname = localfile;
         }
-        char **raw_ptr = package_peek_dependencies(gfnname.string().c_str(), &ndeps);
+        char** raw_ptr = package_peek_dependencies(gfnname.string().c_str(), &ndeps);
         if (raw_ptr) {
             depends.get_deleter().nstrs = ndeps;
             depends.reset(raw_ptr);
@@ -715,9 +745,10 @@ void do_gretl_pkg (const std::string &action, const std::string &pkgname, const 
 
         // we do the job (install dependencies)
         if (depends) {
-            for (int i=0; i<ndeps && !err; ++i) {
+            for (int i = 0; i < ndeps && !err; ++i) {
                 gretl_gchar_ptr dependency_path(gretl_function_package_get_path(depends.get()[i], PKG_ALL));
-                if (!dependency_path) do_gretl_pkg("install", std::string(depends.get()[i]), py::dict());
+                if (!dependency_path)
+                    do_gretl_pkg("install", std::string(depends.get()[i]), py::dict());
             }
         }
 
@@ -732,12 +763,14 @@ void do_gretl_pkg (const std::string &action, const std::string &pkgname, const 
     auto opt = unpack_kwargs_command<PKG>(fake_dataset, kwargs);
 
     err = incompatible_options(opt, static_cast<gretlopt>(OPT_L | OPT_S));
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // we allow only .zip or .gfn (lowercase!!!)
     std::string suffix = pkgname_as_path.extension().string();
 
-    if (!suffix.empty() && suffix != ".zip" && suffix != ".gfn") throw std::invalid_argument("unsupported file type: " + suffix);
+    if (!suffix.empty() && suffix != ".zip" && suffix != ".gfn")
+        throw std::invalid_argument("unsupported file type: " + suffix);
 
     // we do the job
     if (action == "install") {
@@ -763,7 +796,8 @@ void do_gretl_pkg (const std::string &action, const std::string &pkgname, const 
                 pkgname_remote = pkgname;
             } else {
                 pkgname_remote_c.reset(retrieve_remote_pkg_filename(pkgname.c_str(), &err));
-                if (err) handle_gretl_error(err);
+                if (err)
+                    handle_gretl_error(err);
                 pkgname_remote = pkgname_remote_c.get();
             }
             localfile = functions_dir / pkgname_remote;
@@ -777,23 +811,27 @@ void do_gretl_pkg (const std::string &action, const std::string &pkgname, const 
             err = retrieve_remote_function_package(pkgname_remote.c_str(), localfile.string().c_str(), staging);
             if (err && try_gfn) {
                 // we try .gfn if .zip does not exist
-                pkgname_remote.replace(pkgname_remote.size()-3, 3, "gfn");
+                pkgname_remote.replace(pkgname_remote.size() - 3, 3, "gfn");
                 err = retrieve_remote_function_package(pkgname_remote.c_str(), localfile.string().c_str(), staging);
             }
         }
-        if (err) handle_gretl_error(err);
+        if (err)
+            handle_gretl_error(err);
 
         // special handling of .zip-s
         if (localfile.extension() == ".zip") {
             err = gretl_unzip_into(localfile.string().c_str(), functions_dir.string().c_str());
-            if (err) handle_gretl_error(err);
+            if (err)
+                handle_gretl_error(err);
             err = gretl_remove(localfile.string().c_str());
-            if (err) handle_gretl_error(err);
+            if (err)
+                handle_gretl_error(err);
         }
 
         // we install dependencies
         err = gretl_package_check_dependencies(localfile);
-        if (err) handle_gretl_error(err);
+        if (err)
+            handle_gretl_error(err);
 
         py::print("package installed successfully:", local ? pkgname_as_path.filename().string() : pkgname);
     } else if (action == "query") {
@@ -806,20 +844,22 @@ void do_gretl_pkg (const std::string &action, const std::string &pkgname, const 
 
 //T == { std::filesystem::path (if script is a path to file (i.e. we do want to 'run' it)) ; std::string }
 template <typename T>
-void gretl_hansl_execute (const T &script)
+void gretl_hansl_execute(const T& script)
 {
     //
     // function which executes hansl code
     //
     if constexpr (std::is_same_v<T, std::filesystem::path>) {
-        if (!std::filesystem::exists(script) || !std::filesystem::is_regular_file(script)) handle_gretl_error(E_FOPEN, script.string());
+        if (!std::filesystem::exists(script) || !std::filesystem::is_regular_file(script))
+            handle_gretl_error(E_FOPEN, script.string());
     } else if constexpr (!std::is_same_v<T, std::string>) {
         static_assert(always_false<T>, "gretl_hansl_execute(): unknown type");
     }
-    GretlPlot::init_queue();                            // Initialize the plot queue before executing hansl.
+    GretlPlot::init_queue(); // Initialize the plot queue before executing hansl.
     const int err = gretl_execute_script<T>(script);
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // Execute all generated Matplotlib scripts after hansl finishes.
     GretlPlot::drain_queue();
@@ -828,18 +868,20 @@ template void gretl_hansl_execute<std::filesystem::path>(const std::filesystem::
 template void gretl_hansl_execute<std::string>(const std::string&);
 
 template <GretlFunIndex FI>
-double gretl_get_pvalue_critval_pdf_cdf (const std::string &dist, double value, const py::object &param)
+double gretl_get_pvalue_critval_pdf_cdf(const std::string& dist, double value, const py::object& param)
 {
     //
     // general interface to selected libgretl functions from pvalues.c
     //
     // we check if we got one char
-    if (dist.size() != 1) throw std::invalid_argument("'dist' takes just one character");
+    if (dist.size() != 1)
+        throw std::invalid_argument("'dist' takes just one character");
 
     // we look for distribution code (for "t", "z", etc.)
     const int dist_code = dist_code_from_string(dist.c_str());
 
-    if (dist_code == static_cast<int>(D_NONE)) throw std::invalid_argument("unknown distribution code: '" + dist + "'");
+    if (dist_code == static_cast<int>(D_NONE))
+        throw std::invalid_argument("unknown distribution code: '" + dist + "'");
 
     // Keep an owned, contiguous parameter buffer until the libgretl call
     // returns. In particular, a converted NumPy array may be temporary.
@@ -852,13 +894,16 @@ double gretl_get_pvalue_critval_pdf_cdf (const std::string &dist, double value, 
 
         if (src.ndim() == 0 || src.ndim() > 2 || (src.ndim() == 2 && (std::min)(src.shape(0), src.shape(1)) > 1))
             throw std::invalid_argument("params must be a vector");
-        if (src.dtype().kind() == 'c') throw std::invalid_argument("params must be real");
+        if (src.dtype().kind() == 'c')
+            throw std::invalid_argument("params must be real");
 
         using ContiguousParams = py::array_t<double, py::array::c_style | py::array::forcecast>;
         auto arr = ContiguousParams::ensure(src);
 
-        if (!arr) throw std::invalid_argument("params must be numeric");
-        if (arr.size() > 0) params_vec.assign(arr.data(), arr.data() + arr.size());
+        if (!arr)
+            throw std::invalid_argument("params must be numeric");
+        if (arr.size() > 0)
+            params_vec.assign(arr.data(), arr.data() + arr.size());
     } else if (is_pynumeric(param)) {
         params_vec.push_back(py::cast<double>(param));
     } else if (is_pysequence(param)) {
@@ -898,16 +943,18 @@ double gretl_get_pvalue_critval_pdf_cdf (const std::string &dist, double value, 
             break;
     }
     if (params_vec.size() < required)
-        throw std::invalid_argument("distribution '" + dist + "' requires at least " +
-                                    std::to_string(required) + " parameter(s)");
+        throw std::invalid_argument("distribution '" + dist + "' requires at least " + std::to_string(required) +
+                                    " parameter(s)");
     if constexpr (FI == GretlFunIndex::F_CDF) {
-        if (dist_code == D_BINORM && params_vec.size() != 2) handle_gretl_error(E_ARGS);
+        if (dist_code == D_BINORM && params_vec.size() != 2)
+            handle_gretl_error(E_ARGS);
     }
 
     // Some libgretl routines also record unused parameter slots (pvalue).
     // Supply enough initialized storage even for zero-parameter distributions.
-    if (params_vec.size() < 3) params_vec.resize(3, 0.0);
-    const double *params_ptr = params_vec.data();
+    if (params_vec.size() < 3)
+        params_vec.resize(3, 0.0);
+    const double* params_ptr = params_vec.data();
 
     // actual work
     if constexpr (FI == GretlFunIndex::F_PVAL) {
@@ -929,7 +976,7 @@ double gretl_get_pvalue_critval_pdf_cdf (const std::string &dist, double value, 
 
 // T = { GretlMatrixPtr ; std::string ; py::sequence }
 template <GretlFunIndex FI, typename T>
-GretlMatrixPtr matrix_functions_wrapper (const std::string &dist, const T &src, const py::object &param)
+GretlMatrixPtr matrix_functions_wrapper(const std::string& dist, const T& src, const py::object& param)
 {
     //
     // this is a wrapper for matrix operations for certain libgretl functions
@@ -957,17 +1004,20 @@ GretlMatrixPtr matrix_functions_wrapper (const std::string &dist, const T &src, 
 
     // handle type T
     if constexpr (std::is_same_v<T, GretlMatrixPtr>) {
-        if (src->is_complex()) throw std::invalid_argument("given matrix is complex, should be real");
+        if (src->is_complex())
+            throw std::invalid_argument("given matrix is complex, should be real");
         src_mat = src;
     } else if constexpr (std::is_same_v<T, std::string>) {
         auto dataset = GretlDataset::default_dataset();
 
-        if (!dataset) handle_gretl_error(E_DATA);
+        if (!dataset)
+            handle_gretl_error(E_DATA);
         src_mat = dataset->get_series(src);
     } else if constexpr (std::is_same_v<T, py::sequence>) {
         src_mat = std::make_shared<GretlMatrix>(src);
-        if (src_mat->is_complex()) throw std::invalid_argument("given matrix is complex, should be real");
-    }  else {
+        if (src_mat->is_complex())
+            throw std::invalid_argument("given matrix is complex, should be real");
+    } else {
         static_assert(always_false<T>, "matrix_functions_wrapper(): unsupported type T");
     }
 
@@ -977,49 +1027,81 @@ GretlMatrixPtr matrix_functions_wrapper (const std::string &dist, const T &src, 
 
     // allocate result array and fill it with numbers
     res = GretlMatrix::zeros(rows, cols);
-    for (int i=0; i<rows; ++i) {
-        for (int j=0; j<cols; ++j) {
+    for (int i = 0; i < rows; ++i) {
+        for (int j = 0; j < cols; ++j) {
             res->set_element(i, j, F(py::cast<double>(src_mat->get_element(i, j))));
         }
     }
 
     return res;
 }
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_PDF, GretlMatrixPtr>(const std::string&, const GretlMatrixPtr&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_CDF, GretlMatrixPtr>(const std::string&, const GretlMatrixPtr&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_PVAL, GretlMatrixPtr>(const std::string&, const GretlMatrixPtr&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_CRIT, GretlMatrixPtr>(const std::string&, const GretlMatrixPtr&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_INVCDF, GretlMatrixPtr>(const std::string&, const GretlMatrixPtr&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_PDF, std::string>(const std::string&, const std::string&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_CDF, std::string>(const std::string&, const std::string&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_PVAL, std::string>(const std::string&, const std::string&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_CRIT, std::string>(const std::string&, const std::string&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_INVCDF, std::string>(const std::string&, const std::string&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_PDF, py::sequence>(const std::string&, const py::sequence&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_CDF, py::sequence>(const std::string&, const py::sequence&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_PVAL, py::sequence>(const std::string&, const py::sequence&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_CRIT, py::sequence>(const std::string&, const py::sequence&, const py::object&);
-template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_INVCDF, py::sequence>(const std::string&, const py::sequence&, const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_PDF, GretlMatrixPtr>(const std::string&,
+                                                                                       const GretlMatrixPtr&,
+                                                                                       const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_CDF, GretlMatrixPtr>(const std::string&,
+                                                                                       const GretlMatrixPtr&,
+                                                                                       const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_PVAL, GretlMatrixPtr>(const std::string&,
+                                                                                        const GretlMatrixPtr&,
+                                                                                        const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_CRIT, GretlMatrixPtr>(const std::string&,
+                                                                                        const GretlMatrixPtr&,
+                                                                                        const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_INVCDF, GretlMatrixPtr>(const std::string&,
+                                                                                          const GretlMatrixPtr&,
+                                                                                          const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_PDF, std::string>(const std::string&,
+                                                                                    const std::string&,
+                                                                                    const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_CDF, std::string>(const std::string&,
+                                                                                    const std::string&,
+                                                                                    const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_PVAL, std::string>(const std::string&,
+                                                                                     const std::string&,
+                                                                                     const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_CRIT, std::string>(const std::string&,
+                                                                                     const std::string&,
+                                                                                     const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_INVCDF, std::string>(const std::string&,
+                                                                                       const std::string&,
+                                                                                       const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_PDF, py::sequence>(const std::string&,
+                                                                                     const py::sequence&,
+                                                                                     const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_CDF, py::sequence>(const std::string&,
+                                                                                     const py::sequence&,
+                                                                                     const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_PVAL, py::sequence>(const std::string&,
+                                                                                      const py::sequence&,
+                                                                                      const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_CRIT, py::sequence>(const std::string&,
+                                                                                      const py::sequence&,
+                                                                                      const py::object&);
+template GretlMatrixPtr matrix_functions_wrapper<GretlFunIndex::F_INVCDF, py::sequence>(const std::string&,
+                                                                                        const py::sequence&,
+                                                                                        const py::object&);
 
 template <GretlFunIndex FI>
-GretlMatrixPtr matrix_cov_corr (const py::array &X, int dfcorr)
+GretlMatrixPtr matrix_cov_corr(const py::array& X, int dfcorr)
 {
     //
     // here we perform matrix-based covariance/correlation analysis
     // this is an interface to gretl_covariance_matrix()
     //
-    gretl_matrix_ptr mat{nullptr};      // gretl matrix we pass to libgretl
+    gretl_matrix_ptr mat{nullptr}; // gretl matrix we pass to libgretl
     gretl_matrix_ptr res{nullptr};
     NumPyArrayView arr_view;
     int err = 0;
 
     // we extract X matrix
     NumPyArray_extract(X, arr_view);
-    if (arr_view.cols < 2) handle_gretl_error(E_TOOFEW);
+    if (arr_view.cols < 2)
+        handle_gretl_error(E_TOOFEW);
 
     // we fill-up 'mat'
     mat.reset(gretl_matrix_alloc(arr_view.rows, arr_view.cols));
-    if (!mat) handle_gretl_error(E_ALLOC);
+    if (!mat)
+        handle_gretl_error(E_ALLOC);
     NumPyArray_to_gretl_storage<gretl_matrix>(arr_view, mat.get());
 
     // we do the job
@@ -1028,9 +1110,11 @@ GretlMatrixPtr matrix_cov_corr (const py::array &X, int dfcorr)
     } else if constexpr (FI == GretlFunIndex::F_MCORR) {
         res.reset(gretl_covariance_matrix(mat.get(), 1, 1, &err));
     } else {
-        static_assert(always_false<std::integral_constant<GretlFunIndex, FI>>, "matrix_cov_corr: unknown GretlFunIndex value");
+        static_assert(always_false<std::integral_constant<GretlFunIndex, FI>>,
+                      "matrix_cov_corr: unknown GretlFunIndex value");
     }
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     return std::make_shared<GretlMatrix>(res.release(), false);
 }
@@ -1038,7 +1122,7 @@ template GretlMatrixPtr matrix_cov_corr<GretlFunIndex::F_MCOV>(const py::array&,
 template GretlMatrixPtr matrix_cov_corr<GretlFunIndex::F_MCORR>(const py::array&, int);
 
 template <GretlFunIndex FI>
-GretlMatrixPtr matrix_cov_corr (const GretlMatrixPtr &X, int dfcorr)
+GretlMatrixPtr matrix_cov_corr(const GretlMatrixPtr& X, int dfcorr)
 {
     //
     // here we perform matrix-based covariance/correlation analysis
@@ -1053,16 +1137,18 @@ GretlMatrixPtr matrix_cov_corr (const GretlMatrixPtr &X, int dfcorr)
     } else if constexpr (FI == GretlFunIndex::F_MCORR) {
         mat.reset(gretl_covariance_matrix(X->get_ptr(), 1, 1, &err));
     } else {
-        static_assert(always_false<std::integral_constant<GretlFunIndex, FI>>, "matrix_cov_corr: unknown GretlFunIndex value");
+        static_assert(always_false<std::integral_constant<GretlFunIndex, FI>>,
+                      "matrix_cov_corr: unknown GretlFunIndex value");
     }
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     return std::make_shared<GretlMatrix>(mat.release(), false);
 }
 template GretlMatrixPtr matrix_cov_corr<GretlFunIndex::F_MCOV>(const GretlMatrixPtr&, int);
 template GretlMatrixPtr matrix_cov_corr<GretlFunIndex::F_MCORR>(const GretlMatrixPtr&, int);
 
-void do_gretl_delete_variables (const std::string &varname, const py::kwargs &kwargs, bool print)
+void do_gretl_delete_variables(const std::string& varname, const py::kwargs& kwargs, bool print)
 {
     //
     // function mimics libgretl's 'delete' command
@@ -1070,57 +1156,70 @@ void do_gretl_delete_variables (const std::string &varname, const py::kwargs &kw
     //
     GretlDatasetPtr dataset = nullptr;
     gretl_list_ptr var_list{nullptr};
-    std::string type_to_delete = "";    // type for bulk deletion
-    std::vector<std::string> to_erase;  // variables to be erased after bulk deletion
+    std::string type_to_delete = "";   // type for bulk deletion
+    std::vector<std::string> to_erase; // variables to be erased after bulk deletion
     gretlopt opt = OPT_NONE;
     int renumber = 0;
     int err = 0;
 
     // we check if we don't deal with a package
-    if (!varname.empty() && GretlPackage::package_loaded(varname)) throw std::invalid_argument("in gretl4py, the 'delete' function does not work with packages");
+    if (!varname.empty() && GretlPackage::package_loaded(varname))
+        throw std::invalid_argument("in gretl4py, the 'delete' function does not work with packages");
 
     if (py::len(kwargs) > 0) {
         opt = unpack_kwargs_command<DELEET>(dataset, kwargs);
-        if (kwargs.contains("type")) type_to_delete = kwargs["type"].cast<std::string>();
+        if (kwargs.contains("type"))
+            type_to_delete = kwargs["type"].cast<std::string>();
     } else {
         // if we don't have kwargs, we must assign GD manually
         dataset = GretlDataset::default_dataset();
     }
 
     // we correctly deal with no arguments passed
-    if (varname.empty() && !(opt & OPT_T)) handle_gretl_error(E_ARGS);
+    if (varname.empty() && !(opt & OPT_T))
+        handle_gretl_error(E_ARGS);
 
     // we look for variables in GD _only_ if there is no uservar
     const bool is_uservar = !varname.empty() && get_user_var_by_name(varname.c_str()) != nullptr;
-    if (!varname.empty() && !is_uservar && dataset) var_list = dataset->gretllist(varname);
-    DATASET *dset = dataset ? dataset->dset : nullptr;
+    if (!varname.empty() && !is_uservar && dataset)
+        var_list = dataset->gretllist(varname);
+    DATASET* dset = dataset ? dataset->dset : nullptr;
 
     // we do the job
     if (opt & OPT_T) {
-        for (const auto &name : user_vars) {
-            if (!err && (gretl_type_get_name(user_var_get_type_by_name(name.c_str())) == type_to_delete)) to_erase.push_back(name);
+        for (const auto& name : user_vars) {
+            if (!err && (gretl_type_get_name(user_var_get_type_by_name(name.c_str())) == type_to_delete))
+                to_erase.push_back(name);
         }
         err = gretl_delete_variables(nullptr, nullptr, opt, dset, nullptr, global_printer.prn_ptr());
     } else {
-        if (!var_list && !dataset && !is_uservar) throw std::invalid_argument("'" + varname + "': series does not exist");
-        err = gretl_delete_variables(var_list.get(), var_list ? nullptr : varname.c_str(), opt, dset,
-                                     var_list ? &renumber : nullptr, global_printer.prn_ptr());
+        if (!var_list && !dataset && !is_uservar)
+            throw std::invalid_argument("'" + varname + "': series does not exist");
+        err = gretl_delete_variables(var_list.get(),
+                                     var_list ? nullptr : varname.c_str(),
+                                     opt,
+                                     dset,
+                                     var_list ? &renumber : nullptr,
+                                     global_printer.prn_ptr());
     }
-    if (print) global_printer.print();
-    if (err) handle_gretl_error(err);
+    if (print)
+        global_printer.print();
+    if (err)
+        handle_gretl_error(err);
 
     // finally we erase uservar from registry
     if (opt & OPT_T) {
-        for (const auto &name : to_erase) {
+        for (const auto& name : to_erase) {
             user_vars.erase(name);
         }
     } else {
-        if (user_vars.find(varname) != user_vars.end()) user_vars.erase(varname);
+        if (user_vars.find(varname) != user_vars.end())
+            user_vars.erase(varname);
     }
 }
 
 template <GretlObjType OBJ_TYPE>
-py::object do_get_accessor (const std::string &name, GretlDatasetPtr dataset, void *model)
+py::object do_get_accessor(const std::string& name, GretlDatasetPtr dataset, void* model)
 {
     //
     // here we get accessor in the context of OBJ_TYPE, dataset, and model
@@ -1128,7 +1227,8 @@ py::object do_get_accessor (const std::string &name, GretlDatasetPtr dataset, vo
     int err = 0;
     auto res = gretl_generate_gretl_object(name.c_str(), err, OBJ_TYPE, dataset ? dataset->dset : nullptr, model);
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     return variant_to_pyobject(std::move(*res));
 }
@@ -1139,7 +1239,7 @@ template py::object do_get_accessor<GRETL_OBJ_VAR>(const std::string&, GretlData
 template py::object do_get_accessor<GRETL_OBJ_SYS>(const std::string&, GretlDatasetPtr, void*);
 
 // general interface to gretl's 'genr' command
-void genr (const std::string &formula, GretlDatasetPtr data)
+void genr(const std::string& formula, GretlDatasetPtr data)
 {
     // GretlType genr_get_last_output_type (void);
     gretl_generate<GRETL_TYPE_ANY>(formula, data ? data : GretlDataset::default_dataset());
@@ -1147,10 +1247,10 @@ void genr (const std::string &formula, GretlDatasetPtr data)
 
 // T = { py::array ; int ; double ; std::string , GretlMatrix, GRETL_TYPE_BUNDLE, py::list }
 template <typename T>
-void genr (const std::string &name, const T &value)
+void genr(const std::string& name, const T& value)
 {
     GretlType uv_type = GRETL_TYPE_NONE;
-    void *uv_ptr = nullptr;
+    void* uv_ptr = nullptr;
     int err = 0;
 
     if constexpr (std::is_same_v<T, py::array>) {
@@ -1161,30 +1261,35 @@ void genr (const std::string &name, const T &value)
         NumPyArray_extract(value, view);
         uv_ptr = gretl_matrix_alloc(view.rows, view.cols);
 
-        if (uv_ptr == nullptr) handle_gretl_error(E_ALLOC);
+        if (uv_ptr == nullptr)
+            handle_gretl_error(E_ALLOC);
         NumPyArray_to_gretl_storage<gretl_matrix>(view, static_cast<gretl_matrix*>(uv_ptr));
     } else if constexpr (std::is_same_v<T, GretlMatrix>) {
         uv_type = GRETL_TYPE_MATRIX;
         uv_ptr = static_cast<gretl_matrix*>(gretl_matrix_copy(value.get_ptr()));
 
-        if (uv_ptr == nullptr) handle_gretl_error(E_ALLOC);
+        if (uv_ptr == nullptr)
+            handle_gretl_error(E_ALLOC);
     } else if constexpr (std::is_same_v<T, double> || std::is_same_v<T, int>) {
         uv_type = GRETL_TYPE_DOUBLE;
         uv_ptr = std::malloc(sizeof(double));
 
-        if (uv_ptr == nullptr) handle_gretl_error(E_ALLOC);
+        if (uv_ptr == nullptr)
+            handle_gretl_error(E_ALLOC);
         *static_cast<double*>(uv_ptr) = static_cast<double>(value);
     } else if constexpr (std::is_same_v<T, std::string>) {
         uv_type = GRETL_TYPE_STRING;
         uv_ptr = std::malloc(value.size() + 1);
 
-        if (uv_ptr == nullptr) handle_gretl_error(E_ALLOC);
+        if (uv_ptr == nullptr)
+            handle_gretl_error(E_ALLOC);
         std::strcpy(static_cast<char*>(uv_ptr), value.c_str());
     } else if constexpr (std::is_same_v<T, GretlBundle>) {
         uv_type = GRETL_TYPE_BUNDLE;
         uv_ptr = static_cast<gretl_bundle*>(gretl_bundle_copy(value.get_ptr(), &err));
 
-        if (err) handle_gretl_error(err);
+        if (err)
+            handle_gretl_error(err);
     } else if constexpr (std::is_same_v<T, py::list>) {
         // Register the array using its specific element type.
         gretl_array_ptr array = python_list_to_gretl_array(value);
@@ -1212,14 +1317,15 @@ template void genr<GretlMatrix>(const std::string&, const GretlMatrix&);
 template void genr<GretlBundle>(const std::string&, const GretlBundle&);
 template void genr<py::list>(const std::string&, const py::list&);
 
-py::object get_uservar (const std::string &varname)
+py::object get_uservar(const std::string& varname)
 {
     //
     // we grab (i.e. steal) uservar from stack (by name)
     //
-    user_var *uvar = get_user_var_by_name(varname.c_str());
+    user_var* uvar = get_user_var_by_name(varname.c_str());
 
-    if (!uvar) handle_gretl_error(E_UNKVAR);
+    if (!uvar)
+        handle_gretl_error(E_UNKVAR);
     GretlType type = user_var_get_type(uvar);
 
     // we only deal with supported types
@@ -1240,17 +1346,18 @@ py::object get_uservar (const std::string &varname)
             throw std::runtime_error(std::string("Unsupported user variable type: ") + gretl_type_get_name(type));
     }
     auto dataset = GretlDataset::default_dataset();
-    void *raw = user_var_unstack_value(uvar);
+    void* raw = user_var_unstack_value(uvar);
     int err = 0;
 
     user_vars.erase(varname);
     auto res = convert_GretlType_to_GretlTypes<true>(type, raw, dataset ? dataset->dset->n : 0, err);
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     return variant_to_pyobject(std::move(*res));
 }
 
-[[noreturn]] void handle_gretl_error (int err, const std::string &ext_msg, const std::string &ext_msg_desc)
+[[noreturn]] void handle_gretl_error(int err, const std::string& ext_msg, const std::string& ext_msg_desc)
 {
     //
     // handle libgretl errors
@@ -1258,26 +1365,31 @@ py::object get_uservar (const std::string &varname)
     // ext_msg2: additional description for ext_msg
     // note: arg_errors is not complete!!!
     //
-    static const std::unordered_set<int> arg_errors{ E_ARGS, E_INVARG, E_UNKVAR, E_TOOFEW };
+    static const std::unordered_set<int> arg_errors{E_ARGS, E_INVARG, E_UNKVAR, E_TOOFEW};
 
-    const char *msg_src = errmsg_get_with_default(err);
+    const char* msg_src = errmsg_get_with_default(err);
     std::string msg = msg_src ? msg_src : "unknown error";
 
     auto build_msg = [&msg, &ext_msg, &ext_msg_desc](void) -> void
     {
-        if (!ext_msg.empty()) msg.append(" for '").append(ext_msg).append("'");
-        if (!ext_msg_desc.empty()) msg.append(": ").append(ext_msg_desc);
+        if (!ext_msg.empty())
+            msg.append(" for '").append(ext_msg).append("'");
+        if (!ext_msg_desc.empty())
+            msg.append(": ").append(ext_msg_desc);
     };
 
     gretl_error_clear();
 
-    if (err == E_ALLOC) throw std::bad_alloc();
-    if (err == E_FOPEN) throw file_not_found(msg + ": " + ext_msg);
+    if (err == E_ALLOC)
+        throw std::bad_alloc();
+    if (err == E_FOPEN)
+        throw file_not_found(msg + ": " + ext_msg);
     if (err == E_BOUNDS) {
         build_msg();
         throw py::index_error(msg);
     }
-    if (err == 1) throw std::invalid_argument(ext_msg); // special case, used for corr()
+    if (err == 1)
+        throw std::invalid_argument(ext_msg); // special case, used for corr()
     if (arg_errors.count(err)) {
         build_msg();
         throw std::invalid_argument(msg);
@@ -1285,7 +1397,8 @@ py::object get_uservar (const std::string &varname)
     throw std::runtime_error(msg);
 }
 
-void gretl_valid_long_opt (gretlopt &opt, GretlCmdIndex ci, const std::string &key, const py::handle &val, const char *ext_val)
+void gretl_valid_long_opt(
+    gretlopt& opt, GretlCmdIndex ci, const std::string& key, const py::handle& val, const char* ext_val)
 {
     // should be a regular gretl option: check its validity in
     // the context of @ci
@@ -1304,16 +1417,20 @@ void gretl_valid_long_opt (gretlopt &opt, GretlCmdIndex ci, const std::string &k
     } else {
         opt_local = valid_long_opt(ci, key.c_str(), &status);
     }
-    if (opt_local == OPT_NONE) throw std::invalid_argument("invalid option flag: " + key);
+    if (opt_local == OPT_NONE)
+        throw std::invalid_argument("invalid option flag: " + key);
 
     if (status == OPT_NO_PARM) {
         // no parameter wanted, but we'll accept a boolean
-        if (!ext_val && !is_bool_kwarg(val)) return;
+        if (!ext_val && !is_bool_kwarg(val))
+            return;
     } else if (!ext_val && is_pybool(val)) {
         // a boolean enables or disables an option without supplying
         // an optional string parameter
-        if (!val.cast<bool>()) return;
-        if (status == OPT_NEEDS_PARM) throw std::invalid_argument("option requires a parameter: " + key);
+        if (!val.cast<bool>())
+            return;
+        if (status == OPT_NEEDS_PARM)
+            throw std::invalid_argument("option requires a parameter: " + key);
     } else {
         // an option parameter is accepted, perhaps required
         if (ext_val) {
@@ -1327,7 +1444,8 @@ void gretl_valid_long_opt (gretlopt &opt, GretlCmdIndex ci, const std::string &k
     SET_OPT(opt, opt_local);
 }
 
-bool unpack_kwargs_test (gretlopt &opt, const std::string &type, const py::kwargs &kwargs, int &order, GretlPlot *plotter)
+bool unpack_kwargs_test(
+    gretlopt& opt, const std::string& type, const py::kwargs& kwargs, int& order, GretlPlot* plotter)
 {
     //
     // we setup test options
@@ -1335,7 +1453,7 @@ bool unpack_kwargs_test (gretlopt &opt, const std::string &type, const py::kwarg
     // we return true/false if results printing wanted
     //
     GretlCmdIndex ci = MODTEST;
-    gretlopt print_opt = OPT_NONE;  // to check if silent/quiet was given (any bit set means we do not print output)
+    gretlopt print_opt = OPT_NONE; // to check if silent/quiet was given (any bit set means we do not print output)
 
     // we set basic opt for given test
     opt = OPT_NONE;
@@ -1416,12 +1534,14 @@ bool unpack_kwargs_test (gretlopt &opt, const std::string &type, const py::kwarg
     }
 
     // now we loop over kwargs;
-    for (auto &item : kwargs) {
-        if (!is_pystr(item.first)) throw std::invalid_argument("option key must be a string");
-        const std::string &key = item.first.cast<std::string>();
+    for (auto& item : kwargs) {
+        if (!is_pystr(item.first))
+            throw std::invalid_argument("option key must be a string");
+        const std::string& key = item.first.cast<std::string>();
 
         if (key == "order") {
-            if (!is_pyint(item.second)) throw std::invalid_argument("'order' takes integers only");
+            if (!is_pyint(item.second))
+                throw std::invalid_argument("'order' takes integers only");
             order = item.second.cast<int>();
             continue;
         } else if (key == "order_m" && type == "levinlin") {
@@ -1431,14 +1551,16 @@ bool unpack_kwargs_test (gretlopt &opt, const std::string &type, const py::kwarg
             gretl_valid_long_opt(print_opt, ci, key, item.second);
             continue;
         } else if (key == "plot" && is_pystr(item.second)) {
-            if (!plotter) throw std::logic_error("no plotter available");
+            if (!plotter)
+                throw std::logic_error("no plotter available");
             const std::string val = item.second.cast<std::string>();
 
             if (val == "display") {
                 gretl_valid_long_opt(opt, ci, key, py::handle(), plotter->filename().c_str());
             } else {
                 gretl_valid_long_opt(opt, ci, key, item.second);
-                if (val != "none") plotter->store(val);
+                if (val != "none")
+                    plotter->store(val);
             }
         } else {
             gretl_valid_long_opt(opt, ci, key, item.second);
@@ -1454,15 +1576,15 @@ bool unpack_kwargs_test (gretlopt &opt, const std::string &type, const py::kwarg
     return print_opt == OPT_NONE; // no bits set means we printout results
 }
 
-GretlTypesPtr gretl_generate_gretl_object (const char *s, int &err, GretlObjType obj_type, DATASET *dset, void *model)
+GretlTypesPtr gretl_generate_gretl_object(const char* s, int& err, GretlObjType obj_type, DATASET* dset, void* model)
 {
     //
     // we grab object from libgretl stack
     //
-    GretlTypesPtr res;                      // gretl4py type
-    GretlType t = GRETL_TYPE_NONE;          // libgretl type
-    gretl_dataset_ptr dset_ptr{nullptr};    // used when dset == nullptr
-    void *resp;
+    GretlTypesPtr res;                   // gretl4py type
+    GretlType t = GRETL_TYPE_NONE;       // libgretl type
+    gretl_dataset_ptr dset_ptr{nullptr}; // used when dset == nullptr
+    void* resp;
 
     // we allocate dset if we didn't get one
     if (dset == nullptr) {
@@ -1471,17 +1593,21 @@ GretlTypesPtr gretl_generate_gretl_object (const char *s, int &err, GretlObjType
     }
 
     // we grab object from stack (note: if model was passed we use it)
-    if (model != nullptr) set_genr_model(model, obj_type);
+    if (model != nullptr)
+        set_genr_model(model, obj_type);
     resp = generate_gretl_object(s, dset, &t, &err);
-    if (model != nullptr) unset_genr_model();
-    if (!err) res = convert_GretlType_to_GretlTypes<true>(t, resp, dset->n, err);
-    if (err) handle_gretl_error(err);
+    if (model != nullptr)
+        unset_genr_model();
+    if (!err)
+        res = convert_GretlType_to_GretlTypes<true>(t, resp, dset->n, err);
+    if (err)
+        handle_gretl_error(err);
 
     return res;
 }
 
 template <GretlType GR_TYPE>
-void gretl_generate (const std::string &formula, GretlDatasetPtr dataset, const std::string &name)
+void gretl_generate(const std::string& formula, GretlDatasetPtr dataset, const std::string& name)
 {
     //
     // General interface to libgretl's generate()
@@ -1492,9 +1618,11 @@ void gretl_generate (const std::string &formula, GretlDatasetPtr dataset, const 
     std::string varname;
     int err = 0;
 
-    if (!dataset) dataset = GretlDataset::default_dataset();
+    if (!dataset)
+        dataset = GretlDataset::default_dataset();
     if constexpr (GR_TYPE == GRETL_TYPE_LIST || GR_TYPE == GRETL_TYPE_SERIES) {
-        if (!dataset) handle_gretl_error(E_NODATA);
+        if (!dataset)
+            handle_gretl_error(E_NODATA);
     }
 
     // determine whether to use an explicit name or parse it from formula
@@ -1511,11 +1639,13 @@ void gretl_generate (const std::string &formula, GretlDatasetPtr dataset, const 
             varname = name;
         }
     }
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // register user-defined variable name (if applicable)
     if constexpr (GR_TYPE != GRETL_TYPE_SERIES) {
-        if (!varname.empty() && varname.find_first_of(".[") == std::string::npos) user_vars.insert(varname);
+        if (!varname.empty() && varname.find_first_of(".[") == std::string::npos)
+            user_vars.insert(varname);
     }
 
     global_printer.print();
@@ -1524,40 +1654,54 @@ template void gretl_generate<GRETL_TYPE_ANY>(const std::string&, GretlDatasetPtr
 template void gretl_generate<GRETL_TYPE_LIST>(const std::string&, GretlDatasetPtr, const std::string&);
 template void gretl_generate<GRETL_TYPE_SERIES>(const std::string&, GretlDatasetPtr, const std::string&);
 
-GretlBundlePtr kmeans (const GretlMatrix &X, int centers, const GretlBundlePtr opts)
+GretlBundlePtr kmeans(const GretlMatrix& X, int centers, const GretlBundlePtr opts)
 {
     //
     // here we perform kmeans analysis for fixed number of clusters
     //
     int err = 0;
     // A matrix-based call does not need a dataset.
-    gretl_bundle_ptr raw{gretl_kmeans(X.get_ptr(), nullptr, centers, nullptr, opts ? opts->get_ptr() : nullptr,
-                                    nullptr, global_printer.prn_ptr(), &err)};
+    gretl_bundle_ptr raw{gretl_kmeans(X.get_ptr(),
+                                      nullptr,
+                                      centers,
+                                      nullptr,
+                                      opts ? opts->get_ptr() : nullptr,
+                                      nullptr,
+                                      global_printer.prn_ptr(),
+                                      &err)};
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     auto res = std::make_shared<GretlBundle>(raw.get(), false);
     raw.release();
     return res;
 }
 
-GretlBundlePtr kmeans (const GretlMatrix &X, const GretlMatrix &centers, const GretlBundlePtr opts)
+GretlBundlePtr kmeans(const GretlMatrix& X, const GretlMatrix& centers, const GretlBundlePtr opts)
 {
     //
     // here we perform kmeans analysis for k initial centroids
     //
     int err = 0;
-    gretl_bundle_ptr raw{gretl_kmeans(X.get_ptr(), nullptr, 0, centers.get_ptr(), opts ? opts->get_ptr() : nullptr,
-                                    nullptr, global_printer.prn_ptr(), &err)};
+    gretl_bundle_ptr raw{gretl_kmeans(X.get_ptr(),
+                                      nullptr,
+                                      0,
+                                      centers.get_ptr(),
+                                      opts ? opts->get_ptr() : nullptr,
+                                      nullptr,
+                                      global_printer.prn_ptr(),
+                                      &err)};
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     auto res = std::make_shared<GretlBundle>(raw.get(), false);
     raw.release();
     return res;
 }
 
-GretlMatrixPtr do_get_tdisagg_matrix (py::object Y, int s, const py::kwargs &kwargs, GretlDatasetPtr dataset)
+GretlMatrixPtr do_get_tdisagg_matrix(py::object Y, int s, const py::kwargs& kwargs, GretlDatasetPtr dataset)
 {
     //
     // interface to libgretl's get_tdisagg_matrix apparatus
@@ -1573,18 +1717,21 @@ GretlMatrixPtr do_get_tdisagg_matrix (py::object Y, int s, const py::kwargs &kwa
     auto set_xlist = [&xlist, &tdi, &data](void) -> void
     {
         tdi.xlist = xlist.get();
-        if (gretl_is_midas_list(xlist.get(), data->dset)) tdi.xmidas = 1;
+        if (gretl_is_midas_list(xlist.get(), data->dset))
+            tdi.xmidas = 1;
     };
 
     // at first we evaluate Y
     if (is_pygretlmatrix(Y)) {
         tdi.Y = Y.cast<GretlMatrixPtr>()->get_ptr();
     } else if (is_pystr(Y)) {
-        if (!data) handle_gretl_error(E_NODATA);
+        if (!data)
+            handle_gretl_error(E_NODATA);
         tdi.ynum = data->get_series_id(Y.cast<std::string>());
         tdi.yval = data->dset->Z[tdi.ynum];
     } else if (is_pylist(Y)) {
-        if (!data) handle_gretl_error(E_NODATA);
+        if (!data)
+            handle_gretl_error(E_NODATA);
         ylist = data->gretllist(Y.cast<py::list>());
         tdi.ylist = ylist.get();
     } else {
@@ -1594,18 +1741,21 @@ GretlMatrixPtr do_get_tdisagg_matrix (py::object Y, int s, const py::kwargs &kwa
     }
 
     // now we evaluate optional parameters
-    for (auto &item : kwargs) {
-        if (!is_pystr(item.first)) throw std::invalid_argument("option key must be a string");
-        const std::string &key = item.first.cast<std::string>();
+    for (auto& item : kwargs) {
+        if (!is_pystr(item.first))
+            throw std::invalid_argument("option key must be a string");
+        const std::string& key = item.first.cast<std::string>();
 
         if (key == "X") {
             auto X = item.second;
 
             if (is_pygretlmatrix(X)) {
                 tdi.X = X.cast<GretlMatrixPtr>()->get_ptr();
-                if (is_pygretlmatrix(Y)) data = nullptr;
+                if (is_pygretlmatrix(Y))
+                    data = nullptr;
             } else if (is_pystr(X)) {
-                if (!data) handle_gretl_error(E_NODATA);
+                if (!data)
+                    handle_gretl_error(E_NODATA);
 
                 // at first we try single series, if fails we try X as list
                 auto x_str = X.cast<std::string>();
@@ -1619,7 +1769,8 @@ GretlMatrixPtr do_get_tdisagg_matrix (py::object Y, int s, const py::kwargs &kwa
                     set_xlist();
                 }
             } else if (is_pylist(X)) {
-                if (!data) handle_gretl_error(E_NODATA);
+                if (!data)
+                    handle_gretl_error(E_NODATA);
                 xlist = data->gretllist(X.cast<py::list>());
                 set_xlist();
             } else if (X.is_none()) {
@@ -1655,15 +1806,20 @@ GretlMatrixPtr do_get_tdisagg_matrix (py::object Y, int s, const py::kwargs &kwa
     // we do the job
     tdi.efac = s;
     tdi.targ = GRETL_TYPE_MATRIX;
-    auto m = get_tdisagg_matrix(&tdi, data ? data->dset : nullptr, opts ? opts->get_ptr() : nullptr,
-                                results ? results->get_ptr() : nullptr, global_printer.prn_ptr(), &err);
-    if (err) handle_gretl_error(err);
+    auto m = get_tdisagg_matrix(&tdi,
+                                data ? data->dset : nullptr,
+                                opts ? opts->get_ptr() : nullptr,
+                                results ? results->get_ptr() : nullptr,
+                                global_printer.prn_ptr(),
+                                &err);
+    if (err)
+        handle_gretl_error(err);
     global_printer.print();
 
     return std::make_shared<GretlMatrix>(m, false);
 }
 
-GretlMatrixPtr do_kpsscrit (int T, bool trend)
+GretlMatrixPtr do_kpsscrit(int T, bool trend)
 {
     //
     // interface to libgretl's kpsscrit()
@@ -1671,13 +1827,17 @@ GretlMatrixPtr do_kpsscrit (int T, bool trend)
     int err = 0;
     auto res = std::make_shared<GretlMatrix>(kpss_critvals(T, trend, &err), false);
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     return res;
 }
 
 template <GretlCmdIndex CI, typename T>
-py::object do_execute_plot_call (const T &varlist, const GretlDatasetPtr dataset, const std::string &literal, const py::kwargs &kwargs)
+py::object do_execute_plot_call(const T& varlist,
+                                const GretlDatasetPtr dataset,
+                                const std::string& literal,
+                                const py::kwargs& kwargs)
 {
     //
     // general interface to libgretl plotting apparatus
@@ -1688,12 +1848,13 @@ py::object do_execute_plot_call (const T &varlist, const GretlDatasetPtr dataset
     GretlPlot plotter;
     TemporaryUserVar uv_tmp;
     gretl_list_ptr gretl_list{nullptr};
-    std::nullptr_t fake_dataset = nullptr;                      // NOTE: we do not pass dataset to unpack_kwargs_command!!!
+    std::nullptr_t fake_dataset = nullptr; // NOTE: we do not pass dataset to unpack_kwargs_command!!!
     auto clean_kwargs = copy_dict_or_kwargs<py::kwargs>(kwargs);
     int err = 0;
 
     // we construct list of variables
-    if (varlist.empty()) handle_gretl_error(E_NOVARS);
+    if (varlist.empty())
+        handle_gretl_error(E_NOVARS);
     if constexpr (is_gretllist_arg_v<T>) {
         gretl_list = dataset->gretllist(varlist);
     } else {
@@ -1702,8 +1863,10 @@ py::object do_execute_plot_call (const T &varlist, const GretlDatasetPtr dataset
 
     if constexpr (CI == GNUPLOT) {
         // Register temporary bundles for graphical bands.
-        if (clean_kwargs.contains("band")) plotter.add_band(uv_tmp, clean_kwargs);
-        if (clean_kwargs.contains("bands")) plotter.add_bands(uv_tmp, clean_kwargs);
+        if (clean_kwargs.contains("band"))
+            plotter.add_band(uv_tmp, clean_kwargs);
+        if (clean_kwargs.contains("bands"))
+            plotter.add_bands(uv_tmp, clean_kwargs);
     }
 
     // now we process options using 'clean_kwargs'
@@ -1731,9 +1894,11 @@ py::object do_execute_plot_call (const T &varlist, const GretlDatasetPtr dataset
     } else if constexpr (CI == RMPLOT) {
         err = rmplot(gretl_list.get(), dataset->dset, opt, global_printer.prn_ptr());
     } else {
-        static_assert(always_false<std::integral_constant<GretlCmdIndex, CI>>, "do_execute_plot_call(): unsupported command");
+        static_assert(always_false<std::integral_constant<GretlCmdIndex, CI>>,
+                      "do_execute_plot_call(): unsupported command");
     }
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     if constexpr (CI == RMPLOT) {
         global_printer.print();
@@ -1741,18 +1906,63 @@ py::object do_execute_plot_call (const T &varlist, const GretlDatasetPtr dataset
 
     return plotter.display();
 }
-template py::object do_execute_plot_call<GNUPLOT, std::string>(const std::string&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<GNUPLOT, py::list>(const py::list&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<BXPLOT, std::string>(const std::string&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<BXPLOT, py::list>(const py::list&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<HFPLOT, std::string>(const std::string&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<HFPLOT, py::list>(const py::list&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<PANPLOT, std::string>(const std::string&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<PANPLOT, py::list>(const py::list&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<QQPLOT, std::string>(const std::string&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<QQPLOT, py::list>(const py::list&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<KDPLOT, std::string>(const std::string&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<KDPLOT, py::list>(const py::list&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<SCATTERS, std::string>(const std::string&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<SCATTERS, py::list>(const py::list&, GretlDatasetPtr, const std::string&, const py::kwargs&);
-template py::object do_execute_plot_call<RMPLOT, std::string>(const std::string&, GretlDatasetPtr, const std::string&, const py::kwargs&);
+template py::object do_execute_plot_call<GNUPLOT, std::string>(const std::string&,
+                                                               GretlDatasetPtr,
+                                                               const std::string&,
+                                                               const py::kwargs&);
+template py::object do_execute_plot_call<GNUPLOT, py::list>(const py::list&,
+                                                            GretlDatasetPtr,
+                                                            const std::string&,
+                                                            const py::kwargs&);
+template py::object do_execute_plot_call<BXPLOT, std::string>(const std::string&,
+                                                              GretlDatasetPtr,
+                                                              const std::string&,
+                                                              const py::kwargs&);
+template py::object do_execute_plot_call<BXPLOT, py::list>(const py::list&,
+                                                           GretlDatasetPtr,
+                                                           const std::string&,
+                                                           const py::kwargs&);
+template py::object do_execute_plot_call<HFPLOT, std::string>(const std::string&,
+                                                              GretlDatasetPtr,
+                                                              const std::string&,
+                                                              const py::kwargs&);
+template py::object do_execute_plot_call<HFPLOT, py::list>(const py::list&,
+                                                           GretlDatasetPtr,
+                                                           const std::string&,
+                                                           const py::kwargs&);
+template py::object do_execute_plot_call<PANPLOT, std::string>(const std::string&,
+                                                               GretlDatasetPtr,
+                                                               const std::string&,
+                                                               const py::kwargs&);
+template py::object do_execute_plot_call<PANPLOT, py::list>(const py::list&,
+                                                            GretlDatasetPtr,
+                                                            const std::string&,
+                                                            const py::kwargs&);
+template py::object do_execute_plot_call<QQPLOT, std::string>(const std::string&,
+                                                              GretlDatasetPtr,
+                                                              const std::string&,
+                                                              const py::kwargs&);
+template py::object do_execute_plot_call<QQPLOT, py::list>(const py::list&,
+                                                           GretlDatasetPtr,
+                                                           const std::string&,
+                                                           const py::kwargs&);
+template py::object do_execute_plot_call<KDPLOT, std::string>(const std::string&,
+                                                              GretlDatasetPtr,
+                                                              const std::string&,
+                                                              const py::kwargs&);
+template py::object do_execute_plot_call<KDPLOT, py::list>(const py::list&,
+                                                           GretlDatasetPtr,
+                                                           const std::string&,
+                                                           const py::kwargs&);
+template py::object do_execute_plot_call<SCATTERS, std::string>(const std::string&,
+                                                                GretlDatasetPtr,
+                                                                const std::string&,
+                                                                const py::kwargs&);
+template py::object do_execute_plot_call<SCATTERS, py::list>(const py::list&,
+                                                             GretlDatasetPtr,
+                                                             const std::string&,
+                                                             const py::kwargs&);
+template py::object do_execute_plot_call<RMPLOT, std::string>(const std::string&,
+                                                              GretlDatasetPtr,
+                                                              const std::string&,
+                                                              const py::kwargs&);

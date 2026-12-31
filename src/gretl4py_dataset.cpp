@@ -28,11 +28,11 @@
 #include <gretl/libset.h>
 #include <gretl/matrix_extra.h>
 extern "C" {
-    #include <gretl/var.h>
-    #include <gretl/gretl_xml.h>
-    #include <gretl/uservar.h>
-    #include <gretl/graphing.h>
-    #include <gretl/nonparam.h>
+#include <gretl/var.h>
+#include <gretl/gretl_xml.h>
+#include <gretl/uservar.h>
+#include <gretl/graphing.h>
+#include <gretl/nonparam.h>
 }
 
 //////////////////////////////////////////////////
@@ -41,7 +41,7 @@ extern "C" {
 //
 //GretlDataset class methods
 //
-GretlDataset::GretlDataset (const std::string &fname, const py::dict &kwargs) : id_(next_obj_id_++), from_file_(true)
+GretlDataset::GretlDataset(const std::string& fname, const py::dict& kwargs) : id_(next_obj_id_++), from_file_(true)
 {
     //
     // load gretl data from file
@@ -52,11 +52,12 @@ GretlDataset::GretlDataset (const std::string &fname, const py::dict &kwargs) : 
 
     // we look for 'frompkg' option
     if (py::len(kwargs) > 0) {
-        for (const auto &[key, val] : kwargs) {
+        for (const auto& [key, val] : kwargs) {
             auto key_str = key.cast<std::string>();
 
             if (key_str == "frompkg") {
-                if (!is_pystr(val)) throw std::invalid_argument("'frompkg' value must be a string");
+                if (!is_pystr(val))
+                    throw std::invalid_argument("'frompkg' value must be a string");
                 auto pkg = GretlPackage::load_package(val.cast<std::string>());
 
                 full_path = pkg->get_examples_path(fname).string();
@@ -70,19 +71,23 @@ GretlDataset::GretlDataset (const std::string &fname, const py::dict &kwargs) : 
 
     try {
         allocate_dset_();
-        if (!dset) handle_gretl_error(E_ALLOC);
+        if (!dset)
+            handle_gretl_error(E_ALLOC);
 
         // we try to read the file
         err = gretl_get_data(full_path.empty() ? fname.c_str() : full_path.c_str(), dset, OPT_NONE, printer_.prn_ptr());
-        if (!quiet || err) printer_.print();
-        if (err) handle_gretl_error(err, full_path.empty() ? fname : full_path);
+        if (!quiet || err)
+            printer_.print();
+        if (err)
+            handle_gretl_error(err, full_path.empty() ? fname : full_path);
 
         // we try to read dataset description
         if (full_path.empty()) {
             char buf[MAXLEN] = {0};
 
-            strncpy(buf, fname.c_str(), MAXLEN-1);
-            if (auto ptr = gretl_addpath(buf, 0)) source = std::string(ptr);
+            strncpy(buf, fname.c_str(), MAXLEN - 1);
+            if (auto ptr = gretl_addpath(buf, 0))
+                source = std::string(ptr);
         } else {
             source = full_path;
         }
@@ -95,7 +100,7 @@ GretlDataset::GretlDataset (const std::string &fname, const py::dict &kwargs) : 
     }
 }
 
-GretlDataset::GretlDataset (const py::dict &pydict) : id_(next_obj_id_++)
+GretlDataset::GretlDataset(const py::dict& pydict) : id_(next_obj_id_++)
 {
     //
     // here we fill a gretl DATASET with the content of @pydict
@@ -106,14 +111,15 @@ GretlDataset::GretlDataset (const py::dict &pydict) : id_(next_obj_id_++)
     int err = 0;
 
     // lambda for getting int from pydict
-    auto get_int_from_pydict = [&pydict](const char *key, int deflt) -> int
+    auto get_int_from_pydict = [&pydict](const char* key, int deflt) -> int
     {
         int ret = deflt;
 
         if (pydict.contains(key)) {
             auto element = pydict[py::cast(key)];
 
-            if (is_pyint(element)) ret = py::cast<int>(element);
+            if (is_pyint(element))
+                ret = py::cast<int>(element);
         }
 
         return ret;
@@ -142,46 +148,55 @@ GretlDataset::GretlDataset (const py::dict &pydict) : id_(next_obj_id_++)
         // we fill up dset->Z
         get_object_from_dict<py::array_t<double>>(pydict, "data_array", pyarray);
         NumPyArray_extract(pyarray, arr_view);
-        if (!arr_view.data) throw std::runtime_error("NumPy array: null pointer.");
+        if (!arr_view.data)
+            throw std::runtime_error("NumPy array: null pointer.");
         dset->n = arr_view.rows;
         dset->v = arr_view.cols + 1;
         err = allocate_Z(dset, OPT_NONE);
-        if (err) handle_gretl_error(err);
-        for (int i=1; i<dset->v; i++) {
-            NumPyArray_to_gretl_storage<double>(arr_view, dset->Z[i], i-1, true);
+        if (err)
+            handle_gretl_error(err);
+        for (int i = 1; i < dset->v; i++) {
+            NumPyArray_to_gretl_storage<double>(arr_view, dset->Z[i], i - 1, true);
         }
         dset->t1 = 0;
-        dset->t2 = dset->n-1;
+        dset->t2 = dset->n - 1;
 
         // we allocate memory for varnames and obs markers
-        if (dataset_allocate_varnames(dset) || dataset_allocate_obs_markers(dset)) handle_gretl_error(E_ALLOC);
+        if (dataset_allocate_varnames(dset) || dataset_allocate_obs_markers(dset))
+            handle_gretl_error(E_ALLOC);
 
         // we fill up dset->S
         pylist = pydict[py::cast("obs_labels")];
-        if (pylist.size() != static_cast<long unsigned int>(dset->n)) throw std::invalid_argument("Number of obs_labels is different than number of observations.");
-        for (int i=0; i<dset->n; ++i) {
+        if (pylist.size() != static_cast<long unsigned int>(dset->n))
+            throw std::invalid_argument("Number of obs_labels is different than number of observations.");
+        for (int i = 0; i < dset->n; ++i) {
             std::string el = py::str(pylist[i]);
 
             std::memset(dset->S[i], '\0', OBSLEN);
-            el.copy(dset->S[i], OBSLEN-1, 0);
+            el.copy(dset->S[i], OBSLEN - 1, 0);
         }
 
         // we fill up dset->varname
         pylist = pydict[py::cast("varname")];
-        if (pylist.size() != static_cast<long unsigned int>(dset->v-1)) throw std::invalid_argument("Number of varnames is different than number of variables.");
-        for (int i=0; i<dset->v-1; i++) {
-            if (!is_pystr(pylist[i])) throw std::runtime_error("name of variable " + std::to_string(i) + " not a string");
+        if (pylist.size() != static_cast<long unsigned int>(dset->v - 1))
+            throw std::invalid_argument("Number of varnames is different than number of variables.");
+        for (int i = 0; i < dset->v - 1; i++) {
+            if (!is_pystr(pylist[i]))
+                throw std::runtime_error("name of variable " + std::to_string(i) + " not a string");
             auto el = py::cast<std::string>(pylist[i]);
 
-            std::memset(dset->varname[i+1], '\0', VNAMELEN);
-            gretl_normalize_varname(dset->varname[i+1], el.c_str(), 1, 0);
+            std::memset(dset->varname[i + 1], '\0', VNAMELEN);
+            gretl_normalize_varname(dset->varname[i + 1], el.c_str(), 1, 0);
         }
 
         // The following actions work fine if the python dict we're working with
         // was created by GretlDataset::to_dict (that is, starting from a gretl
         // dataset in libgretl's memory-space).
         dset->structure = get_int_from_pydict("structure", 0);
-        err = set_obs(std::to_string(get_int_from_pydict("periodicity", 1)).c_str(), dset->S[0], dset, setobs_opt_from_structure(dset->structure));
+        err = set_obs(std::to_string(get_int_from_pydict("periodicity", 1)).c_str(),
+                      dset->S[0],
+                      dset,
+                      setobs_opt_from_structure(dset->structure));
 
         // we set obs labels
         set_obs_labels_();
@@ -191,29 +206,33 @@ GretlDataset::GretlDataset (const py::dict &pydict) : id_(next_obj_id_++)
     }
 }
 
-GretlDataset::GretlDataset (const GretlDataset &src) : id_(next_obj_id_++)
+GretlDataset::GretlDataset(const GretlDataset& src) : id_(next_obj_id_++)
 {
     //
     // copy constructor
     //
     int err = 0;
 
-    if (!src.dset) handle_gretl_error(E_DATA);
+    if (!src.dset)
+        handle_gretl_error(E_DATA);
 
     // simple strings
-    auto strdup_local = [](const char *s) -> char*
+    auto strdup_local = [](const char* s) -> char*
     {
-        if (!s) return nullptr;
-        char *p = strdup(s);
+        if (!s)
+            return nullptr;
+        char* p = strdup(s);
 
-        if (!p) handle_gretl_error(E_ALLOC);
+        if (!p)
+            handle_gretl_error(E_ALLOC);
 
         return p;
     };
 
     try {
         allocate_dset_();
-        if (!dset) handle_gretl_error(E_ALLOC);
+        if (!dset)
+            handle_gretl_error(E_ALLOC);
 
         // simple types
         dset->v = src.dset->v;
@@ -234,34 +253,43 @@ GretlDataset::GretlDataset (const GretlDataset &src) : id_(next_obj_id_++)
 
         // we allocate memory
         err = allocate_Z(dset, OPT_NONE);
-        if (err) handle_gretl_error(err);
+        if (err)
+            handle_gretl_error(err);
         err = dataset_allocate_varnames(dset);
-        if (err) handle_gretl_error(err);
+        if (err)
+            handle_gretl_error(err);
         err = dataset_allocate_obs_markers(dset);
-        if (err) handle_gretl_error(err);
+        if (err)
+            handle_gretl_error(err);
 
         // dset->Z
-        for (int i=1; i<dset->v; ++i) {
+        for (int i = 1; i < dset->v; ++i) {
             std::memcpy(dset->Z[i], src.dset->Z[i], src.dset->n * sizeof(double));
         }
 
         // dset->varname and dset->VARINFO
-        for (int i=0; i<src.dset->v-1; ++i) {
-            std::memset(dset->varname[i+1], '\0', VNAMELEN);
-            gretl_normalize_varname(dset->varname[i+1], src.dset->varname[i+1], 1, 0);
-            copy_varinfo(dset->varinfo[i+1], src.dset->varinfo[i+1]);
+        for (int i = 0; i < src.dset->v - 1; ++i) {
+            std::memset(dset->varname[i + 1], '\0', VNAMELEN);
+            gretl_normalize_varname(dset->varname[i + 1], src.dset->varname[i + 1], 1, 0);
+            copy_varinfo(dset->varinfo[i + 1], src.dset->varinfo[i + 1]);
         }
 
         // dset->S
         copy_dataset_obs_info(dset, src.dset);
 
         // simple strings
-        if (src.dset->descrip)     dset->descrip     = strdup_local(src.dset->descrip);
-        if (src.dset->submask)     dset->submask     = strdup_local(src.dset->submask);
-        if (src.dset->restriction) dset->restriction = strdup_local(src.dset->restriction);
-        if (src.dset->padmask)     dset->padmask     = strdup_local(src.dset->padmask);
-        if (src.dset->mapfile)     dset->mapfile     = strdup_local(src.dset->mapfile);
-        if (src.dset->pangrps)     dset->pangrps     = strdup_local(src.dset->pangrps);
+        if (src.dset->descrip)
+            dset->descrip = strdup_local(src.dset->descrip);
+        if (src.dset->submask)
+            dset->submask = strdup_local(src.dset->submask);
+        if (src.dset->restriction)
+            dset->restriction = strdup_local(src.dset->restriction);
+        if (src.dset->padmask)
+            dset->padmask = strdup_local(src.dset->padmask);
+        if (src.dset->mapfile)
+            dset->mapfile = strdup_local(src.dset->mapfile);
+        if (src.dset->pangrps)
+            dset->pangrps = strdup_local(src.dset->pangrps);
 
         // we set obs labels
         set_obs_labels_();
@@ -278,14 +306,15 @@ GretlDataset::GretlDataset (const GretlDataset &src) : id_(next_obj_id_++)
     }
 }
 
-GretlDataset::~GretlDataset (void)
+GretlDataset::~GretlDataset(void)
 {
-    if (is_default) default_dataset_.reset();
+    if (is_default)
+        default_dataset_.reset();
     dataset_.erase(id_);
     free_dset_();
 }
 
-GretlDatasetPtr GretlDataset::get_dset_by_id_ (int id)
+GretlDatasetPtr GretlDataset::get_dset_by_id_(int id)
 {
     //
     // we return pointer to already registered dataset
@@ -293,25 +322,28 @@ GretlDatasetPtr GretlDataset::get_dset_by_id_ (int id)
     auto it = dataset_.find(id);
 
     if (it != dataset_.end()) {
-        if (auto dataset = it->second.lock()) return dataset;
+        if (auto dataset = it->second.lock())
+            return dataset;
         dataset_.erase(it);
     }
     throw std::invalid_argument("there is no dataset with id = " + std::to_string(id));
 }
 
-void GretlDataset::register_dset_ (const GretlDatasetPtr dataset )
+void GretlDataset::register_dset_(const GretlDatasetPtr dataset)
 {
     //
     // here we register newly created GretlDataset instance
     //
-    if (!dataset) throw std::runtime_error("Attempt to register null dataset");
+    if (!dataset)
+        throw std::runtime_error("Attempt to register null dataset");
 
     auto [it, ok] = dataset_.insert({dataset->get_id(), dataset});
 
-    if (!ok) throw std::logic_error("Duplicate dataset id: " + std::to_string(dataset->get_id()));
+    if (!ok)
+        throw std::logic_error("Duplicate dataset id: " + std::to_string(dataset->get_id()));
 }
 
-GretlDatasetPtr GretlDataset::clone (const GretlDataset &src)
+GretlDatasetPtr GretlDataset::clone(const GretlDataset& src)
 {
     //
     // factory method for copy constructor
@@ -324,7 +356,7 @@ GretlDatasetPtr GretlDataset::clone (const GretlDataset &src)
     return dataset;
 }
 
-GretlDatasetPtr GretlDataset::get_data (const py::object &src, const std::string &source, const py::kwargs &kwargs)
+GretlDatasetPtr GretlDataset::get_data(const py::object& src, const std::string& source, const py::kwargs& kwargs)
 {
     //
     // main factory method for getting data (loading from src or registry)
@@ -341,23 +373,27 @@ GretlDatasetPtr GretlDataset::get_data (const py::object &src, const std::string
         dataset = get_dset_by_id_(src.cast<int>());
         register_dataset = false;
     } else {
-      throw std::invalid_argument("GretlDataset::get_data(): unsupported src type");
+        throw std::invalid_argument("GretlDataset::get_data(): unsupported src type");
     }
-    if (!dataset) handle_gretl_error(E_DATA);
+    if (!dataset)
+        handle_gretl_error(E_DATA);
 
     // we set info
-    if (!source.empty() && dataset->source.empty()) dataset->source = source;
+    if (!source.empty() && dataset->source.empty())
+        dataset->source = source;
 
     // we register dataset
-    if (register_dataset) register_dset_(dataset);
+    if (register_dataset)
+        register_dset_(dataset);
 
     // we set default (id needed)
-    if (!default_dataset_.lock()) dataset->set_as_default();
+    if (!default_dataset_.lock())
+        dataset->set_as_default();
 
     return dataset;
 }
 
-std::set<int> GretlDataset::get_dset_ids (void)
+std::set<int> GretlDataset::get_dset_ids(void)
 {
     //
     // here we return a set of alive dataset's ids
@@ -378,19 +414,20 @@ std::set<int> GretlDataset::get_dset_ids (void)
     return res;
 }
 
-GretlDatasetPtr GretlDataset::default_dataset (void) noexcept
+GretlDatasetPtr GretlDataset::default_dataset(void) noexcept
 {
     return default_dataset_.lock();
 }
 
-void GretlDataset::allocate_dset_ (void)
+void GretlDataset::allocate_dset_(void)
 {
     free_dset_();
     dset = datainfo_new();
-    if (!dset) handle_gretl_error(E_ALLOC);
+    if (!dset)
+        handle_gretl_error(E_ALLOC);
 }
 
-void GretlDataset::free_dset_ (void)
+void GretlDataset::free_dset_(void)
 {
     if (dset) {
         destroy_dataset(dset);
@@ -398,7 +435,10 @@ void GretlDataset::free_dset_ (void)
     }
 }
 
-void GretlDataset::add_or_replace_allocated_series_ (gretl_double_ptr data, const std::string &name, int n, gretl_gchar_ptr label)
+void GretlDataset::add_or_replace_allocated_series_(gretl_double_ptr data,
+                                                    const std::string& name,
+                                                    int n,
+                                                    gretl_gchar_ptr label)
 {
     //
     // Here we add or replace allocated series to dataset
@@ -406,8 +446,11 @@ void GretlDataset::add_or_replace_allocated_series_ (gretl_double_ptr data, cons
     // only if there is no error
     //
     // we do basic checks
-    if (n != dset->n) throw std::invalid_argument("'" + name + "' is of wrong length: is n=" + std::to_string(n) + ", should be n=" + std::to_string(dset->n));
-    if (name.empty()) throw std::invalid_argument("empty variable name");
+    if (n != dset->n)
+        throw std::invalid_argument("'" + name + "' is of wrong length: is n=" + std::to_string(n) +
+                                    ", should be n=" + std::to_string(dset->n));
+    if (name.empty())
+        throw std::invalid_argument("empty variable name");
 
     // we check if we add new or replace series
     int v = get_series_id(name, false);
@@ -417,7 +460,8 @@ void GretlDataset::add_or_replace_allocated_series_ (gretl_double_ptr data, cons
         throw std::invalid_argument("cannot replace the constant series");
     } else if (v < 0) {
         err = check_varname(name.c_str());
-        if (err) handle_gretl_error(err);
+        if (err)
+            handle_gretl_error(err);
         if (user_var_get_type_by_name(name.c_str()) != GRETL_TYPE_NONE) {
             gretl_errmsg_set("There is already an object of this name");
             handle_gretl_error(E_DATA);
@@ -425,7 +469,7 @@ void GretlDataset::add_or_replace_allocated_series_ (gretl_double_ptr data, cons
     }
 
     // we do the job
-    double *data_ptr = data.release();
+    double* data_ptr = data.release();
 
     if (v > 0) {
         err = dataset_replace_series(dset, v, data_ptr, label.get(), DS_GRAB_VALUES);
@@ -442,17 +486,19 @@ void GretlDataset::add_or_replace_allocated_series_ (gretl_double_ptr data, cons
         err = pprintf(printer_.prn_ptr(), "Replaced series %s (ID %d)", name.c_str(), v);
     } else {
         // we setup name and description for new series
-        v = dset->v-1;
+        v = dset->v - 1;
         err = rename_series(dset, v, name.c_str(), OPT_NONE);
-        if (err) handle_gretl_error(err);
+        if (err)
+            handle_gretl_error(err);
         gretl_series_set_label(v, label.get());
         err = pprintf(printer_.prn_ptr(), "Generated series %s (ID %d)", name.c_str(), v);
     }
-    if (err == -1) handle_gretl_error(E_ALLOC);
+    if (err == -1)
+        handle_gretl_error(E_ALLOC);
     printer_.print();
 }
 
-void GretlDataset::set_obs_labels_ (void)
+void GretlDataset::set_obs_labels_(void)
 {
     //
     // we set obs labels
@@ -460,13 +506,13 @@ void GretlDataset::set_obs_labels_ (void)
     char s[OBSLEN];
 
     obs_labels_.resize(dset->n);
-    for (int i=0; i<=dset->n-1; ++i) {
+    for (int i = 0; i <= dset->n - 1; ++i) {
         ntolabel(s, i, dset);
         obs_labels_[i] = s;
     }
 }
 
-GretlDatasetPtr GretlDataset::exec_slice_ (GretlSlice slice_params)
+GretlDatasetPtr GretlDataset::exec_slice_(GretlSlice slice_params)
 {
     //
     // here we execute slicing via smpl() and perma_sample() (for py::slice or std::string)
@@ -486,7 +532,7 @@ GretlDatasetPtr GretlDataset::exec_slice_ (GretlSlice slice_params)
     return res;
 }
 
-int GretlDataset::get_series_id (const std::string &series, const bool verbose) const
+int GretlDataset::get_series_id(const std::string& series, const bool verbose) const
 {
     //
     // method returns id of given series (in dset context)
@@ -494,61 +540,64 @@ int GretlDataset::get_series_id (const std::string &series, const bool verbose) 
     int var_num = -1;
 
     var_num = current_series_index(dset, series.c_str());
-    if (var_num < 0 && verbose) throw std::invalid_argument("'" + series + "': series does not exist");
+    if (var_num < 0 && verbose)
+        throw std::invalid_argument("'" + series + "': series does not exist");
 
     return var_num;
 }
 
-const char *GretlDataset::get_series_name (int id) const
+const char* GretlDataset::get_series_name(int id) const
 {
     //
     // This method is intended for internal C++ use only (not exposed to Python).
     // NOTE: Returns a non-owning pointer managed by the dataset.
     // The caller must not free it or use it after the dataset is destroyed.
     //
-    if (id < 0 || id >= dset->v) throw std::out_of_range("GretlDataset::get_series_name: variable ID out of range");
+    if (id < 0 || id >= dset->v)
+        throw std::out_of_range("GretlDataset::get_series_name: variable ID out of range");
 
     return dset->varname[id];
 }
 
-py::list GretlDataset::get_obs_labels (void) const
+py::list GretlDataset::get_obs_labels(void) const
 {
     return py::cast(obs_labels_);
 }
 
-[[nodiscard]] bool GretlDataset::is_panel (void) const noexcept
+[[nodiscard]] bool GretlDataset::is_panel(void) const noexcept
 {
     return static_cast<bool>(dataset_is_panel(dset));
 }
 
-[[nodiscard]] bool GretlDataset::is_time_series (void) const noexcept
+[[nodiscard]] bool GretlDataset::is_time_series(void) const noexcept
 {
     return static_cast<bool>(dataset_is_time_series(dset));
 }
 
-[[nodiscard]] bool GretlDataset::is_cross_section (void) const noexcept
+[[nodiscard]] bool GretlDataset::is_cross_section(void) const noexcept
 {
     return static_cast<bool>(dataset_is_cross_section(dset));
 }
 
-std::string GretlDataset::info (bool quiet) const
+std::string GretlDataset::info(bool quiet) const
 {
     //
     // method prints basic info about dataset
     //
-    auto *prn = printer_.prn_ptr();
+    auto* prn = printer_.prn_ptr();
 
     print_sample_status(dset, prn);
     pprintf(prn, "\n");
     list_series(dset, OPT_NONE, prn);
-    if (!quiet) printer_.print();
+    if (!quiet)
+        printer_.print();
 
     return printer_.get_buffer();
 }
 
 // T = { std::string ; py::list }
 template <typename T>
-py::object GretlDataset::summary (const T &varlist, const py::kwargs &kwargs)
+py::object GretlDataset::summary(const T& varlist, const py::kwargs& kwargs)
 {
     //
     // this function mimics libgretl's 'summary' command
@@ -561,12 +610,15 @@ py::object GretlDataset::summary (const T &varlist, const py::kwargs &kwargs)
     // we unpack kwargs at first
     gretlopt opt = unpack_kwargs_command<SUMMARY>(fake_dataset, kwargs);
 
-    if (opt & OPT_X) throw std::invalid_argument("for matrices, please use the gretl.Matrix.summary() method");
-    if (!varlist.empty()) varlist_ptr = gretllist(varlist);
+    if (opt & OPT_X)
+        throw std::invalid_argument("for matrices, please use the gretl.Matrix.summary() method");
+    if (!varlist.empty())
+        varlist_ptr = gretllist(varlist);
 
     // based on 'interact.c'
     err = incompatible_options(opt, static_cast<gretlopt>(OPT_B | OPT_W));
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     last_result_cleanup();
     if (opt & OPT_B) {
         err = summary_statistics_by(varlist_ptr.get(), dset, opt, printer_.prn_ptr());
@@ -575,23 +627,25 @@ py::object GretlDataset::summary (const T &varlist, const py::kwargs &kwargs)
         err = list_summary_driver(varlist_ptr.get(), dset, opt, printer_.prn_ptr());
     }
     printer_.print();
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
-    if (no_result) return py::none();
+    if (no_result)
+        return py::none();
 
     return get_accessor("$result");
 }
 template py::object GretlDataset::summary<std::string>(const std::string&, const py::kwargs&);
 template py::object GretlDataset::summary<py::list>(const py::list&, const py::kwargs&);
 
-py::dict GretlDataset::to_dict (void) const
+py::dict GretlDataset::to_dict(void) const
 {
     //
     // we convert gretl data to pydict
     //
     py::dict as_dict;
     py::list vnames, labels;
-    double *tmp = nullptr;
+    double* tmp = nullptr;
     int i = 0;
 
     as_dict[py::cast("periodicity")] = dset->pd;
@@ -601,29 +655,29 @@ py::dict GretlDataset::to_dict (void) const
     // so we skip series 0 when copying from GretlDataset.dset
 
     // copy across the data values
-    DNumPyArrayFC Z({dset->n, dset->v-1});
+    DNumPyArrayFC Z({dset->n, dset->v - 1});
     tmp = Z.mutable_data();
-    for (i=1; i<dset->v; i++) {
+    for (i = 1; i < dset->v; i++) {
         std::memcpy(tmp, dset->Z[i], dset->n * sizeof *tmp);
         tmp += dset->n;
     }
     as_dict[py::cast("data_array")] = Z;
 
     // copy across the series names
-    for (i=1; i<dset->v; i++) {
+    for (i = 1; i < dset->v; i++) {
         vnames.append(dset->varname[i]);
     }
     as_dict[py::cast("varname")] = vnames;
 
     // copy or manufacture obs labels
     if (dset->S != nullptr) {
-        for (i=0; i<dset->n; i++) {
+        for (i = 0; i < dset->n; i++) {
             labels.append(dset->S[i]);
         }
     } else {
         char s[OBSLEN];
 
-        for (i=0; i<dset->n; i++) {
+        for (i = 0; i < dset->n; i++) {
             labels.append(ntolabel(s, i, dset));
         }
     }
@@ -633,7 +687,7 @@ py::dict GretlDataset::to_dict (void) const
 }
 
 template <typename T>
-void GretlDataset::to_file (const std::string &filename, const T &varlist, const py::kwargs &kwargs)
+void GretlDataset::to_file(const std::string& filename, const T& varlist, const py::kwargs& kwargs)
 {
     //
     // methods which mimics libgretl's STORE command
@@ -643,7 +697,8 @@ void GretlDataset::to_file (const std::string &filename, const T &varlist, const
     int err = 0;
 
     // we handle varlist
-    if (!varlist.empty()) var_list = gretllist(varlist);
+    if (!varlist.empty())
+        var_list = gretllist(varlist);
 
     // we unpack kwargs;
     opt_ = unpack_kwargs_command<STORE>(fake_dataset, kwargs);
@@ -654,14 +709,15 @@ void GretlDataset::to_file (const std::string &filename, const T &varlist, const
     } else {
         err = write_data(filename.c_str(), var_list.get(), dset, opt_, printer_.prn_ptr());
     }
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     printer_.print();
 }
 template void GretlDataset::to_file<std::string>(const std::string&, const std::string&, const py::kwargs&);
 template void GretlDataset::to_file<py::list>(const std::string&, const py::list&, const py::kwargs&);
 
 template <typename T>
-GretlMatrixPtr GretlDataset::to_matrix (const T &list, int startobs, int endobs, const std::string &missing)
+GretlMatrixPtr GretlDataset::to_matrix(const T& list, int startobs, int endobs, const std::string& missing)
 {
     //
     // here we construct GretlMatrix from dataset based on given list
@@ -685,9 +741,12 @@ GretlMatrixPtr GretlDataset::to_matrix (const T &list, int startobs, int endobs,
     const int t1 = startobs ? startobs : dset->t1;
     const int t2 = endobs ? endobs : dset->t2;
 
-    if (t1 < 0 || t1 >= dset->n) throw std::invalid_argument("startobs out of range");
-    if (t2 < 0 || t2 >= dset->n) throw std::invalid_argument("endobs out of range");
-    if (t1 > t2) throw std::invalid_argument("startobs cannot be greater than endobs");
+    if (t1 < 0 || t1 >= dset->n)
+        throw std::invalid_argument("startobs out of range");
+    if (t2 < 0 || t2 >= dset->n)
+        throw std::invalid_argument("endobs out of range");
+    if (t1 > t2)
+        throw std::invalid_argument("startobs cannot be greater than endobs");
     if (missing == "ok") {
         missop_code = M_MISSING_OK;
     } else if (missing == "error") {
@@ -697,15 +756,23 @@ GretlMatrixPtr GretlDataset::to_matrix (const T &list, int startobs, int endobs,
     } else {
         throw std::invalid_argument("unknown value for missing");
     }
-    res = std::make_shared<GretlMatrix>(gretl_matrix_data_subset(gretl_list.get(), dset, t1, t2, missop_code, &err), false);
-    if (err) handle_gretl_error(err);
+    res = std::make_shared<GretlMatrix>(gretl_matrix_data_subset(gretl_list.get(), dset, t1, t2, missop_code, &err),
+                                        false);
+    if (err)
+        handle_gretl_error(err);
 
     return res;
 }
-template GretlMatrixPtr GretlDataset::to_matrix<std::string>(const std::string &list, int startobs, int endobs, const std::string &missing);
-template GretlMatrixPtr GretlDataset::to_matrix<py::list>(const py::list &list, int startobs, int endobs, const std::string &missing);
+template GretlMatrixPtr GretlDataset::to_matrix<std::string>(const std::string& list,
+                                                             int startobs,
+                                                             int endobs,
+                                                             const std::string& missing);
+template GretlMatrixPtr GretlDataset::to_matrix<py::list>(const py::list& list,
+                                                          int startobs,
+                                                          int endobs,
+                                                          const std::string& missing);
 
-char *GretlDataset::add_series (gretl_double_ptr data, const std::string &name, int n, gretl_gchar_ptr label)
+char* GretlDataset::add_series(gretl_double_ptr data, const std::string& name, int n, gretl_gchar_ptr label)
 {
     //
     // Here we add existing series to dataset
@@ -716,7 +783,7 @@ char *GretlDataset::add_series (gretl_double_ptr data, const std::string &name, 
     return dset->varname[get_series_id(name, false)];
 }
 
-void GretlDataset::add_series (const py::array &data, const std::string &name)
+void GretlDataset::add_series(const py::array& data, const std::string& name)
 {
     //
     // Here we add existing py::array to dataset
@@ -725,14 +792,16 @@ void GretlDataset::add_series (const py::array &data, const std::string &name)
     NumPyArrayView view;
 
     NumPyArray_extract(data, view);
-    if ((std::min)(view.cols, view.rows) > 1) throw std::invalid_argument("given variable is not a vector");
+    if ((std::min)(view.cols, view.rows) > 1)
+        throw std::invalid_argument("given variable is not a vector");
 
     // we do the job (if dimensions match, we take fast track)
     if ((std::max)(view.cols, view.rows) == dset->n) {
         // we use std::malloc since memory will be deallocated by libgretl
         gretl_double_ptr data_copy(static_cast<double*>(std::malloc(dset->n * sizeof(double))));
 
-        if (!data_copy) handle_gretl_error(E_ALLOC);
+        if (!data_copy)
+            handle_gretl_error(E_ALLOC);
         NumPyArray_to_gretl_storage<double>(view, data_copy.get(), 0, true);
         add_or_replace_allocated_series_(std::move(data_copy), name, dset->n);
     } else {
@@ -740,22 +809,25 @@ void GretlDataset::add_series (const py::array &data, const std::string &name)
     }
 }
 
-void GretlDataset::add_series (const GretlMatrix &data, const std::string &name)
+void GretlDataset::add_series(const GretlMatrix& data, const std::string& name)
 {
     //
     // Here we add existing GretlMatrix to dataset
     // Note: the underline data is copied (deep copy)
     //
 
-    if ((std::min)(data.cols(), data.rows()) > 1) throw std::invalid_argument("given variable is not a vector");
-    if (data.is_complex()) throw std::invalid_argument("given matrix is complex, must be real");
+    if ((std::min)(data.cols(), data.rows()) > 1)
+        throw std::invalid_argument("given variable is not a vector");
+    if (data.is_complex())
+        throw std::invalid_argument("given matrix is complex, must be real");
 
     // we do the job (if dimensions match, we take fast track)
     if ((std::max)(data.cols(), data.rows()) == dset->n) {
         // we use std::malloc since memory will be deallocated by libgretl
         gretl_double_ptr data_copy(static_cast<double*>(std::malloc(dset->n * sizeof(double))));
 
-        if (!data_copy) handle_gretl_error(E_ALLOC);
+        if (!data_copy)
+            handle_gretl_error(E_ALLOC);
         std::memcpy(data_copy.get(), data.val(), dset->n * sizeof(double));
         add_or_replace_allocated_series_(std::move(data_copy), name, dset->n);
     } else {
@@ -784,31 +856,31 @@ void GretlDataset::add_series (const GretlMatrix &data, const std::string &name)
     }
 }
 
-void GretlDataset::new_series (const std::string &formula)
+void GretlDataset::new_series(const std::string& formula)
 {
     // new series according to @formula
     gretl_generate<GRETL_TYPE_SERIES>(formula, shared_from_this());
 }
 
-void GretlDataset::new_series (const std::string &name, const std::string &value)
+void GretlDataset::new_series(const std::string& name, const std::string& value)
 {
     // new series according to @name and @value
     gretl_generate<GRETL_TYPE_SERIES>(value, shared_from_this(), name);
 }
 
-void GretlDataset::new_list (const std::string &formula)
+void GretlDataset::new_list(const std::string& formula)
 {
     // new list according to @formula
     gretl_generate<GRETL_TYPE_LIST>(formula, shared_from_this());
 }
 
-void GretlDataset::new_list (const std::string &name, const std::string &value)
+void GretlDataset::new_list(const std::string& name, const std::string& value)
 {
     // new list according to @name and @value
     gretl_generate<GRETL_TYPE_LIST>(value, shared_from_this(), name);
 }
 
-void GretlDataset::rename (int series_id, const std::string &newname, const py::kwargs &kwargs)
+void GretlDataset::rename(int series_id, const std::string& newname, const py::kwargs& kwargs)
 {
     //
     // this method mimics libgretl's 'rename' command
@@ -820,11 +892,12 @@ void GretlDataset::rename (int series_id, const std::string &newname, const py::
     // we do the job
     int err = rename_series(dset, series_id, newname.c_str(), opt_);
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 }
 
 template <typename T, GretlCmdIndex CI>
-void GretlDataset::transforms (const T &varlist, const py::kwargs &kwargs)
+void GretlDataset::transforms(const T& varlist, const py::kwargs& kwargs)
 {
     //
     // interface to several gretl's commands (CI)
@@ -845,7 +918,7 @@ void GretlDataset::transforms (const T &varlist, const py::kwargs &kwargs)
     }
 
     // we do the job
-    int *var_list_raw_ptr = var_list.release();
+    int* var_list_raw_ptr = var_list.release();
 
     if constexpr (CI == SQUARE) {
         err = list_xpxgenr(&var_list_raw_ptr, dset, opt_);
@@ -856,10 +929,12 @@ void GretlDataset::transforms (const T &varlist, const py::kwargs &kwargs)
     } else if constexpr (CI == STDIZE) {
         err = list_stdgenr(var_list_raw_ptr, dset, opt_);
     } else {
-        static_assert(always_false<std::integral_constant<GretlCmdIndex, CI>>, "GretlDataset::transforms(): unsupported command");
+        static_assert(always_false<std::integral_constant<GretlCmdIndex, CI>>,
+                      "GretlDataset::transforms(): unsupported command");
     }
     var_list.reset(var_list_raw_ptr);
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // based on interact.c
     maybe_list_series(dset, printer_.prn_ptr());
@@ -877,7 +952,7 @@ template void GretlDataset::transforms<py::list, DISCRETE>(const py::list&, cons
 template void GretlDataset::transforms<py::list, STDIZE>(const py::list&, const py::kwargs&);
 
 template <typename T, GretlCmdIndex CI>
-void GretlDataset::transforms_no_opts (const T &varlist)
+void GretlDataset::transforms_no_opts(const T& varlist)
 {
     //
     // interface to transformation commands which take no options
@@ -901,9 +976,11 @@ void GretlDataset::transforms_no_opts (const T &varlist)
     } else if constexpr (CI == ORTHDEV) {
         err = list_orthdev(var_list.get(), dset);
     } else {
-        static_assert(always_false<std::integral_constant<GretlCmdIndex, CI>>,"GretlDataset::transforms_no_opts(): unsupported command");
+        static_assert(always_false<std::integral_constant<GretlCmdIndex, CI>>,
+                      "GretlDataset::transforms_no_opts(): unsupported command");
     }
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // based on interact.c
     maybe_list_series(dset, printer_.prn_ptr());
@@ -922,7 +999,7 @@ template void GretlDataset::transforms_no_opts<py::list, SDIFF>(const py::list&)
 template void GretlDataset::transforms_no_opts<py::list, LOGS>(const py::list&);
 template void GretlDataset::transforms_no_opts<py::list, ORTHDEV>(const py::list&);
 
-std::string GretlDataset::repr (void) const
+std::string GretlDataset::repr(void) const
 {
     // we set source of the dataset
     std::string ret = (from_file_ ? "Read datafile: " : "Loaded: ") + source + "\n";
@@ -944,19 +1021,20 @@ std::string GretlDataset::repr (void) const
     return ret;
 }
 
-void GretlDataset::print (const std::string &varlist, const py::kwargs &kwargs)
+void GretlDataset::print(const std::string& varlist, const py::kwargs& kwargs)
 {
     auto final_kwargs = copy_dict_or_kwargs<py::kwargs>(kwargs);
 
     // check for banned options
-    if (kwargs.contains("data")) throw std::invalid_argument("'data': option not available");
+    if (kwargs.contains("data"))
+        throw std::invalid_argument("'data': option not available");
 
     // we do the job
     final_kwargs["data"] = shared_from_this(); // we must add itself (dataset) for global printer
     do_gretl_print<GretlDataset>(varlist, final_kwargs);
 }
 
-void GretlDataset::print (const py::list &varlist, const py::kwargs &kwargs)
+void GretlDataset::print(const py::list& varlist, const py::kwargs& kwargs)
 {
     //
     // wrapper for varlist passed as list
@@ -971,7 +1049,8 @@ void GretlDataset::print (const py::list &varlist, const py::kwargs &kwargs)
         if (list) {
             gretl_char_ptr list_str(gretl_list_to_string(list.get(), dset, &err));
 
-            if (err) handle_gretl_error(err);
+            if (err)
+                handle_gretl_error(err);
             varlist_str = std::string(list_str.get());
         }
     }
@@ -980,7 +1059,7 @@ void GretlDataset::print (const py::list &varlist, const py::kwargs &kwargs)
     print(varlist_str, kwargs);
 }
 
-void GretlDataset::smpl (const std::string &startobs, const std::string &endobs, const py::kwargs &kwargs)
+void GretlDataset::smpl(const std::string& startobs, const std::string& endobs, const py::kwargs& kwargs)
 {
     //
     // method mimics 'smpl' as close as possible (1:1?)
@@ -994,7 +1073,8 @@ void GretlDataset::smpl (const std::string &startobs, const std::string &endobs,
         //
         opt = static_cast<gretlopt>(opt ^ OPT_F);
 
-        if (opt & OPT_Q) opt = static_cast<gretlopt>(opt ^ OPT_Q);
+        if (opt & OPT_Q)
+            opt = static_cast<gretlopt>(opt ^ OPT_Q);
 
         return opt == OPT_NONE ? 0 : E_BADOPT;
     };
@@ -1032,27 +1112,41 @@ void GretlDataset::smpl (const std::string &startobs, const std::string &endobs,
         err = E_NODATA;
     } else if (opt_ & OPT_F) {
         err = check_smpl_full(opt_);
-        if (!err) err = restore_full_sample(dset, nullptr);
+        if (!err)
+            err = restore_full_sample(dset, nullptr);
     } else if (opt_ == OPT_T && startobs.empty()) {
-        err = perma_sample(dset, opt_, printer_.prn_ptr(), nullptr);                                               // --permanent, by itself
+        err = perma_sample(dset, opt_, printer_.prn_ptr(), nullptr); // --permanent, by itself
     } else if (opt_ & (OPT_U | OPT_X)) {
-        err = set_panel_sample(startobs.c_str(), endobs.c_str(), opt_, dset, nullptr, printer_.prn_ptr());         // panel data: --unit or --time option
+        err = set_panel_sample(startobs.c_str(),
+                               endobs.c_str(),
+                               opt_,
+                               dset,
+                               nullptr,
+                               printer_.prn_ptr()); // panel data: --unit or --time option
     } else if (smpl_restrict(opt_)) {
-        err = restrict_sample(startobs.c_str(), var_list.get(), dset, nullptr, opt_, printer_.prn_ptr(), nullptr); // --restrict, --dummy, etc.
+        err = restrict_sample(startobs.c_str(),
+                              var_list.get(),
+                              dset,
+                              nullptr,
+                              opt_,
+                              printer_.prn_ptr(),
+                              nullptr); // --restrict, --dummy, etc.
     } else if (startobs.empty() && endobs.empty()) {
-        print_smpl(dset, get_full_length_n(), OPT_F, printer_.prn_ptr());                                           // no args given: give a report
+        print_smpl(dset, get_full_length_n(), OPT_F, printer_.prn_ptr()); // no args given: give a report
         //print_smpl(dset, get_full_length_n(), OPT_NONE, GP_.prn_ptr());
         report = true;
     } else {
-        err = set_sample(startobs.c_str(), endobs.c_str(), dset, opt_);                                            // simple setting of t1, t2 business /
+        err = set_sample(startobs.c_str(), endobs.c_str(), dset, opt_); // simple setting of t1, t2 business /
     }
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
-    if (!report && !(opt_ & OPT_Q)) print_smpl(dset, get_full_length_n(), OPT_NONE, printer_.prn_ptr());
+    if (!report && !(opt_ & OPT_Q))
+        print_smpl(dset, get_full_length_n(), OPT_NONE, printer_.prn_ptr());
     printer_.print();
 }
 
-GretlDatasetPtr GretlDataset::getitem_impl (const py::slice &slice)
+GretlDatasetPtr GretlDataset::getitem_impl(const py::slice& slice)
 {
     //
     // slicing via Python's slice'
@@ -1067,7 +1161,7 @@ GretlDatasetPtr GretlDataset::getitem_impl (const py::slice &slice)
     return res;
 }
 
-GretlDatasetPtr GretlDataset::getitem_impl (const std::string &slice)
+GretlDatasetPtr GretlDataset::getitem_impl(const std::string& slice)
 {
     //
     // slicing via string
@@ -1082,7 +1176,7 @@ GretlDatasetPtr GretlDataset::getitem_impl (const std::string &slice)
     return res;
 }
 
-GretlDatasetPtr GretlDataset::getitem_impl (const py::list &slice)
+GretlDatasetPtr GretlDataset::getitem_impl(const py::list& slice)
 {
     //
     // slicing via Python's py::list (for dropping variables)
@@ -1096,9 +1190,10 @@ GretlDatasetPtr GretlDataset::getitem_impl (const py::list &slice)
     std::ostringstream oss;
 
     // we construct list of variables to retain
-    for (size_t i=0; i<slice.size(); ++i) {
+    for (size_t i = 0; i < slice.size(); ++i) {
         oss << py::str(slice[i]).cast<std::string>();
-        if (i + 1 < slice.size()) oss << " ";
+        if (i + 1 < slice.size())
+            oss << " ";
     }
     slice_str = oss.str();
     gretl_list_ptr slice_list = gretllist(slice_str);
@@ -1106,10 +1201,12 @@ GretlDatasetPtr GretlDataset::getitem_impl (const py::list &slice)
     // we construct list of variables to drop
     gretl_list_ptr full_list(full_var_list(dset, nullptr));
     drop_list = gretl_list_ptr(gretl_list_drop(full_list.get(), slice_list.get(), &err));
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // we do the job
-    err = gretl_delete_variables(drop_list.get(), nullptr, OPT_F, res->dset, nullptr, printer_.prn_ptr());   // dropping variables
+    err = gretl_delete_variables(
+        drop_list.get(), nullptr, OPT_F, res->dset, nullptr, printer_.prn_ptr()); // dropping variables
     if (err) {
         printer_.print();
         handle_gretl_error(err);
@@ -1123,7 +1220,7 @@ GretlDatasetPtr GretlDataset::getitem_impl (const py::list &slice)
 }
 
 template <typename T>
-std::pair<py::object, py::object> GretlDataset::corr (const T &varlist, const py::kwargs &kwargs)
+std::pair<py::object, py::object> GretlDataset::corr(const T& varlist, const py::kwargs& kwargs)
 {
     //
     // general interface for computing correlations
@@ -1153,7 +1250,8 @@ std::pair<py::object, py::object> GretlDataset::corr (const T &varlist, const py
     } else {
         err = gretl_corrmx(var_list.get(), dset, opt_, printer_.prn_ptr());
     }
-    if (err) handle_gretl_error(err, err == 1 ? printer_.get_buffer() : "");
+    if (err)
+        handle_gretl_error(err, err == 1 ? printer_.get_buffer() : "");
 
     // print and translate the generated gnuplot script, if available
     printer_.print();
@@ -1164,7 +1262,7 @@ template std::pair<py::object, py::object> GretlDataset::corr<std::string>(const
 template std::pair<py::object, py::object> GretlDataset::corr<py::list>(const py::list&, const py::kwargs&);
 
 template <typename T>
-GretlMatrixPtr GretlDataset::cov (const T &varlist)
+GretlMatrixPtr GretlDataset::cov(const T& varlist)
 {
     //
     // we compute covariance for given variables
@@ -1186,14 +1284,15 @@ GretlMatrixPtr GretlDataset::cov (const T &varlist)
 
     // we do the job
     mat.reset(gretl_covariance_matrix_from_varlist(var_list.get(), dset, nullptr, &err));
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     return std::make_shared<GretlMatrix>(mat.release(), false);
 }
 template GretlMatrixPtr GretlDataset::cov<std::string>(const std::string&);
 template GretlMatrixPtr GretlDataset::cov<py::list>(const py::list&);
 
-std::pair<py::object, py::object> GretlDataset::hurst (const std::string &series, const std::string &plot)
+std::pair<py::object, py::object> GretlDataset::hurst(const std::string& series, const std::string& plot)
 {
     //
     // we compute the Hurst exponent for given series
@@ -1203,22 +1302,25 @@ std::pair<py::object, py::object> GretlDataset::hurst (const std::string &series
     opt_ = OPT_NONE;
 
     // we do the job
-    if (!plot.empty()) gretl_valid_long_opt(opt_, HURST, "plot", py::handle(), plotter.filename().c_str());
+    if (!plot.empty())
+        gretl_valid_long_opt(opt_, HURST, "plot", py::handle(), plotter.filename().c_str());
     var_list = gretllist(series);
     int err = hurstplot(var_list.get(), dset, opt_, printer_.prn_ptr());
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     printer_.print();
 
     return {get_accessor("$result"), plotter.display()};
 }
 
-std::pair<GretlBundlePtr, py::object> GretlDataset::freq (const std::string &var, const py::kwargs &kwargs)
+std::pair<GretlBundlePtr, py::object> GretlDataset::freq(const std::string& var, const py::kwargs& kwargs)
 {
     //
     // method mimics freq command (based on interact.c)
     //
-    if (var.empty()) handle_gretl_error(E_NOVARS);
+    if (var.empty())
+        handle_gretl_error(E_NOVARS);
 
     GretlPlot plotter;
     GretlBundlePtr res = std::make_shared<GretlBundle>();
@@ -1231,7 +1333,8 @@ std::pair<GretlBundlePtr, py::object> GretlDataset::freq (const std::string &var
     // we do the job
     last_result_cleanup();
     err = freqdist(get_series_id(var), dset, opt_, printer_.prn_ptr());
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     printer_.print();
 
     // material we return
@@ -1252,7 +1355,7 @@ std::pair<GretlBundlePtr, py::object> GretlDataset::freq (const std::string &var
 }
 
 template <typename T>
-std::pair<py::object, py::object> GretlDataset::xcorrgm (const T &varlist, int order, const py::kwargs &kwargs)
+std::pair<py::object, py::object> GretlDataset::xcorrgm(const T& varlist, int order, const py::kwargs& kwargs)
 {
     //
     // we perform cross-correlogram for vars
@@ -1274,15 +1377,17 @@ std::pair<py::object, py::object> GretlDataset::xcorrgm (const T &varlist, int o
     // we do the job
     int err = xcorrgram(var_list.get(), order, dset, opt_, printer_.prn_ptr());
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     return {get_accessor("$result"), plotter.display()};
 }
-template std::pair<py::object, py::object> GretlDataset::xcorrgm<std::string>(const std::string&, int, const py::kwargs&);
+template std::pair<py::object, py::object> GretlDataset::xcorrgm<std::string>(const std::string&,
+                                                                              int,
+                                                                              const py::kwargs&);
 template std::pair<py::object, py::object> GretlDataset::xcorrgm<py::list>(const py::list&, int, const py::kwargs&);
 
-
-# if 0 // not yet
+#if 0 // not yet
 std::pair<GretlMatrixPtr, py::object> GretlDataset::pergm (
     const std::string &series, int bandwidth, const py::kwargs &kwargs)
 {
@@ -1331,9 +1436,8 @@ std::pair<GretlMatrixPtr, py::object> GretlDataset::pergm (
 }
 #endif
 
-
 template <typename T>
-py::object GretlDataset::pca (const T &varlist, const py::kwargs &kwargs)
+py::object GretlDataset::pca(const T& varlist, const py::kwargs& kwargs)
 {
     //
     // we perform Principal Components Analysis following
@@ -1358,15 +1462,17 @@ py::object GretlDataset::pca (const T &varlist, const py::kwargs &kwargs)
 
     // we do the job (based on interact.c)
     VMatrix_ptr cmat{nullptr};
-    PRN *prn = printer_.prn_ptr();
+    PRN* prn = printer_.prn_ptr();
     int err = 0;
 
     // adding OPT_N ensures a uniform sample
     // for the correlation or covariance matrix
     cmat.reset(corrlist(PCA, var_list.get(), dset, static_cast<gretlopt>(opt_ | OPT_N), &err));
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     err = call_pca_plugin(cmat.get(), dset, opt_, prn);
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     if (static_cast<gretlopt>(opt_ & (OPT_O | OPT_A)) && gretl_messages_on())
         pputs(prn, _("Generated principal component series\n")); /* results saved as series */
     printer_.print();
@@ -1377,16 +1483,20 @@ template py::object GretlDataset::pca<std::string>(const std::string&, const py:
 template py::object GretlDataset::pca<py::list>(const py::list&, const py::kwargs&);
 
 template <typename T>
-GretlBundlePtr GretlDataset::kmeans (const T &varlist, int centers, const GretlBundlePtr opts)
+GretlBundlePtr GretlDataset::kmeans(const T& varlist, int centers, const GretlBundlePtr opts)
 {
     //
     // here we perform kmeans analysis
     //
     gretl_list_ptr list(gretllist(varlist));
     int err = 0;
-    auto res = std::make_shared<GretlBundle>(gretl_kmeans(nullptr, list.get(), centers, nullptr, opts ? opts->get_ptr() : nullptr, dset, printer_.prn_ptr(), &err), false);
+    auto res = std::make_shared<GretlBundle>(
+        gretl_kmeans(
+            nullptr, list.get(), centers, nullptr, opts ? opts->get_ptr() : nullptr, dset, printer_.prn_ptr(), &err),
+        false);
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     printer_.print();
 
     return res;
@@ -1395,16 +1505,25 @@ template GretlBundlePtr GretlDataset::kmeans<std::string>(const std::string&, in
 template GretlBundlePtr GretlDataset::kmeans<py::list>(const py::list&, int, const GretlBundlePtr);
 
 template <typename T>
-GretlBundlePtr GretlDataset::kmeans (const T &varlist, const GretlMatrix &centers, const GretlBundlePtr opts)
+GretlBundlePtr GretlDataset::kmeans(const T& varlist, const GretlMatrix& centers, const GretlBundlePtr opts)
 {
     //
     // here we perform kmeans analysis
     //
     gretl_list_ptr list(gretllist(varlist));
     int err = 0;
-    auto res = std::make_shared<GretlBundle>(gretl_kmeans(nullptr, list.get(), 0, centers.get_ptr(), opts ? opts->get_ptr() : nullptr, dset, printer_.prn_ptr(), &err), false);
+    auto res = std::make_shared<GretlBundle>(gretl_kmeans(nullptr,
+                                                          list.get(),
+                                                          0,
+                                                          centers.get_ptr(),
+                                                          opts ? opts->get_ptr() : nullptr,
+                                                          dset,
+                                                          printer_.prn_ptr(),
+                                                          &err),
+                                             false);
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     printer_.print();
 
     return res;
@@ -1413,7 +1532,7 @@ template GretlBundlePtr GretlDataset::kmeans<std::string>(const std::string&, co
 template GretlBundlePtr GretlDataset::kmeans<py::list>(const py::list&, const GretlMatrix&, const GretlBundlePtr);
 
 template <typename T>
-py::object GretlDataset::xtab (const T &varlist, const py::kwargs &kwargs)
+py::object GretlDataset::xtab(const T& varlist, const py::kwargs& kwargs)
 {
     //
     // method mimics 'xtab' command
@@ -1438,7 +1557,8 @@ py::object GretlDataset::xtab (const T &varlist, const py::kwargs &kwargs)
     // we do the job
     int err = crosstab(var_list.get(), dset, opt_, printer_.prn_ptr());
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     printer_.print();
 
     return get_accessor("$result");
@@ -1446,8 +1566,7 @@ py::object GretlDataset::xtab (const T &varlist, const py::kwargs &kwargs)
 template py::object GretlDataset::xtab<std::string>(const std::string&, const py::kwargs&);
 template py::object GretlDataset::xtab<py::list>(const py::list&, const py::kwargs&);
 
-void GretlDataset::setobs (const std::string &periodicity,
-                           const std::string &startobs, const py::kwargs &kwargs)
+void GretlDataset::setobs(const std::string& periodicity, const std::string& startobs, const py::kwargs& kwargs)
 {
     //
     // A method to mimic gretl's 'setobs' command
@@ -1460,34 +1579,37 @@ void GretlDataset::setobs (const std::string &periodicity,
     // we do the job (based on interact.c)
     int err = set_obs(periodicity.c_str(), startobs.c_str(), dset, opt_);
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     if (dset->n > 0) {
-        if (!(opt_ & (OPT_I | OPT_G))) print_smpl(dset, 0, OPT_NONE, printer_.prn_ptr());
+        if (!(opt_ & (OPT_I | OPT_G)))
+            print_smpl(dset, 0, OPT_NONE, printer_.prn_ptr());
     } else {
         pprintf(printer_.prn_ptr(), _("data frequency = %d\n"), dset->pd);
     }
     printer_.print();
 }
 
-void GretlDataset::set_as_default (void) noexcept
+void GretlDataset::set_as_default(void) noexcept
 {
-    if (auto current_default = default_dataset_.lock()) current_default->is_default = false;
+    if (auto current_default = default_dataset_.lock())
+        current_default->is_default = false;
     default_dataset_ = weak_from_this();
     is_default = true;
 }
 
-int GretlDataset::get_id (void) const noexcept
+int GretlDataset::get_id(void) const noexcept
 {
     return id_;
 }
 
-void GretlDataset::gretl_series_set_label (const int number, char *label)
+void GretlDataset::gretl_series_set_label(const int number, char* label)
 {
     series_set_label(dset, number, label);
 }
 
 template <typename T>
-void GretlDataset::lags (const T &varlist, int order)
+void GretlDataset::lags(const T& varlist, int order)
 {
     //
     // interface to libgretl's list_laggenr
@@ -1502,11 +1624,12 @@ void GretlDataset::lags (const T &varlist, int order)
     }
 
     // we do the job
-    int *var_list_raw_ptr = var_list.release();
+    int* var_list_raw_ptr = var_list.release();
     int err = list_laggenr(&var_list_raw_ptr, 1, order, nullptr, dset, 0, OPT_NONE);
 
     var_list.reset(var_list_raw_ptr);
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // based on interact.c
     maybe_list_series(dset, printer_.prn_ptr());
@@ -1518,7 +1641,7 @@ template void GretlDataset::lags<std::string>(const std::string&, int);
 template void GretlDataset::lags<py::list>(const py::list&, int);
 
 template <typename T>
-void GretlDataset::do_modify_dataset (DatasetOp op, const T &list, const std::string &param, const py::kwargs &kwargs)
+void GretlDataset::do_modify_dataset(DatasetOp op, const T& list, const std::string& param, const py::kwargs& kwargs)
 {
     //
     // interface to libgretl's modify_dataset(),
@@ -1526,7 +1649,7 @@ void GretlDataset::do_modify_dataset (DatasetOp op, const T &list, const std::st
     //
     std::nullptr_t fake_dataset = nullptr;
     gretl_list_ptr var_list{nullptr};
-    const char *param_ptr;
+    const char* param_ptr;
 
     // construct the variable list for sorting operations
     if (op == DS_SORTBY || op == DS_DSORTBY) {
@@ -1552,21 +1675,33 @@ void GretlDataset::do_modify_dataset (DatasetOp op, const T &list, const std::st
     // we do the job
     int err = modify_dataset(dset, op, var_list.get(), param_ptr, opt_, printer_.prn_ptr());
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     printer_.print();
 }
-template void GretlDataset::do_modify_dataset<std::string>(DatasetOp, const std::string&, const std::string&, const py::kwargs&);
-template void GretlDataset::do_modify_dataset<py::list>(DatasetOp, const py::list&, const std::string&, const py::kwargs&);
-template void GretlDataset::do_modify_dataset<std::nullptr_t>(DatasetOp, const std::nullptr_t&, const std::string&, const py::kwargs&);
+template void GretlDataset::do_modify_dataset<std::string>(DatasetOp,
+                                                           const std::string&,
+                                                           const std::string&,
+                                                           const py::kwargs&);
+template void GretlDataset::do_modify_dataset<py::list>(DatasetOp,
+                                                        const py::list&,
+                                                        const std::string&,
+                                                        const py::kwargs&);
+template void GretlDataset::do_modify_dataset<std::nullptr_t>(DatasetOp,
+                                                              const std::nullptr_t&,
+                                                              const std::string&,
+                                                              const py::kwargs&);
 
-GretlMatrixPtr GretlDataset::tdisagg (py::object Y, int s, const py::kwargs &kwargs)
+GretlMatrixPtr GretlDataset::tdisagg(py::object Y, int s, const py::kwargs& kwargs)
 {
     // we exclude a pure matrix-based cases
     if (is_pygretlmatrix(Y)) {
         if (!kwargs.contains("X") || kwargs["X"].is_none()) {
-            handle_gretl_error(E_INVARG, "Y", "is gretl.Matrix object without dataset-based X; please use gretl.tdisagg() instead");
+            handle_gretl_error(
+                E_INVARG, "Y", "is gretl.Matrix object without dataset-based X; please use gretl.tdisagg() instead");
         } else if (is_pygretlmatrix(kwargs["X"])) {
-            handle_gretl_error(E_INVARG, "Y and X", "both arguments are gretl.Matrix objects; please use gretl.tdisagg() instead");
+            handle_gretl_error(
+                E_INVARG, "Y and X", "both arguments are gretl.Matrix objects; please use gretl.tdisagg() instead");
         }
     }
 
@@ -1574,7 +1709,7 @@ GretlMatrixPtr GretlDataset::tdisagg (py::object Y, int s, const py::kwargs &kwa
 }
 
 template <typename T>
-py::list GretlDataset::hflags (int lmin, int lmax, const T &hfvars)
+py::list GretlDataset::hflags(int lmin, int lmax, const T& hfvars)
 {
     //
     // interface to libretl's hflags() function
@@ -1583,7 +1718,8 @@ py::list GretlDataset::hflags (int lmin, int lmax, const T &hfvars)
     gretl_list_ptr gretl_list{nullptr};
 
     // we construct gretl_list based on hfvars
-    if (hfvars.empty()) handle_gretl_error(E_NOVARS);
+    if (hfvars.empty())
+        handle_gretl_error(E_NOVARS);
     if constexpr (is_gretllist_arg_v<T>) {
         gretl_list = gretllist(hfvars);
     } else {
@@ -1591,21 +1727,24 @@ py::list GretlDataset::hflags (int lmin, int lmax, const T &hfvars)
     }
     auto cfac = gretl_list.get()[0];
 
-    if (!cfac) return py::list();
-    if (cfac < 2) handle_gretl_error(E_INVARG, "hflags: not a MIDAS list");
+    if (!cfac)
+        return py::list();
+    if (cfac < 2)
+        handle_gretl_error(E_INVARG, "hflags: not a MIDAS list");
 
     // we do the job
-    auto *list = gretl_list.release();
+    auto* list = gretl_list.release();
     int err = list_laggenr(&list, lmin, lmax, nullptr, dset, cfac, OPT_L);
 
     gretl_list.reset(list);
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // return the names of the generated series
     std::vector<std::string> res;
     res.reserve(gretl_list.get()[0]);
 
-    for (int i=1; i<=gretl_list.get()[0]; ++i) {
+    for (int i = 1; i <= gretl_list.get()[0]; ++i) {
         res.push_back(dset->varname[gretl_list.get()[i]]);
     }
 
@@ -1614,32 +1753,34 @@ py::list GretlDataset::hflags (int lmin, int lmax, const T &hfvars)
 template py::list GretlDataset::hflags<std::string>(int, int, const std::string&);
 template py::list GretlDataset::hflags<py::list>(int, int, const py::list&);
 
-py::list GretlDataset::varnames (void) const
+py::list GretlDataset::varnames(void) const
 {
     return c_style_char_array_to_container<py::list>(dset->varname, dset->v);
 }
 
-void GretlDataset::linked_models_add (const int model_id)
+void GretlDataset::linked_models_add(const int model_id)
 {
     linked_models_.insert(model_id);
 }
 
-void GretlDataset::linked_models_del (const int model_id)
+void GretlDataset::linked_models_del(const int model_id)
 {
     linked_models_.erase(model_id);
 }
 
-std::unordered_set<int> GretlDataset::linked_models_list (void) const
+std::unordered_set<int> GretlDataset::linked_models_list(void) const
 {
     return linked_models_;
 }
 
-py::object GretlDataset::get_accessor (const std::string &name)
+py::object GretlDataset::get_accessor(const std::string& name)
 {
     return do_get_accessor<GRETL_OBJ_DSET>(name, shared_from_this(), nullptr);
 }
 
-std::pair<GretlBundlePtr, py::object> GretlDataset::test (const std::string &type, const std::string &varlist, const py::kwargs &kwargs)
+std::pair<GretlBundlePtr, py::object> GretlDataset::test(const std::string& type,
+                                                         const std::string& varlist,
+                                                         const py::kwargs& kwargs)
 {
     //
     // this method performs test which do take a variables list
@@ -1648,7 +1789,7 @@ std::pair<GretlBundlePtr, py::object> GretlDataset::test (const std::string &typ
     GretlBundlePtr res = std::make_shared<GretlBundle>();
     gretl_list_ptr ex_var{nullptr};
     int order = 0;
-    bool has_result = false;    // if given test produces additional results accessible via $result
+    bool has_result = false; // if given test produces additional results accessible via $result
     int err = 0;
 
     // we construct list of external variables
@@ -1662,12 +1803,14 @@ std::pair<GretlBundlePtr, py::object> GretlDataset::test (const std::string &typ
     if (type == "adf") {
         err = adf_test(order, ex_var.get(), dset, opt_, printer_.prn_ptr());
     } else if (type == "bds") {
-        err = bds_test_driver(order, gretl_is_null_list(ex_var.get()) ? nullptr : ex_var.get(), dset, opt_, printer_.prn_ptr());
+        err = bds_test_driver(
+            order, gretl_is_null_list(ex_var.get()) ? nullptr : ex_var.get(), dset, opt_, printer_.prn_ptr());
         has_result = true;
     } else if (type == "coint") {
         err = engle_granger_test(order, ex_var.get(), dset, opt_, printer_.prn_ptr());
     } else if (type == "corrgm") {
-        if (ex_var.get()[0] != 1) throw std::invalid_argument("corrgm takes just one series");
+        if (ex_var.get()[0] != 1)
+            throw std::invalid_argument("corrgm takes just one series");
         err = corrgram(ex_var.get()[1], order, 0, dset, opt_, printer_.prn_ptr());
     } else if (type == "difftest") {
         // Split-by takes one series; ordinary tests require two distinct series.
@@ -1678,7 +1821,8 @@ std::pair<GretlBundlePtr, py::object> GretlDataset::test (const std::string &typ
         }
         err = diff_test(ex_var.get(), dset, opt_, printer_.prn_ptr());
     } else if (type == "fractint") {
-        if (ex_var.get()[0] != 1) throw std::invalid_argument("fractint takes just one series");
+        if (ex_var.get()[0] != 1)
+            throw std::invalid_argument("fractint takes just one series");
         err = fractint(ex_var.get()[1], order, dset, opt_, printer_.prn_ptr());
         has_result = true;
     } else if (type == "johansen") {
@@ -1695,7 +1839,7 @@ std::pair<GretlBundlePtr, py::object> GretlDataset::test (const std::string &typ
             int i = 1;
 
             mat << "{";
-            for (auto &item : kwargs["order_m"]) {
+            for (auto& item : kwargs["order_m"]) {
                 val = py::cast<double>(item);
                 mat << val;
                 if (i == order_m_size) {
@@ -1713,30 +1857,36 @@ std::pair<GretlBundlePtr, py::object> GretlDataset::test (const std::string &typ
         // Split-by supplies the second sample through a dummy option.
         const int nvars = (opt_ & OPT_D) ? 1 : 2;
         if (gretl_is_null_list(ex_var.get()) || ex_var.get()[0] != nvars) {
-            throw std::invalid_argument(nvars == 1 ? "meantest with split_by takes exactly one series" : "meantest takes exactly two series");
+            throw std::invalid_argument(nvars == 1 ? "meantest with split_by takes exactly one series"
+                                                   : "meantest takes exactly two series");
         }
         err = means_test(ex_var.get(), dset, opt_, printer_.prn_ptr());
     } else if (type == "normtest") {
-        if (ex_var.get()[0] != 1) throw std::invalid_argument("normtest takes just one series");
+        if (ex_var.get()[0] != 1)
+            throw std::invalid_argument("normtest takes just one series");
         err = gretl_normality_test(ex_var.get()[1], dset, opt_, printer_.prn_ptr());
     } else if (type == "runs") {
-        if (ex_var.get()[0] != 1) throw std::invalid_argument("runs takes just one series");
+        if (ex_var.get()[0] != 1)
+            throw std::invalid_argument("runs takes just one series");
         err = runs_test(ex_var.get()[1], dset, opt_, printer_.prn_ptr());
     } else if (type == "vartest") {
         // Split-by supplies the second sample through a dummy option.
         const int nvars = (opt_ & OPT_D) ? 1 : 2;
         if (gretl_is_null_list(ex_var.get()) || ex_var.get()[0] != nvars) {
-            throw std::invalid_argument(nvars == 1 ? "vartest with split_by takes exactly one series" : "vartest takes exactly two series");
+            throw std::invalid_argument(nvars == 1 ? "vartest with split_by takes exactly one series"
+                                                   : "vartest takes exactly two series");
         }
         err = vars_test(ex_var.get(), dset, opt_, printer_.prn_ptr());
     } else {
         throw std::invalid_argument(type + " is a model-based test");
     }
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // Print the test results and retrieve the generated matplotlib Figure,
     // if the test produced a plot.
-    if (printout) printer_.print();
+    if (printout)
+        printer_.print();
     py::object fig = plotter.display();
 
     // material we return
@@ -1745,7 +1895,8 @@ std::pair<GretlBundlePtr, py::object> GretlDataset::test (const std::string &typ
     res->set_element("test", get_accessor("$test"));
     res->set_element("pvalue", get_accessor("$pvalue"));
     res->set_element<std::string>("summary", std::string(printer_.get_buffer()));
-    if (has_result) res->set_element("result", get_accessor("$result"));
+    if (has_result)
+        res->set_element("result", get_accessor("$result"));
 
     // we register result
     move_to_python_container<GretlDataset, py::dict, py::list>(*this, res->to_dict(), "tests");
@@ -1753,18 +1904,19 @@ std::pair<GretlBundlePtr, py::object> GretlDataset::test (const std::string &typ
     return {res, std::move(fig)};
 }
 
-GretlMatrixPtr GretlDataset::get_series (const std::string &series) const
+GretlMatrixPtr GretlDataset::get_series(const std::string& series) const
 {
     //
     // we return series as GretlMatrix array
     //
     auto vector = gretl_vector_from_series(dset->Z[get_series_id(series)], dset->t1, dset->t2);
-    if (!vector) handle_gretl_error(E_ALLOC);
+    if (!vector)
+        handle_gretl_error(E_ALLOC);
 
     return std::make_shared<GretlMatrix>(static_cast<gretl_matrix*>(vector), false);
 }
 
-gretl_list_ptr GretlDataset::gretllist (const std::string &formula, int *err)
+gretl_list_ptr GretlDataset::gretllist(const std::string& formula, int* err)
 {
     //
     // build a libgretl list from a model formula; if 'err' is nullptr,
@@ -1780,7 +1932,8 @@ gretl_list_ptr GretlDataset::gretllist (const std::string &formula, int *err)
     std::replace(tmp.begin(), tmp.end(), '+', ' ');
 
     // do the job
-    if (err) *err = 0;
+    if (err)
+        *err = 0;
     res.reset(generate_list(tmp.c_str(), dset, 0, &err_local));
     if (err_local) {
         if (err) {
@@ -1793,7 +1946,7 @@ gretl_list_ptr GretlDataset::gretllist (const std::string &formula, int *err)
     return res;
 }
 
-gretl_list_ptr GretlDataset::gretllist (const py::list &list, int *err)
+gretl_list_ptr GretlDataset::gretllist(const py::list& list, int* err)
 {
     //
     // build a libgretl list from a Python list; if 'err' is nullptr,
@@ -1803,17 +1956,18 @@ gretl_list_ptr GretlDataset::gretllist (const py::list &list, int *err)
     return gretllist(python_list_to_formula(list), err);
 }
 
-std::string GretlDataset::python_list_to_formula (const py::list &list) const
+std::string GretlDataset::python_list_to_formula(const py::list& list) const
 {
     //
     // here we construct a gretl formula from a Python list
     //
-    if (py::len(list) == 0) return {};
+    if (py::len(list) == 0)
+        return {};
     std::string formula;
     auto var_names = varnames();
     int list_size = list.size();
 
-    for (int i=0; i<list_size; ++i) {
+    for (int i = 0; i < list_size; ++i) {
         py::handle el = list[i];
 
         if (is_pystr(el)) {
@@ -1827,13 +1981,14 @@ std::string GretlDataset::python_list_to_formula (const py::list &list) const
         }
 
         // separator between top-level elements
-        if (i != list_size-1) formula.append(is_pylist(el) ? " ; " : " ");
+        if (i != list_size - 1)
+            formula.append(is_pylist(el) ? " ; " : " ");
     }
 
     return formula;
 }
 
-GretlMatrixPtr GretlDataset::hpfilt (const std::string &y, double hp_lambda, bool trend, bool one_sided)
+GretlMatrixPtr GretlDataset::hpfilt(const std::string& y, double hp_lambda, bool trend, bool one_sided)
 {
     //
     // here we perform HP filtering
@@ -1849,12 +2004,13 @@ GretlMatrixPtr GretlDataset::hpfilt (const std::string &y, double hp_lambda, boo
     } else {
         err = hp_filter(dset->Z[get_series_id(y)], res->get_ptr()->val, dset, hp_lambda, opt);
     }
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     return res;
 }
 
-GretlMatrixPtr GretlDataset::bwfilt (const std::string &y, int n, double omega)
+GretlMatrixPtr GretlDataset::bwfilt(const std::string& y, int n, double omega)
 {
     //
     // here we perform Butterworth filtering
@@ -1864,12 +2020,13 @@ GretlMatrixPtr GretlDataset::bwfilt (const std::string &y, int n, double omega)
     // we do the job
     int err = butterworth_filter(dset->Z[get_series_id(y)], res->get_ptr()->val, dset, n, omega);
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     return res;
 }
 
-GretlMatrixPtr GretlDataset::bkfilt (const std::string &y, int f1, int f2, int k)
+GretlMatrixPtr GretlDataset::bkfilt(const std::string& y, int f1, int f2, int k)
 {
     //
     // here we perform Baxter-King filtering
@@ -1879,17 +2036,19 @@ GretlMatrixPtr GretlDataset::bkfilt (const std::string &y, int f1, int f2, int k
     // we do the job
     int err = bkbp_filter(dset->Z[get_series_id(y)], res->get_ptr()->val, dset, f1, f2, k);
 
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     return res;
 }
 
-double GretlDataset::ljungbox (int y, int p)
+double GretlDataset::ljungbox(int y, int p)
 {
     //
     // interface to libgretl's ljungbox() function
     //
-    if (y < 1 || y > dset->v-1) handle_gretl_error(E_UNKVAR);
+    if (y < 1 || y > dset->v - 1)
+        handle_gretl_error(E_UNKVAR);
     if (p <= 0) {
         gretl_errmsg_sprintf(_("Invalid lag order %d"), p);
         handle_gretl_error(E_DATA);
@@ -1898,25 +2057,28 @@ double GretlDataset::ljungbox (int y, int p)
     double res = 0.0;
     int t1 = dset->t1;
     int t2 = dset->t2;
-    const double *x = dset->Z[y];
+    const double* x = dset->Z[y];
     int err = 0;
 
-    if (!x) handle_gretl_error(E_DATA);
+    if (!x)
+        handle_gretl_error(E_DATA);
     err = series_adjust_sample(x, &t1, &t2);
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     res = ljung_box(p, t1, t2, x, &err);
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     return res;
 }
 
-double GretlDataset::ljungbox (const std::string &y, int p)
+double GretlDataset::ljungbox(const std::string& y, int p)
 {
     return ljungbox(get_series_id(y), p);
 }
 
 template <typename T>
-py::object GretlDataset::plot (const T &yvars, const py::kwargs &kwargs)
+py::object GretlDataset::plot(const T& yvars, const py::kwargs& kwargs)
 {
     //
     // mimic libgretl 'gnuplot' command
@@ -1927,7 +2089,7 @@ template py::object GretlDataset::plot<std::string>(const std::string&, const py
 template py::object GretlDataset::plot<py::list>(const py::list&, const py::kwargs&);
 
 template <typename T>
-py::object GretlDataset::boxplot (const T &yvars, const py::kwargs &kwargs)
+py::object GretlDataset::boxplot(const T& yvars, const py::kwargs& kwargs)
 {
     //
     // mimic libgretl 'boxplot' command
@@ -1938,7 +2100,7 @@ template py::object GretlDataset::boxplot<std::string>(const std::string&, const
 template py::object GretlDataset::boxplot<py::list>(const py::list&, const py::kwargs&);
 
 template <typename T>
-py::object GretlDataset::hfplot (const T &yvars, const py::kwargs &kwargs)
+py::object GretlDataset::hfplot(const T& yvars, const py::kwargs& kwargs)
 {
     //
     // mimic libgretl 'hfplot' command
@@ -1949,7 +2111,7 @@ template py::object GretlDataset::hfplot<std::string>(const std::string&, const 
 template py::object GretlDataset::hfplot<py::list>(const py::list&, const py::kwargs&);
 
 template <typename T>
-py::object GretlDataset::panplot (const T &plotvar, const py::kwargs &kwargs)
+py::object GretlDataset::panplot(const T& plotvar, const py::kwargs& kwargs)
 {
     //
     // mimic libgretl 'panplot' command
@@ -1960,7 +2122,7 @@ template py::object GretlDataset::panplot<std::string>(const std::string&, const
 template py::object GretlDataset::panplot<py::list>(const py::list&, const py::kwargs&);
 
 template <typename T>
-py::object GretlDataset::qqplot (const T &plotvar, const py::kwargs &kwargs)
+py::object GretlDataset::qqplot(const T& plotvar, const py::kwargs& kwargs)
 {
     //
     // mimic libgretl 'qqplot' command
@@ -1971,7 +2133,7 @@ template py::object GretlDataset::qqplot<std::string>(const std::string&, const 
 template py::object GretlDataset::qqplot<py::list>(const py::list&, const py::kwargs&);
 
 template <typename T>
-py::object GretlDataset::kdplot (const T &plotvar, const py::kwargs &kwargs)
+py::object GretlDataset::kdplot(const T& plotvar, const py::kwargs& kwargs)
 {
     //
     // mimic libgretl 'kdplot' command
@@ -1982,7 +2144,7 @@ template py::object GretlDataset::kdplot<std::string>(const std::string&, const 
 template py::object GretlDataset::kdplot<py::list>(const py::list&, const py::kwargs&);
 
 template <typename T>
-py::object GretlDataset::scatters (const T &yvar, const py::kwargs &kwargs)
+py::object GretlDataset::scatters(const T& yvar, const py::kwargs& kwargs)
 {
     //
     // mimic libgretl 'scatters' command
@@ -1993,7 +2155,7 @@ template py::object GretlDataset::scatters<std::string>(const std::string&, cons
 template py::object GretlDataset::scatters<py::list>(const py::list&, const py::kwargs&);
 
 template <typename T>
-py::object GretlDataset::tsplots (const T &varlist, const py::kwargs &kwargs)
+py::object GretlDataset::tsplots(const T& varlist, const py::kwargs& kwargs)
 {
     //
     // mimic libgretl 'tsplots' command
@@ -2007,7 +2169,7 @@ py::object GretlDataset::tsplots (const T &varlist, const py::kwargs &kwargs)
 template py::object GretlDataset::tsplots<std::string>(const std::string&, const py::kwargs&);
 template py::object GretlDataset::tsplots<py::list>(const py::list&, const py::kwargs&);
 
-py::object GretlDataset::rmplot (const std::string &series, const py::kwargs &kwargs)
+py::object GretlDataset::rmplot(const std::string& series, const py::kwargs& kwargs)
 {
     //
     // mimic libgretl 'rmplot' command

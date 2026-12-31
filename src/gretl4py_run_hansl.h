@@ -24,6 +24,6 @@
 #define GRETL4PY_EXECUTE_SCRIPT_H
 
 template <typename T>
-int gretl_execute_script (const T &source);
+int gretl_execute_script(const T& source);
 
 #endif // GRETL4PY_EXECUTE_SCRIPT_H

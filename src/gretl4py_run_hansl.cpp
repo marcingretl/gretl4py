@@ -32,15 +32,15 @@
 #include "gretl4py_run_hansl.h"
 #include <gretl/libset.h>
 extern "C" {
-    #include <gretl/monte_carlo.h>
-    #include <gretl/gretl_xml.h>
-    #include <gretl/system.h>
+#include <gretl/monte_carlo.h>
+#include <gretl/gretl_xml.h>
+#include <gretl/system.h>
 }
 #include <filesystem>
 #include <fstream>
 #include <random>
 #ifdef _WIN32
- #include <windows.h>
+  #include <windows.h>
 #endif
 
 #define ENDRUN (NC + 1)
@@ -49,49 +49,53 @@ extern "C" {
 #define XOR_CMDFLAG(x, flag) x = static_cast<CmdFlags>((x) ^ (flag))
 
 static int nfiles;
-static std::FILE *fstack[N_STACKED_FILES];
-static std::FILE *fb;
+static std::FILE* fstack[N_STACKED_FILES];
+static std::FILE* fb;
 static int runit = 0;
 static int indent0;
 static int data_status;
-static char linebak[MAXLINE];      // for storing comments
+static char linebak[MAXLINE]; // for storing comments
 
 static GretlPrint global_printer = GretlPrint();
-static gretl_dataset_ptr script_dataset{nullptr};  // dataset for subsequent script calls
+static gretl_dataset_ptr script_dataset{nullptr}; // dataset for subsequent script calls
 
 namespace {
 // Removes the temporary hansl script written by run_hansl() when it goes out of
 // scope, including when an exception is thrown. Errors are ignored on purpose:
 // cleanup must never throw.
-struct TempScriptGuard {
+struct TempScriptGuard
+{
     std::filesystem::path path;
 
-    TempScriptGuard (void) = default;
-    TempScriptGuard (const TempScriptGuard&) = delete;
-    TempScriptGuard &operator= (const TempScriptGuard&) = delete;
+    TempScriptGuard(void) = default;
+    TempScriptGuard(const TempScriptGuard&) = delete;
+    TempScriptGuard& operator=(const TempScriptGuard&) = delete;
 
-    ~TempScriptGuard (void)
+    ~TempScriptGuard(void)
     {
-        if (path.empty()) return;
+        if (path.empty())
+            return;
 
         std::error_code ec;
 
         std::filesystem::remove(path, ec);
     }
 };
-}
+} // namespace
 
 #ifdef _WIN32
-static void line_ensure_utf8 (char *line)
+static void line_ensure_utf8(char* line)
 {
-    if (line == nullptr || *line == '\0') return;
+    if (line == nullptr || *line == '\0')
+        return;
 
     int len = std::strlen(line);
 
     // convert from current ANSI codepage to UTF-16
     int wlen = MultiByteToWideChar(CP_ACP, 0, line, len, nullptr, 0);
 
-    if (wlen <= 0) return;
+    if (wlen <= 0)
+        return;
 
     std::wstring wbuf(wlen, L'\0');
 
@@ -100,7 +104,8 @@ static void line_ensure_utf8 (char *line)
     // convert UTF-16 → UTF-8
     int u8len = WideCharToMultiByte(CP_UTF8, 0, wbuf.data(), wlen, nullptr, 0, nullptr, nullptr);
 
-    if (u8len <= 0) return;
+    if (u8len <= 0)
+        return;
 
     std::string utf8(u8len, '\0');
 
@@ -109,11 +114,10 @@ static void line_ensure_utf8 (char *line)
     // copy back into original buffer (truncate safely)
     std::strncpy(line, utf8.c_str(), MAXLINE - 1);
     line[MAXLINE - 1] = '\0';
-
 }
 #endif
 
-static void printline (const char *s)
+static void printline(const char* s)
 {
     if (*s != '\0') {
         if (gretl_compiling_loop()) {
@@ -128,17 +132,19 @@ static void printline (const char *s)
 // Unlike gretlcli we must NOT terminate the process here: we live inside a
 // Python interpreter. The caller leaves the command loop, the regular cleanup
 // runs and the error is raised as a Python exception by handle_gretl_error().
-static void gretl_report_fatal (const char *line)
+static void gretl_report_fatal(const char* line)
 {
-    const char *tokline = get_parser_errline();
+    const char* tokline = get_parser_errline();
 
     std::fprintf(stderr, "\ngretl4py: error executing script: halting\n");
-    if (tokline != nullptr && *tokline != '\0' && std::strcmp(tokline, line)) std::fprintf(stderr, "> %s\n", tokline);
-    if (*line != '\0') std::fprintf(stderr, "> %s\n", line);
+    if (tokline != nullptr && *tokline != '\0' && std::strcmp(tokline, line))
+        std::fprintf(stderr, "> %s\n", tokline);
+    if (*line != '\0')
+        std::fprintf(stderr, "> %s\n", line);
 }
 
-static int cli_parse_object_request (const char *line, char *objname, char **param,
-                                     void **pptr, GretlObjType *type, PRN *prn)
+static int cli_parse_object_request(
+    const char* line, char* objname, char** param, void** pptr, GretlObjType* type, PRN* prn)
 {
     char word[MAXSAVENAME] = {0};
     int action;
@@ -147,9 +153,11 @@ static int cli_parse_object_request (const char *line, char *objname, char **par
     parse_object_command(line, word, param);
 
     /* if no dot param, nothing doing */
-    if (*param == nullptr) return OBJ_ACTION_NONE;
+    if (*param == nullptr)
+        return OBJ_ACTION_NONE;
 
-    if (gretl_is_bundle(word)) return OBJ_ACTION_NONE;
+    if (gretl_is_bundle(word))
+        return OBJ_ACTION_NONE;
 
     // see if there's an object associated with the name
     *pptr = gretl_get_object_and_type(word, type);
@@ -176,19 +184,21 @@ static int cli_parse_object_request (const char *line, char *objname, char **par
     return action;
 }
 
-static int cli_saved_object_action (const char *line, PRN *prn)
+static int cli_saved_object_action(const char* line, PRN* prn)
 {
     char objname[MAXSAVENAME] = {0};
-    char *param = nullptr;
-    void *ptr = nullptr;
+    char* param = nullptr;
+    void* ptr = nullptr;
     GretlObjType type;
     int action;
 
     // shell command or comment (not an object command)
-    if (*line == '!' || *line == '#') return OBJ_ACTION_NONE;
+    if (*line == '!' || *line == '#')
+        return OBJ_ACTION_NONE;
 
     // special: display icon view window, ignored in CLI program
-    if (!std::strncmp(line, "iconview", 8)) return OBJ_ACTION_NULL;
+    if (!std::strncmp(line, "iconview", 8))
+        return OBJ_ACTION_NULL;
 
     action = cli_parse_object_request(line, objname, &param, &ptr, &type, prn);
 
@@ -205,9 +215,9 @@ static int cli_saved_object_action (const char *line, PRN *prn)
     return action;
 }
 
-static int cli_clear_data (ExecState *s, DATASET *dset)
+static int cli_clear_data(ExecState* s, DATASET* dset)
 {
-    CMD *cmd = s->cmd;
+    CMD* cmd = s->cmd;
     gretlopt clearopt = OPT_NONE;
     int err = 0;
 
@@ -230,7 +240,8 @@ static int cli_clear_data (ExecState *s, DATASET *dset)
 
     clear_model(s->model);
 
-    if (clearopt & OPT_A) gretl_functions_cleanup();
+    if (clearopt & OPT_A)
+        gretl_functions_cleanup();
     if (clearopt & OPT_D) {
         libgretl_session_cleanup(SESSION_CLEAR_DATASET);
     } else {
@@ -243,14 +254,15 @@ static int cli_clear_data (ExecState *s, DATASET *dset)
     return err;
 }
 
-static int cli_exec_callback (ExecState *s, void *ptr, GretlObjType type)
+static int cli_exec_callback(ExecState* s, void* ptr, GretlObjType type)
 {
     if (s->cmd->ci == MODELTAB || s->cmd->ci == GRAPHPG) {
         pprintf(s->prn, ("%s: command not available\n"), gretl_command_word(s->cmd->ci));
     } else if (s->cmd->ci == OPEN) {
         if (type == GRETL_OBJ_DSET) {
-            if (gretl_looping()) SET_OPT(s->cmd->opt, OPT_P);
-            cli_clear_data(s, static_cast<DATASET *>(ptr));
+            if (gretl_looping())
+                SET_OPT(s->cmd->opt, OPT_P);
+            cli_clear_data(s, static_cast<DATASET*>(ptr));
         } else if (type == GRETL_OBJ_ANY) {
             // handle successful "open"
             data_status = 1;
@@ -262,7 +274,7 @@ static int cli_exec_callback (ExecState *s, void *ptr, GretlObjType type)
 
 // apparatus for keeping track of input stream: start
 
-static int push_input_file (std::FILE *fp)
+static int push_input_file(std::FILE* fp)
 {
     int err = 0;
 
@@ -275,18 +287,19 @@ static int push_input_file (std::FILE *fp)
     return err;
 }
 
-static std::FILE *pop_input_file (void)
+static std::FILE* pop_input_file(void)
 {
-    std::FILE *ret = nullptr;
+    std::FILE* ret = nullptr;
 
-    if (nfiles > 0) ret = fstack[--nfiles];
+    if (nfiles > 0)
+        ret = fstack[--nfiles];
 
     return ret;
 }
 
 // apparatus for keeping track of input stream: end
 
-static void do_quit_message (ExecState *s, int err)
+static void do_quit_message(ExecState* s, int err)
 {
     if (gretl_messages_on() && s != nullptr && s->prn != nullptr) {
         if (err) {
@@ -297,7 +310,7 @@ static void do_quit_message (ExecState *s, int err)
     }
 }
 
-static void cli_quit (ExecState *s, int err)
+static void cli_quit(ExecState* s, int err)
 {
     if (runit) {
         *s->runfile = '\0';
@@ -315,7 +328,7 @@ static void cli_quit (ExecState *s, int err)
     }
 }
 
-static int cli_do_pkg_sample (const char *pkgname, char *runfile, PRN *prn)
+static int cli_do_pkg_sample(const char* pkgname, char* runfile, PRN* prn)
 {
     //
     // note: the sample script is written under a randomized filename (rather
@@ -324,7 +337,7 @@ static int cli_do_pkg_sample (const char *pkgname, char *runfile, PRN *prn)
     // hansl-string temp-file execution in gretl_execute_script() below - same
     // vulnerability class (predictable path + fopen() follows symlinks).
     //
-    char *buf = nullptr;
+    char* buf = nullptr;
     int err = grab_package_sample(pkgname, &buf);
 
     if (!err) {
@@ -336,12 +349,15 @@ static int cli_do_pkg_sample (const char *pkgname, char *runfile, PRN *prn)
 
         for (int attempt = 0; attempt < 8 && fullpath.empty(); ++attempt) {
             char name[33];
-            std::snprintf(name, sizeof(name), "%016llx%016llx",
+            std::snprintf(name,
+                          sizeof(name),
+                          "%016llx%016llx",
                           static_cast<unsigned long long>(dist(gen)),
                           static_cast<unsigned long long>(dist(gen)));
             std::filesystem::path candidate = dotdir / (std::string(pkgname) + "_" + name + "_sample.inp");
 
-            if (!std::filesystem::exists(std::filesystem::symlink_status(candidate))) fullpath = candidate;
+            if (!std::filesystem::exists(std::filesystem::symlink_status(candidate)))
+                fullpath = candidate;
         }
         if (fullpath.empty()) {
             std::free(buf);
@@ -370,29 +386,31 @@ static int cli_do_pkg_sample (const char *pkgname, char *runfile, PRN *prn)
     return err;
 }
 
-static int run_include_error (ExecState *s, const char *param, int err, PRN *prn)
+static int run_include_error(ExecState* s, const char* param, int err, PRN* prn)
 {
-    const char *msg = gretl_errmsg_get();
+    const char* msg = gretl_errmsg_get();
 
     pprintf(prn, ("Error reading '%s'\n"), param);
-    if (*msg != '\0') pprintf(prn, "%s\n", msg);
+    if (*msg != '\0')
+        pprintf(prn, "%s\n", msg);
 
     return process_command_error(s, err);
 }
 
-static int cli_renumber_series (const int *list, const char *parm, DATASET *dset, PRN *prn)
+static int cli_renumber_series(const int* list, const char* parm, DATASET* dset, PRN* prn)
 {
     int err, fixmax = highest_numbered_var_in_saved_object(dset);
 
     err = renumber_series_with_checks(list, parm, fixmax, dset, prn);
-    if (err) errmsg(err, prn);
+    if (err)
+        errmsg(err, prn);
 
     return err;
 }
 
-static int file_get_line (ExecState *s, const char *fname)
+static int file_get_line(ExecState* s, const char* fname)
 {
-    char *line = s->line;
+    char* line = s->line;
     int len = 0;
 
     std::memset(line, 0, MAXLINE);
@@ -411,11 +429,11 @@ static int file_get_line (ExecState *s, const char *fname)
         }
         std::strcpy(line, "quit");
         s->cmd->ci = QUIT;
-    } else if (len == MAXLINE - 1 && line[len-1] != '\n') {
+    } else if (len == MAXLINE - 1 && line[len - 1] != '\n') {
         return E_TOOLONG;
     } else {
         *linebak = '\0';
-        std::strncat(linebak, line, MAXLINE-1);
+        std::strncat(linebak, line, MAXLINE - 1);
         tailstrip(linebak);
     }
 
@@ -433,11 +451,11 @@ static int file_get_line (ExecState *s, const char *fname)
 //
 // see also gui_exec_line() in gui2/library.c
 
-static int cli_exec_line (ExecState *s, DATASET *dset)
+static int cli_exec_line(ExecState* s, DATASET* dset)
 {
-    char *line = s->line;
-    CMD *cmd = s->cmd;
-    PRN *prn = s->prn;
+    char* line = s->line;
+    CMD* cmd = s->cmd;
+    PRN* prn = s->prn;
     char runfile[FILENAME_MAX];
     int renumber = 0;
     int err = 0;
@@ -447,7 +465,8 @@ static int cli_exec_line (ExecState *s, DATASET *dset)
     {
         if (err) {
             gretl_exec_state_uncomment(s);
-            if (cmd->ci != QUIT) cli_quit(s, err);
+            if (cmd->ci != QUIT)
+                cli_quit(s, err);
         }
     };
 
@@ -516,7 +535,8 @@ static int cli_exec_line (ExecState *s, DATASET *dset)
                     err = run_include_error(s, cmd->param, err, prn);
                     break;
                 }
-                if (gretl_messages_on() && !(s->flags & INIT_EXEC)) pprintf(prn, " %s\n", runfile);
+                if (gretl_messages_on() && !(s->flags & INIT_EXEC))
+                    pprintf(prn, " %s\n", runfile);
                 if (cmd->ci == INCLUDE && gretl_is_xml_file(runfile)) {
                     err = load_XML_functions_file(runfile, cmd->opt, prn);
                     if (err) {
@@ -531,7 +551,8 @@ static int cli_exec_line (ExecState *s, DATASET *dset)
                     err = 1;
                     break;
                 }
-                if (fb != nullptr) push_input_file(fb);
+                if (fb != nullptr)
+                    push_input_file(fb);
                 if ((fb = gretl_fopen(runfile, "r")) == nullptr) {
                     pprintf(prn, ("Error reading %s\n"), runfile);
                     err = process_command_error(s, E_FOPEN);
@@ -544,35 +565,34 @@ static int cli_exec_line (ExecState *s, DATASET *dset)
                 }
                 break;
 
-                case CLEAR:
-                    err = incompatible_options(cmd->opt, static_cast<gretlopt>(OPT_A | OPT_D | OPT_F));
-                    if (!err) {
-                        if (cmd->opt & OPT_F) {
-                            gretl_functions_cleanup();
-                        } else {
-                            err = cli_clear_data(s, dset);
-                        }
-                    }
-                    break;
-
-                case DATAMOD:
-                    if (cmd->auxint == DS_CLEAR) {
-                        err = cli_clear_data(s, dset);
-                        pputs(prn, ("Dataset cleared\n"));
-                        break;
-                    } else if (cmd->auxint == DS_RENUMBER) {
-                        err = cli_renumber_series(cmd->list, cmd->parm2, dset, prn);
-                        break;
+            case CLEAR:
+                err = incompatible_options(cmd->opt, static_cast<gretlopt>(OPT_A | OPT_D | OPT_F));
+                if (!err) {
+                    if (cmd->opt & OPT_F) {
+                        gretl_functions_cleanup();
                     } else {
-                        err = gretl_cmd_exec(s, dset);
+                        err = cli_clear_data(s, dset);
                     }
-                    break;
+                }
+                break;
 
-                default:
+            case DATAMOD:
+                if (cmd->auxint == DS_CLEAR) {
+                    err = cli_clear_data(s, dset);
+                    pputs(prn, ("Dataset cleared\n"));
+                    break;
+                } else if (cmd->auxint == DS_RENUMBER) {
+                    err = cli_renumber_series(cmd->list, cmd->parm2, dset, prn);
+                    break;
+                } else {
                     err = gretl_cmd_exec(s, dset);
-                    break;
-        }
+                }
+                break;
 
+            default:
+                err = gretl_cmd_exec(s, dset);
+                break;
+        }
     };
 
     if (cmd->ci == RUNLOOP) {
@@ -592,7 +612,8 @@ static int cli_exec_line (ExecState *s, DATASET *dset)
         }
     }
 
-    if (string_is_blank(line)) return 0;
+    if (string_is_blank(line))
+        return 0;
 
     if (!gretl_compiling_loop() && !s->in_comment && !cmd->context && gretl_if_state_true()) {
         // catch requests relating to saved objects, which are not really "commands" as such
@@ -637,10 +658,12 @@ static int cli_exec_line (ExecState *s, DATASET *dset)
 
     // if in batch mode, echo comments from input
     if (runit < 2 && cmd->ci == CMD_COMMENT && gretl_if_state_true())
-        if (gretl_echo_on() || gretl_comments_on()) printline(linebak);
+        if (gretl_echo_on() || gretl_comments_on())
+            printline(linebak);
 
     // nothing there, comment, or masked by "if"
-    if (cmd->ci < 0) return 0;
+    if (cmd->ci < 0)
+        return 0;
 
     if (s->sys != nullptr && cmd->ci != END && cmd->ci != EQUATION && cmd->ci != SYSTEM) {
         std::printf(("Command '%s' ignored; not valid within equation system\n"), line);
@@ -654,7 +677,8 @@ static int cli_exec_line (ExecState *s, DATASET *dset)
     // accumulating loop commands
     if (cmd->ci == LOOP || gretl_compiling_loop()) {
         // straight visual echo
-        if (gretl_echo_on()) gretl_echo_command(cmd, line, prn);
+        if (gretl_echo_on())
+            gretl_echo_command(cmd, line, prn);
         err = gretl_loop_append_line(s, dset);
         if (err) {
             errmsg(err, prn);
@@ -673,21 +697,22 @@ static int cli_exec_line (ExecState *s, DATASET *dset)
     return err;
 }
 
-static int maybe_get_input_line_continuation (char *line)
+static int maybe_get_input_line_continuation(char* line)
 {
     char tmp[MAXLINE];
     int contd, err = 0;
 
-    if (!std::strncmp(line, "quit", 4)) return 0;
+    if (!std::strncmp(line, "quit", 4))
+        return 0;
     contd = top_n_tail(line, MAXLINE, &err);
 
     while (contd && !err) {
         *tmp = '\0';
-        if (std::fgets(tmp, MAXLINE, fb ) == nullptr) {
+        if (std::fgets(tmp, MAXLINE, fb) == nullptr) {
             break;
         }
         if (*tmp != '\0') {
-            if (std::strlen(line) + std::strlen(tmp) > MAXLINE - 1 ) {
+            if (std::strlen(line) + std::strlen(tmp) > MAXLINE - 1) {
                 err = E_TOOLONG;
                 break;
             } else {
@@ -704,32 +729,35 @@ static int maybe_get_input_line_continuation (char *line)
 // T == std::filesystem::path: path to file to execute
 // T == std::string: hansl code to be executed
 template <typename T>
-int gretl_execute_script (const T &source)
+int gretl_execute_script(const T& source)
 {
     //
     // apparatus for executing regular hansl code
     // note: this function acts as "main" in gretlcli.c
     //
     char linecopy[MAXLINE];
-    DATASET *dset = nullptr;
-    MODEL *model = nullptr;
+    DATASET* dset = nullptr;
+    MODEL* model = nullptr;
     ExecState state;
     char line[MAXLINE] = {'\0'};
     char filearg[FILENAME_MAX];
     char runfile[FILENAME_MAX];
     CMD cmd;
-    PRN *prn = global_printer.prn_ptr();
+    PRN* prn = global_printer.prn_ptr();
     int err = 0;
-    TempScriptGuard temp_script;    // deletes the temporary script (if any) on every exit path
+    TempScriptGuard temp_script; // deletes the temporary script (if any) on every exit path
 
     runfile[0] = filearg[0] = '\0';
 
     // dataset and model to use
     model = allocate_working_model();
-    if (!model) handle_gretl_error(E_ALLOC);
-    if (!script_dataset) script_dataset.reset(datainfo_new());
+    if (!model)
+        handle_gretl_error(E_ALLOC);
+    if (!script_dataset)
+        script_dataset.reset(datainfo_new());
     dset = script_dataset.get();
-    if (!dset) handle_gretl_error(E_ALLOC);
+    if (!dset)
+        handle_gretl_error(E_ALLOC);
 
     // either we read already existing file or write tempfile
     if constexpr (std::is_same_v<T, std::filesystem::path>) {
@@ -737,8 +765,9 @@ int gretl_execute_script (const T &source)
     } else if constexpr (std::is_same_v<T, std::string>) {
         auto res = gretl_generate_gretl_object("$gretldir", err, GRETL_OBJ_ANY, nullptr, nullptr);
 
-        if (err) handle_gretl_error(err);
-        if (auto *gretldir = std::get_if<std::string>(res.get())) {
+        if (err)
+            handle_gretl_error(err);
+        if (auto* gretldir = std::get_if<std::string>(res.get())) {
             std::filesystem::path tmp_dir = std::filesystem::path(*gretldir) / "tmp";
             std::filesystem::path fullpath;
 
@@ -751,19 +780,24 @@ int gretl_execute_script (const T &source)
 
             for (int attempt = 0; attempt < 8 && fullpath.empty(); ++attempt) {
                 char name[33];
-                std::snprintf(name, sizeof(name), "%016llx%016llx",
+                std::snprintf(name,
+                              sizeof(name),
+                              "%016llx%016llx",
                               static_cast<unsigned long long>(dist(gen)),
                               static_cast<unsigned long long>(dist(gen)));
                 std::filesystem::path candidate = tmp_dir / (std::string("gretl4py_") + name + ".inp");
 
                 // refuse a path that already exists as anything (file or symlink)
                 // rather than silently truncating/following it
-                if (!std::filesystem::exists(std::filesystem::symlink_status(candidate))) fullpath = candidate;
+                if (!std::filesystem::exists(std::filesystem::symlink_status(candidate)))
+                    fullpath = candidate;
             }
-            if (fullpath.empty()) handle_gretl_error(E_FOPEN, "failed to generate temp file name");
+            if (fullpath.empty())
+                handle_gretl_error(E_FOPEN, "failed to generate temp file name");
 
             std::ofstream tmp_file(fullpath, std::ios::out | std::ios::binary);
-            if (!tmp_file) handle_gretl_error(E_FOPEN, "failed to open temp file");
+            if (!tmp_file)
+                handle_gretl_error(E_FOPEN, "failed to open temp file");
             temp_script.path = fullpath;
             tmp_file.write(source.data(), static_cast<std::streamsize>(source.size()));
             tmp_file.close();
@@ -781,7 +815,8 @@ int gretl_execute_script (const T &source)
         static_assert(always_false<T>, "gretl_execute_script(): unsupported type T");
     }
 
-    if (*filearg == '\0') handle_gretl_error(E_INVARG, "No filename given");
+    if (*filearg == '\0')
+        handle_gretl_error(E_INVARG, "No filename given");
     // record argument (not a datafile)
     std::strcpy(runfile, filearg);
     gretl_cmd_init(&cmd);
@@ -821,7 +856,8 @@ int gretl_execute_script (const T &source)
                 cli_exec_line(&state, dset);
                 if (runit == 0) {
                     err = gretl_if_state_check(0);
-                    if (err) errmsg(err, prn);
+                    if (err)
+                        errmsg(err, prn);
                 }
                 continue;
             }
@@ -849,7 +885,8 @@ int gretl_execute_script (const T &source)
 
     if (!err) {
         err = gretl_if_state_check(0);
-        if (err) errmsg(err, prn);
+        if (err)
+            errmsg(err, prn);
     }
 
     // we mark model to be freed on exit
@@ -860,14 +897,17 @@ int gretl_execute_script (const T &source)
     // without nulling fb here (and draining any leftover stacked files) a
     // stale, already-closed FILE* would survive into the next call and be
     // read from - a use-after-free.
-    if (fb != stdin && fb != nullptr) std::fclose(fb);
+    if (fb != stdin && fb != nullptr)
+        std::fclose(fb);
     fb = nullptr;
     while (nfiles > 0) {
-        std::FILE *leftover = fstack[--nfiles];
-        if (leftover != nullptr && leftover != stdin) std::fclose(leftover);
+        std::FILE* leftover = fstack[--nfiles];
+        if (leftover != nullptr && leftover != stdin)
+            std::fclose(leftover);
     }
     gretl_cmd_free(&cmd);
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
     global_printer.print();
 
     return err;

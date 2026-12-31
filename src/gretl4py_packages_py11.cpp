@@ -27,7 +27,10 @@
 namespace py = pybind11;
 
 namespace {
-py::object function_exec_impl (GretlPackage &self, const std::string &name, const py::args &args, const py::kwargs &kwargs)
+py::object function_exec_impl(GretlPackage& self,
+                              const std::string& name,
+                              const py::args& args,
+                              const py::kwargs& kwargs)
 {
     //
     // helper for function execution
@@ -40,19 +43,21 @@ py::object function_exec_impl (GretlPackage &self, const std::string &name, cons
 
     // we construct object to return
     val = convert_GretlType_to_GretlTypes(res.type, res.get(), res.n, err);
-    if (err) handle_gretl_error(err);
+    if (err)
+        handle_gretl_error(err);
 
     // we printout if needed
-    const char *no_printing[] = { "quiet", "silent" };
+    const char* no_printing[] = {"quiet", "silent"};
     bool printout = true;
 
-    for (const char *key : no_printing) {
+    for (const char* key : no_printing) {
         if (kwargs.contains(key) && is_pybool(kwargs[key]) && kwargs[key].cast<bool>()) {
             printout = false;
             break;
         }
     }
-    if (printout) printer.print();
+    if (printout)
+        printer.print();
 
     return variant_to_pyobject(std::move(*val));
 }
@@ -61,21 +66,20 @@ py::object function_exec_impl (GretlPackage &self, const std::string &name, cons
 //
 // GretlPackage mappings
 //
-void init_gretl4py_packages_py11 (py::module_ &m)
+void init_gretl4py_packages_py11(py::module_& m)
 {
     auto cls = py::class_<GretlPackage, GretlPackagePtr>(m, "Package", py::dynamic_attr());
 
-    cls
-    .def_property_readonly("version", [](const GretlPackage &self) { return self.get_version(); })
-    .def_property_readonly("version_long", [](const GretlPackage &self) { return self.get_long_version(); })
-    .def("__repr__", &GretlPackage::repr_impl)
-    .def("get_functions", &GretlPackage::get_functions)
-    .def("get_name", &GretlPackage::get_name)
-    .def("show_functions", &GretlPackage::show_functions<false>, py::arg("name").none(true) = "")
-    .def("show_signatures", &GretlPackage::show_functions<true>, py::arg("name").none(true) = "")
-    .def("run_sample", &GretlPackage::run_sample)
-    .def("_get_help", &GretlPackage::get_help)
-    .def("_function_exec", &function_exec_impl, py::arg("name").none(false), py::kw_only());
+    cls.def_property_readonly("version", [](const GretlPackage& self) { return self.get_version(); })
+        .def_property_readonly("version_long", [](const GretlPackage& self) { return self.get_long_version(); })
+        .def("__repr__", &GretlPackage::repr_impl)
+        .def("get_functions", &GretlPackage::get_functions)
+        .def("get_name", &GretlPackage::get_name)
+        .def("show_functions", &GretlPackage::show_functions<false>, py::arg("name").none(true) = "")
+        .def("show_signatures", &GretlPackage::show_functions<true>, py::arg("name").none(true) = "")
+        .def("run_sample", &GretlPackage::run_sample)
+        .def("_get_help", &GretlPackage::get_help)
+        .def("_function_exec", &function_exec_impl, py::arg("name").none(false), py::kw_only());
 
     cls.attr("__module__") = "gretl";
 }
